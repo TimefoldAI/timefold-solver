@@ -15,6 +15,7 @@ import ai.timefold.solver.service.maps.service.client.api.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceClient;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceClientImpl;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceLocalHaversineImpl;
+import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
 
@@ -41,6 +42,7 @@ public class MapServiceWithWrapperProducer {
     private final ManagedExecutor managedExecutor;
     private final ObjectMapper mapper;
     private final MapServiceInvocationCounter mapServiceInvocationCounter;
+    private final MapServiceOptionsSupplier optionsSupplier;
 
     @Inject
     public MapServiceWithWrapperProducer(
@@ -54,7 +56,8 @@ public class MapServiceWithWrapperProducer {
             TimeframeBucketing timeframeBucketing,
             ManagedExecutor managedExecutor,
             ObjectMapper mapper,
-            MapServiceInvocationCounter mapServiceInvocationCounter) {
+            MapServiceInvocationCounter mapServiceInvocationCounter,
+            MapServiceOptionsSupplier optionsSupplier) {
         this.useRemote = useRemote;
         this.travelTimeAndDistanceProvider = travelTimeAndDistanceProvider;
         this.waypointsProvider = waypointsProvider;
@@ -65,6 +68,7 @@ public class MapServiceWithWrapperProducer {
         this.managedExecutor = managedExecutor;
         this.mapServiceInvocationCounter = mapServiceInvocationCounter;
         this.mapper = mapper;
+        this.optionsSupplier = optionsSupplier;
     }
 
     @Produces
@@ -72,7 +76,7 @@ public class MapServiceWithWrapperProducer {
         MapService mapService;
 
         if (useRemote) {
-            mapService = new MapServiceClientImpl(this.mapService, converters, fallbackEnabled, false,
+            mapService = new MapServiceClientImpl(this.mapService, converters, fallbackEnabled, optionsSupplier,
                     Optional.empty(), travelTimeAndDistanceProvider, waypointsProvider, timeframeBucketing,
                     managedExecutor, mapper);
         } else {
