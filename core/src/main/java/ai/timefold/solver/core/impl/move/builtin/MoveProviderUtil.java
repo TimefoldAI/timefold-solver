@@ -40,7 +40,7 @@ public final class MoveProviderUtil {
      */
     @SuppressWarnings({ "unchecked", "rawtypes" })
     public static <Solution_, Entity_> List<PlanningVariableMetaModel<Solution_, Entity_, ?>>
-            basicVariablesOf(GenuineEntityMetaModel<Solution_, Entity_> entityMetaModel) {
+    basicVariablesOf(GenuineEntityMetaModel<Solution_, Entity_> entityMetaModel) {
         var variableMetaModelList = entityMetaModel.genuineVariables()
                 .stream()
                 .filter(v -> !v.isListVariable())
@@ -65,7 +65,7 @@ public final class MoveProviderUtil {
      */
     @SuppressWarnings({ "rawtypes" })
     public static <Solution_, Entity_> List<PlanningVariableMetaModel<Solution_, Entity_, Object>>
-            normalize(List<? extends PlanningVariableMetaModel<Solution_, Entity_, ?>> variableMetaModelList) {
+    normalize(List<? extends PlanningVariableMetaModel<Solution_, Entity_, ?>> variableMetaModelList) {
         var entityMetaModelList = Objects.requireNonNull(variableMetaModelList).stream()
                 .map(PlanningVariableMetaModel::entity)
                 .distinct()
@@ -92,7 +92,7 @@ public final class MoveProviderUtil {
      * @param variableMetaModelList Assumed in a {@link #normalize(List) normalized} order.
      */
     public static <Solution_, Entity_> List<Object> compositeKeyOf(Entity_ entity,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList) {
+                                                                   List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList) {
         var size = variableMetaModelList.size();
         var values = new Object[size];
         for (var i = 0; i < size; i++) {
@@ -141,8 +141,8 @@ public final class MoveProviderUtil {
      * One {@link SampleValueRanges} per variable in {@code variableMetaModelList}, in that order.
      */
     public static <Solution_, Entity_> List<SampleValueRanges<Object>> rangesPerVariableOf(Sample<Entity_> pillar,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList,
-            SolutionView<Solution_> solutionView) {
+                                                                                           List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList,
+                                                                                           SolutionView<Solution_> solutionView) {
         var perVariableList = new ArrayList<SampleValueRanges<Object>>(variableMetaModelList.size());
         for (var variableMetaModel : variableMetaModelList) {
             perVariableList.add(SampleValueRanges.of(pillar, variableMetaModel, solutionView));
@@ -161,7 +161,7 @@ public final class MoveProviderUtil {
      * @return null if every variable of the entity is unassigned, so that no value narrows the candidates
      */
     public static <Solution_, Entity_> @Nullable List<Entity_> swapCandidatesOf(SolutionView<Solution_> solutionView,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList, Entity_ entity) {
+                                                                                List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList, Entity_ entity) {
         return smallestCandidateList(solutionView, variableMetaModelList,
                 index -> solutionView.getValue(variableMetaModelList.get(index), entity));
     }
@@ -171,13 +171,13 @@ public final class MoveProviderUtil {
      * but for the entities whose values are the given {@link #compositeKeyOf composite key}.
      */
     public static <Solution_, Entity_> @Nullable List<Entity_> swapCandidatesOfKey(SolutionView<Solution_> solutionView,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList, List<Object> compositeKey) {
+                                                                                   List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList, List<Object> compositeKey) {
         return smallestCandidateList(solutionView, variableMetaModelList, compositeKey::get);
     }
 
     private static <Solution_, Entity_> @Nullable List<Entity_> smallestCandidateList(SolutionView<Solution_> solutionView,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList,
-            IntFunction<@Nullable Object> valueByVariableIndex) {
+                                                                                      List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList,
+                                                                                      IntFunction<@Nullable Object> valueByVariableIndex) {
         List<Entity_> candidateList = null;
         for (var index = 0; index < variableMetaModelList.size(); index++) {
             var variableMetaModel = variableMetaModelList.get(index);
@@ -212,9 +212,9 @@ public final class MoveProviderUtil {
      *         and stands in for every one of its members.
      */
     public static <Solution_, Entity_> boolean isValidSwap(SolutionView<Solution_> solutionView,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList,
-            Sample<Entity_> leftPillar, List<SampleValueRanges<Object>> leftRangesPerVariable, Sample<Entity_> rightPillar,
-            List<SampleValueRanges<Object>> rightRangesPerVariable) {
+                                                           List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList,
+                                                           Sample<Entity_> leftPillar, List<SampleValueRanges<Object>> leftRangesPerVariable, Sample<Entity_> rightPillar,
+                                                           List<SampleValueRanges<Object>> rightRangesPerVariable) {
         var change = false;
         var leftPillarRepresentative = Objects.requireNonNull(leftPillar.representative());
         var rightPillarRepresentative = Objects.requireNonNull(rightPillar.representative());
@@ -228,7 +228,7 @@ public final class MoveProviderUtil {
             // A solution value range accepts every value, except null if the variable does not allow it.
             if ((variableMetaModel.isValueRangeOnSolution() && oldLeftValue != null && oldRightValue != null)
                     || (leftRangesPerVariable.get(i).containsInEvery(oldRightValue)
-                            && rightRangesPerVariable.get(i).containsInEvery(oldLeftValue))) {
+                    && rightRangesPerVariable.get(i).containsInEvery(oldLeftValue))) {
                 change = true;
             } else {
                 // One of the swaps falls out of range, skip this pair altogether.
@@ -245,7 +245,7 @@ public final class MoveProviderUtil {
      * for variables v1 and v2, the result is [left.v1, right.v1, left.v2, right.v2].
      */
     public static <Solution_, Entity_> List<@Nullable Object> cachedValuesOf(Entity_ leftEntity, Entity_ rightEntity,
-            List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList) {
+                                                                             List<PlanningVariableMetaModel<Solution_, Entity_, Object>> variableMetaModelList) {
         var valueList = new ArrayList<@Nullable Object>(variableMetaModelList.size() * 2);
         for (var variableMetaModel : variableMetaModelList) {
             var defaultVariableMetaModel =
@@ -289,15 +289,11 @@ public final class MoveProviderUtil {
         return entityStream.filter((solutionView, entity) -> solutionView.getValue(variableMetaModel, entity) != null);
     }
 
-    private MoveProviderUtil() {
-        // No external instances.
-    }
-
     /**
      * @return {@code <provider class simple name>(<entity simple name>.<variable names>[,<setting>...])}, no spaces
      */
     public static String id(Class<?> providerClass, List<? extends VariableMetaModel<?, ?, ?>> variableMetaModelList,
-            String... settings) {
+                            String... settings) {
         var id = new StringBuilder(providerClass.getSimpleName())
                 .append('(')
                 .append(variableMetaModelList.getFirst().entity().type().getSimpleName())
@@ -351,8 +347,8 @@ public final class MoveProviderUtil {
      * @return true if the entity's value range contains every value
      */
     public static <Solution_, Entity_, Value_> boolean acceptsAll(SolutionView<Solution_> solutionView,
-            PlanningListVariableMetaModel<Solution_, Entity_, Value_> variableMetaModel, Entity_ entity,
-            Iterable<Value_> values) {
+                                                                  PlanningListVariableMetaModel<Solution_, Entity_, Value_> variableMetaModel, Entity_ entity,
+                                                                  Iterable<Value_> values) {
         var range = solutionView.getValueRange(variableMetaModel, entity);
         for (var value : values) {
             if (!range.contains(value)) {
@@ -367,8 +363,8 @@ public final class MoveProviderUtil {
      *         from {@code fromIndex} (inclusive) to {@code toIndex} (exclusive)
      */
     public static <Solution_, Entity_, Value_> boolean acceptsAll(SolutionView<Solution_> solutionView,
-            PlanningListVariableMetaModel<Solution_, Entity_, Value_> variableMetaModel, Entity_ entity,
-            Entity_ sourceEntity, int fromIndex, int toIndex) {
+                                                                  PlanningListVariableMetaModel<Solution_, Entity_, Value_> variableMetaModel, Entity_ entity,
+                                                                  Entity_ sourceEntity, int fromIndex, int toIndex) {
         var range = solutionView.getValueRange(variableMetaModel, entity);
         for (var index = fromIndex; index < toIndex; index++) {
             if (!range.contains(solutionView.getValueAtIndex(variableMetaModel, sourceEntity, index))) {
@@ -419,5 +415,9 @@ public final class MoveProviderUtil {
                     moveStreamFactory.forEach(variableMetaModel.type(), false));
         }
         return moveStreamFactory.forEachAssignedValue(variableMetaModel);
+    }
+
+    private MoveProviderUtil() {
+        // No external instances.
     }
 }
