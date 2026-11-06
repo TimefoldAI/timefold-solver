@@ -23,7 +23,6 @@ import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescr
 import ai.timefold.solver.core.impl.score.director.InnerScore;
 import ai.timefold.solver.core.impl.score.director.InnerScoreDirector;
 import ai.timefold.solver.core.impl.score.director.VariableDescriptorAwareScoreDirector;
-import ai.timefold.solver.core.impl.solver.exception.UndoMoveCorruptionException;
 import ai.timefold.solver.core.impl.util.CollectionUtils;
 import ai.timefold.solver.core.preview.api.domain.metamodel.ElementPosition;
 import ai.timefold.solver.core.preview.api.domain.metamodel.GenuineVariableMetaModel;
@@ -701,25 +700,14 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
      */
     public final void execute(Move<Solution_> move, boolean guaranteeFreshScore) {
         executeAllowingStructurallyFlawedSolutions(move);
-        ensureStructurallySound(move);
-        if (guaranteeFreshScore) {
-            backingScoreDirector.calculateScore();
-        }
-    }
-
-    /**
-     * Throws if the last variable update left the working solution structurally flawed.
-     * Must be called while the move is still applied; once the move is undone, the flaw is gone.
-     *
-     * @param move the move that was just executed, used in the message
-     * @throws StructurallyFlawedMoveException if the working solution is structurally flawed
-     */
-    private void ensureStructurallySound(Move<Solution_> move) {
         if (!backingScoreDirector.isLastVariableUpdateSuccessful()) {
-            throw new StructurallyFlawedMoveException("""
+            throw new IllegalArgumentException("""
                     The move (%s) caused the solution to become structurally flawed.
                     Maybe check that the move does not make shadow variables depend on each other in a cycle."""
-                    .formatted(move.toStringSafely()));
+                    .formatted(move));
+        }
+        if (guaranteeFreshScore) {
+            backingScoreDirector.calculateScore();
         }
     }
 
@@ -856,14 +844,15 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
      * Like {@link #executeTemporaryWithoutScoring(Move, Function)},
      * but undoes the move and restores the previous working score
      * even when {@code postprocessor} throws a {@link RuntimeException}.
-     * If the move makes the working solution structurally flawed,
-     * the move is undone and {@link StructurallyFlawedMoveException} is thrown;
-     * {@code postprocessor} is not called.
+     * If the move makes the working solution structurally flawed, {@code postprocessor} is still called,
+     * while the working solution is in that state:
+     * a score calculation then returns the structurally flawed score, calculated without the constraints.
+     * The undo makes the working solution structurally sound again.
      * <p>
      * If {@code move} itself throws, its changes may be half-applied, so it is not undone;
      * see {@link EphemeralMoveDirector}.
      * The caller must then treat the working solution as corrupted.
-     * If undoing the move fails, an {@link UndoMoveCorruptionException} is thrown,
+     * If undoing the move fails, an {@link IllegalStateException} is thrown, with the undo failure as its cause,
      * or added as a suppressed exception to the exception thrown by {@code postprocessor}.
      *
      * @return whatever {@code postprocessor} returns
@@ -878,13 +867,12 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
         // Only reached once the move is fully recorded, so undoing it is safe.
         Result_ result;
         try {
-            ensureStructurallySound(move); // Before the postprocessor, while the move is still applied.
             result = postprocessor.apply(workingSolution);
         } catch (RuntimeException e) {
             try {
                 undoTemporaryMove(move, ephemeralMoveDirector, workingSolution, previousScore);
-            } catch (UndoMoveCorruptionException undoMoveCorruptionException) {
-                e.addSuppressed(undoMoveCorruptionException); // Keep the postprocessor's exception primary.
+            } catch (RuntimeException otherException) {
+                e.addSuppressed(otherException); // Keep the postprocessor's exception primary.
             }
             throw e;
         }
@@ -898,8 +886,8 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
             ephemeralMoveDirector.close(); // This undoes the move.
             backingScoreDirector.getSolutionDescriptor().setScore(workingSolution, previousScore);
         } catch (RuntimeException e) {
-            throw new UndoMoveCorruptionException("Undoing the move (%s) failed, so the working solution is corrupted."
-                    .formatted(move.toStringSafely()), e);
+            throw new IllegalStateException("Undoing the move (%s) failed, so the working solution is corrupted."
+                    .formatted(move), e);
         }
     }
 

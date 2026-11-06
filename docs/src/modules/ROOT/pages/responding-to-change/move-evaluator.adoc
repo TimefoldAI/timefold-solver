@@ -12,7 +12,8 @@ or an application wants to compare a handful of alternatives that it built itsel
 The _Move Evaluator_ answers such "what if" questions.
 
 The Move Evaluator executes xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsMove[moves] that you choose
-on a copy of your solution, and tells you the resulting score, and if needed its full xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis].
+on a copy of your solution, and tells you the resulting score,
+and the difference which the move makes to the xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis].
 Like the solver, it uses xref:constraints-and-score/performance.adoc#incrementalScoreCalculationPerformance[incremental calculation],
 so evaluating a move takes far less time than calculating the score of the whole solution again.
 
@@ -27,10 +28,10 @@ The Move Evaluator is created from a `SolutionManager`, for a given solution:
 
 [source,java,options="nowrap"]
 ----
-SolutionManager<EmployeeSchedule, HardSoftScore> solutionManager = SolutionManager.create(solverFactory);
+var solutionManager = SolutionManager.create(solverFactory);
 EmployeeSchedule employeeSchedule = ...; // Our planning solution.
 
-try (MoveEvaluator<EmployeeSchedule, HardSoftScore> moveEvaluator = solutionManager.moveEvaluator(employeeSchedule)) {
+try (var moveEvaluator = solutionManager.moveEvaluator(employeeSchedule)) {
     ... // Evaluate moves.
 }
 ----
@@ -47,12 +48,43 @@ Unlike `SolutionManager`, it must not be shared between threads.
 If you need to evaluate moves in parallel, create one Move Evaluator per thread.
 - The solution must not be structurally flawed;
 otherwise `moveEvaluator(...)` throws `InconsistentSolutionException`.
+- The solution does not need to be fully initialized.
+
+[#moveEvaluatorScoreAnalysis]
+=== With score analysis
+
+The Move Evaluator created by `moveEvaluator(solution)` only calculates scores.
+It does not track constraint matches, which keeps it as fast as possible.
+To also get the score analysis, pass a `ScoreAnalysisFetchPolicy`:
+
+[source,java,options="nowrap"]
+----
+try (var moveEvaluator =
+        solutionManager.moveEvaluator(employeeSchedule, ScoreAnalysisFetchPolicy.FETCH_MATCH_COUNT)) {
+    ScoreAnalysis<HardSoftScore> scoreAnalysis = moveEvaluator.getScoreAnalysis(); // Of the working solution.
+    ... // Evaluate moves.
+}
+----
+
+The move evaluator keeps the score analysis of its working solution.
+The postprocessors of its temporary moves give the difference which the move makes to that analysis.
+After a permanent move, the analysis is built again when next needed,
+at the latest before the next temporary move,
+even if the postprocessor of that move does not request the difference.
+
+The fetch policy is fixed for the lifetime of the Move Evaluator,
+because analyses with different fetch policies cannot be compared.
+Keep the following in mind:
+
+- Tracking constraint matches makes every score calculation slower;
+only pass a fetch policy if you need the score analysis.
 - The score calculator must support constraint matching,
 such as xref:constraints-and-score/score-calculation.adoc#constraintStreams[Constraint Streams],
 or an Incremental score calculator which implements `AnalyzableIncrementalScoreCalculator`;
-otherwise `moveEvaluator(...)` throws `IllegalStateException`.
-The Move Evaluator needs constraint matching to provide the score analysis.
-- The solution does not need to be fully initialized.
+otherwise `moveEvaluator(solution, fetchPolicy)` throws `IllegalStateException`.
+- Unlike `analyze(solution)` and `recommendAssignment(...)`, which default to `FETCH_JUSTIFICATIONS`,
+`moveEvaluator(solution)` defaults to no score analysis at all.
+- `getScoreAnalysis()` reports variable loops as `SolutionManager.analyze(...)` does.
 
 [#moveEvaluatorBuildingMoves]
 == Building moves
@@ -106,23 +138,31 @@ for (Employee employee : employeeSchedule.getEmployees()) {
 To learn more about the solution after the move, such as which constraints the move affected,
 pass a _postprocessor_ to `executeTemporaryMove(...)`.
 The postprocessor is called while the move is still applied,
-and receives a `MoveEvaluatorContext`, which gives access to:
+and receives the context of the Move Evaluator, which gives access to:
 
 - `getScore()`, the score after the move;
-- `getScoreAnalysis()`, the xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis] after the move,
-optionally with a `ScoreAnalysisFetchPolicy` to choose how much detail it includes;
+- `getScoreAnalysisDiff()`, the difference which the move makes to the
+xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis],
+only available only when the Move Evaluator is
+xref:responding-to-change/move-evaluator.adoc#moveEvaluatorScoreAnalysis[created with a fetch policy];
 - `getWorkingSolution()`, the working solution with the move applied, including updated shadow variables.
 
 Whatever the postprocessor returns, `executeTemporaryMove(...)` returns:
 
 [source,java,options="nowrap"]
 ----
-Map<String, HardSoftScore> scorePerConstraint = moveEvaluator.executeTemporaryMove(move, context -> {
-    ScoreAnalysis<HardSoftScore> scoreAnalysis = context.getScoreAnalysis(ScoreAnalysisFetchPolicy.FETCH_MATCH_COUNT);
-    return scoreAnalysis.constraintAnalyses().stream()
+Map<String, HardSoftScore> scoreChangePerConstraint = moveEvaluator.executeTemporaryMove(move, context -> {
+    ScoreAnalysis<HardSoftScore> scoreAnalysisDiff = context.getScoreAnalysisDiff();
+    return scoreAnalysisDiff.constraintAnalyses().stream()
             .collect(Collectors.toMap(constraint -> constraint.constraintRef().id(), ConstraintAnalysis::score));
 });
 ----
+
+For example, if the score is `-3hard/-10soft` before the move and `-2hard/-14soft` after it,
+the difference has a score of `1hard/-4soft`.
+Only the constraints which the move affects are in the difference;
+the others are left out.
+The difference has no indictments.
 
 The score and the score analysis are only calculated when the postprocessor asks for them,
 so a postprocessor only pays for what it uses.
@@ -139,24 +179,30 @@ Extract the information you need into the result instead, such as the employee's
 
 The score and match counts of the analysis, do not change when the move is undone,
 and so they are safe to return.
-The constraint justifications and indictments of the score analysis, however,
+The constraint justifications of the difference, however,
 reference entities and problem facts of the working solution, whose planning variables revert;
 extract what you need from them inside the postprocessor.
 
 [#moveEvaluatorPermanentMoves]
 == Executing moves permanently
 
-`executeMove(...)` executes a move and keeps its changes,
+`executeMove(move)` executes a move and keeps its changes,
 so that subsequent moves build on top of it.
-It updates shadow variables, but does not calculate the score;
-call `calculateScore()` afterwards if you need it:
+It updates shadow variables, calculates the score,
+and stores the score in the score field of the working solution:
 
 [source,java,options="nowrap"]
 ----
 moveEvaluator.executeMove(move);
-HardSoftScore score = moveEvaluator.calculateScore();
 EmployeeSchedule workingSolution = moveEvaluator.getWorkingSolution(); // Reflects the move.
+HardSoftScore score = workingSolution.getScore(); // The score after the move.
 ----
+
+To skip the score calculation, which is faster, use `executeMove(move, false)`.
+This is useful when several moves set up a scenario and only the final score matters.
+The score field then still holds the last calculated score, which does not reflect the move;
+call `calculateScore()` when you need the score.
+`executeMove(move)` is a shorthand for `executeMove(move, true)`.
 
 Use permanent moves to set up a scenario, such as a shift that the planner has already reassigned,
 and then compare temporary moves against that new starting point.
@@ -171,25 +217,28 @@ Do not modify the working solution directly; only change it through moves.
 
 If a move, a postprocessor, or a score calculation throws an exception,
 the working solution may be left half-changed.
-The Move Evaluator can then no longer be used:
-every further call throws `IllegalStateException`,
+The Move Evaluator can then no longer be used, releasing its resources:
+every further call throws `IllegalStateException`, with the original failure as its cause,
 and you need to create a new Move Evaluator from the original solution.
+Closing it again, for example at the end of a try-with-resources block, has no effect.
 
-There is one exception.
-If a temporary move makes the working solution structurally flawed,
-for example by creating a loop in shadow variables,
-the move is undone, the postprocessor is not called, and `executeTemporaryMove(...)` throws `IllegalArgumentException`.
-The Move Evaluator remains usable, so you can catch the exception and continue with the next move:
+This also applies to any exception which a temporary move throws, including one from its postprocessor.
+
+A temporary move which makes the working solution structurally flawed,
+for example by creating a loop in shadow variables, is not a failure.
+Its postprocessor is called as usual, and `getScore()` returns a structurally flawed score.
+The move is then undone, and the Move Evaluator remains usable:
 
 [source,java,options="nowrap"]
 ----
-try {
-    HardSoftScore scoreAfterMove = moveEvaluator.executeTemporaryMove(move);
-    ...
-} catch (IllegalArgumentException e) {
+HardSoftScore scoreAfterMove = moveEvaluator.executeTemporaryMove(move);
+if (scoreAfterMove.structuralScore() < 0) {
     // The move would make the solution structurally flawed; skip it.
 }
 ----
+
+Because such a score was calculated without the constraints, there is no score analysis to compare:
+`getScoreAnalysisDiff()` throws `IllegalStateException`, which closes the Move Evaluator.
 
 A permanent move which makes the working solution structurally flawed cannot be undone,
 and so it makes the Move Evaluator unusable.

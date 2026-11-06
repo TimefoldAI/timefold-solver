@@ -14,6 +14,10 @@ import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.calculator.AnalyzableIncrementalScoreCalculator;
 import ai.timefold.solver.core.api.score.calculator.EasyScoreCalculator;
+import ai.timefold.solver.core.api.solver.evaluator.AnalyzableMoveEvaluator;
+import ai.timefold.solver.core.api.solver.evaluator.AnalyzableMoveEvaluatorContext;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
 import ai.timefold.solver.core.impl.domain.variable.ShadowVariableUpdateHelper;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchTotal;
 import ai.timefold.solver.core.impl.solver.DefaultSolutionManager;
@@ -306,6 +310,9 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
      * To obtain the working solution counterpart of an entity or fact of the given solution,
      * use {@link MoveEvaluator#lookUpWorkingObject(Object)}.
      * <p>
+     * The evaluator only calculates scores; it does not track constraint matches, which keeps it as fast as possible.
+     * To also get the score analysis, use {@link #moveEvaluator(Object, ScoreAnalysisFetchPolicy)} instead.
+     * <p>
      * Unlike the other methods of this class, the returned evaluator is stateful and not thread-safe.
      * It must be closed after use.
      * <p>
@@ -315,10 +322,29 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
      * @param solution the solution to be cloned and on which the moves will be evaluated
      * @return a new evaluator, to be closed when no longer needed
      * @throws InconsistentSolutionException if the solution is structurally flawed
+     */
+    MoveEvaluator<Solution_, Score_, MoveEvaluatorContext<Solution_, Score_>> moveEvaluator(Solution_ solution);
+
+    /**
+     * As defined by {@link #moveEvaluator(Object)},
+     * but the evaluator also keeps the score analysis of its working solution,
+     * see {@link AnalyzableMoveEvaluator#getScoreAnalysis()},
+     * and gives the difference which a temporary move makes to it,
+     * see {@link AnalyzableMoveEvaluatorContext#getScoreAnalysisDiff()}.
+     * <p>
+     * Tracking constraint matches makes every score calculation slower;
+     * use {@link #moveEvaluator(Object)} when only scores are needed.
+     * {@link #moveEvaluator(Object)} defaults to no score analysis at all.
+     *
+     * @param solution the solution to be cloned and on which the moves will be evaluated
+     * @param fetchPolicy how much detail the score analyses include;
+     *        fixed for the lifetime of the evaluator
+     * @return a new evaluator
+     * @throws InconsistentSolutionException if the solution is structurally flawed
      * @throws IllegalStateException if the score calculator does not support constraint matching,
      *         such as an Easy score calculator, or an Incremental score calculator which does not implement
      *         {@link AnalyzableIncrementalScoreCalculator}
      */
-    MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution);
+    AnalyzableMoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution, ScoreAnalysisFetchPolicy fetchPolicy);
 
 }
