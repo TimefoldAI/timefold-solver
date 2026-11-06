@@ -12,10 +12,12 @@ import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.ConstraintRef;
-import ai.timefold.solver.core.api.solver.MoveEvaluator;
 import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
+import ai.timefold.solver.core.api.solver.evaluator.AnalyzableMoveEvaluator;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionOrder;
 import ai.timefold.solver.core.config.heuristic.selector.common.nearby.NearbySelectionConfig;
@@ -248,8 +250,15 @@ public interface TimefoldSolverEnterpriseService {
                     Function<In_, @Nullable Out_> propositionFunction,
                     ScoreAnalysisFetchPolicy fetchPolicy);
 
-    <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_>
-            buildMoveEvaluator(ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory, Solution_ solution);
+    /**
+     * @param fetchPolicy null for an evaluator without score analysis,
+     *        otherwise the returned evaluator is an {@link AnalyzableMoveEvaluator} with this fetch policy
+     * @return a {@link MoveEvaluator} whose context is a {@link MoveEvaluatorContext} if the fetch policy is null,
+     *         and an {@link AnalyzableMoveEvaluator} otherwise
+     */
+    <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_, ?> buildMoveEvaluator(
+            ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory, Solution_ solution,
+            @Nullable ScoreAnalysisFetchPolicy fetchPolicy);
 
     enum Feature {
         MULTITHREADED_SOLVING("Multi-threaded solving", "remove moveThreadCount from solver configuration"),
