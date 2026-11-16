@@ -1,6 +1,8 @@
-package ai.timefold.solver.service.maps.api.model;
+package ai.timefold.solver.service.maps.preview.api;
 
 import java.util.List;
+
+import ai.timefold.solver.service.maps.api.model.Location;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 

@@ -10,6 +10,40 @@
           "new": "parameter void ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher::<init>(ai.timefold.solver.service.maps.service.client.api.MapService, ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier, ===ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext===, java.lang.Boolean)",
           "parameterIndex": "2",
           "justification": "TravelTimeMatrixEnricher constructor does not belong to a public API."
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "interface ai.timefold.solver.service.maps.service.client.api.MapService",
+          "justification": "Does not belong to a public API."
+        },
+        {
+          "ignore": true,
+          "code": "java.method.parameterTypeChanged",
+          "old": "parameter void ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher::<init>(===ai.timefold.solver.service.maps.service.client.api.MapService===, ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier, ai.timefold.solver.service.definition.internal.MapEnrichmentContext, java.lang.Boolean)",
+          "new": "parameter void ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher::<init>(===ai.timefold.solver.service.maps.service.client.impl.MapService===, ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier, ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext, java.lang.Boolean)",
+          "parameterIndex": "0",
+          "justification": "Does not belong to a public API."
+        },
+        {
+          "ignore": true,
+          "code": "java.method.parameterTypeChanged",
+          "old": "parameter void ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher::<init>(ai.timefold.solver.service.maps.service.client.api.MapService, ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier, ===ai.timefold.solver.service.definition.internal.MapEnrichmentContext===, java.lang.Boolean)",
+          "new": "parameter void ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher::<init>(ai.timefold.solver.service.maps.service.client.impl.MapService, ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier, ===ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext===, java.lang.Boolean)",
+          "parameterIndex": "2",
+          "justification": "Does not belong to a public API."
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.service.client.api.model.TravelTimesByTimeframeWithMetadata",
+          "justification": "Does not belong to a public API."
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher",
+          "justification": "Renamed to TravelTimeAndDistanceMatrixEnricher"
         }
       ]
     }

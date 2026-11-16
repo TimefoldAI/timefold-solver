@@ -22,12 +22,11 @@ import ai.timefold.solver.service.definition.internal.events.FinalBestSolutionEv
 import ai.timefold.solver.service.definition.internal.events.InitSolutionEvent;
 import ai.timefold.solver.service.definition.internal.events.SolverChannels;
 import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.api.model.Waypoints;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
+import ai.timefold.solver.service.maps.preview.api.Waypoints;
 import ai.timefold.solver.service.maps.service.client.impl.error.MapServiceIllegalArgumentException;
-import ai.timefold.solver.service.maps.service.integration.api.WaypointsExtractor;
-import ai.timefold.solver.service.maps.service.integration.api.WaypointsExtractorBase;
 import ai.timefold.solver.service.maps.service.integration.impl.WaypointsService;
+import ai.timefold.solver.service.maps.service.integration.preview.api.waypoints.WaypointsExtractor;
+import ai.timefold.solver.service.maps.service.integration.preview.api.waypoints.WaypointsExtractorBase;
 
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.reactive.messaging.Incoming;

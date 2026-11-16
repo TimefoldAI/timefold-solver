@@ -3,7 +3,30 @@
     "extension": "revapi.differences",
     "configuration": {
       "differences": [
-
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "interface ai.timefold.solver.service.maps.api.IndexableDistanceMatrix",
+          "justification": "Does not belong to a public API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.api.LocationDeduplicator",
+          "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.api.UniqueLocationAccumulator",
+          "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.api.model.Waypoints",
+          "justification": "Moved to a preview API"
+        }
       ]
     }
   }

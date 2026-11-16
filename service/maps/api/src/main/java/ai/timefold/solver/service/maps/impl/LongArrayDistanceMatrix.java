@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import ai.timefold.solver.service.maps.api.IndexableDistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;

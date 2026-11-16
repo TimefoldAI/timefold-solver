@@ -10,8 +10,6 @@ import ai.timefold.solver.service.maps.api.model.Location;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-// TODO: part of the contract for map providers; lives on the SDK part. Check if this is the right module.
-
 public interface TravelTimeAndDistanceConverter {
 
     boolean canConvert(String provider);

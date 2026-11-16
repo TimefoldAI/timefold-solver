@@ -3,7 +3,28 @@
     "extension": "revapi.differences",
     "configuration": {
       "differences": [
-
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.service.test.api.MapServiceApiWiremockExtensions",
+          "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.visibilityReduced",
+          "old": "method void ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator::<init>()",
+          "new": "method void ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator::<init>()",
+          "oldVisibility": "public",
+          "newVisibility": "private",
+          "justification": "Avoid instantiation of a utility class"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.nowFinal",
+          "old": "class ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator",
+          "new": "class ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator",
+          "justification": "Avoid inheriting from a utility class"
+        }
       ]
     }
   }
