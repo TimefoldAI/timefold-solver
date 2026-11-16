@@ -13,7 +13,11 @@ import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
 
-public class TestDistanceCalculator {
+public final class TestDistanceCalculator {
+
+    private TestDistanceCalculator() {
+        throw new UnsupportedOperationException();
+    }
 
     /**
      * The travel time of an unreachable route to be used by the travel time/distance matrix.

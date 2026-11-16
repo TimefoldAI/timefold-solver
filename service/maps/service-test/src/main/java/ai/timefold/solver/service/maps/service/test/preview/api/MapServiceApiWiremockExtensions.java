@@ -1,4 +1,4 @@
-package ai.timefold.solver.service.maps.service.test.api;
+package ai.timefold.solver.service.maps.service.test.preview.api;
 
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
@@ -19,6 +19,27 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
+/**
+ * Quarkus test resource that starts a WireMock server standing in for the remote map service,
+ * so tests can exercise map service clients without a real map service.
+ * <p>
+ * Usage: annotate a {@code @QuarkusTest} class with this resource:
+ *
+ * <pre>{@code
+ * @QuarkusTest
+ * @QuarkusTestResource(MapServiceApiWiremockExtensions.class)
+ * class MyMapServiceClientTest {
+ *     // inject and call the client under test as usual
+ * }
+ * }</pre>
+ *
+ * On {@link #start()}, the server binds to a dynamic port on the first site-local address
+ * of this machine (falling back to {@code localhost}), and the config property
+ * {@code timefold.platform.map-service.url} is set to point to it.
+ * The application under test must read the map service URL from that property;
+ * no other configuration is needed. The server is stopped in {@link #stop()}.
+ * <p>
+ */
 public class MapServiceApiWiremockExtensions implements QuarkusTestResourceLifecycleManager {
 
     private WireMockServer wireMockServer;

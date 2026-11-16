@@ -1,4 +1,4 @@
-package ai.timefold.solver.service.maps.service.integration.api;
+package ai.timefold.solver.service.maps.service.integration.preview.api.waypoints;
 
 /**
  * Root interface for all {@link WaypointsExtractor} implementations.

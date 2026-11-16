@@ -13,9 +13,9 @@ import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
 import ai.timefold.solver.service.maps.service.client.util.RemoteMapServiceConfigurationProfile;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
 import ai.timefold.solver.service.maps.service.integration.api.LocationsAwareSolverModel;
-import ai.timefold.solver.service.maps.service.test.api.MapServiceApiWiremockExtensions;
 import ai.timefold.solver.service.maps.service.test.impl.DistanceGetUpdateResponseTransformer;
 import ai.timefold.solver.service.maps.service.test.impl.HaversineDistanceResponseTransformer;
+import ai.timefold.solver.service.maps.service.test.preview.api.MapServiceApiWiremockExtensions;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -27,10 +27,10 @@ import io.quarkus.test.junit.TestProfile;
 @QuarkusTest
 @QuarkusTestResource(MapServiceApiWiremockExtensions.class)
 @TestProfile(RemoteMapServiceConfigurationProfile.class)
-public class TravelTimeMatrixEnricherTest {
+public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Inject
-    TravelTimeMatrixEnricher enricher;
+    TravelTimeAndDistanceMatrixEnricher enricher;
 
     @Inject
     MapEnrichmentContext mapEnrichmentContext;

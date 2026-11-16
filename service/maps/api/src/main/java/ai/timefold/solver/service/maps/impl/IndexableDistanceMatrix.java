@@ -1,5 +1,6 @@
-package ai.timefold.solver.service.maps.api;
+package ai.timefold.solver.service.maps.impl;
 
+import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 
 /**

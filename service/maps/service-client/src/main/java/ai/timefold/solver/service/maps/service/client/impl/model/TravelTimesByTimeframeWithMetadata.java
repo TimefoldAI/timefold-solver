@@ -1,4 +1,4 @@
-package ai.timefold.solver.service.maps.service.client.api.model;
+package ai.timefold.solver.service.maps.service.client.impl.model;
 
 import java.time.OffsetDateTime;
 import java.util.List;
