@@ -1,9 +1,9 @@
-package ai.timefold.solver.service.maps.service.integration.api;
+package ai.timefold.solver.service.maps.service.integration.preview.api.waypoints;
 
 import java.util.List;
 
 import ai.timefold.solver.service.definition.api.SolverModel;
-import ai.timefold.solver.service.maps.api.model.Waypoints;
+import ai.timefold.solver.service.maps.preview.api.Waypoints;
 
 public non-sealed interface WaypointsExtractor<SolverModel_ extends SolverModel<?>> extends WaypointsExtractorBase {
 

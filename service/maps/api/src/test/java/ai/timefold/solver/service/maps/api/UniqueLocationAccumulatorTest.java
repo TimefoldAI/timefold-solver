@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.preview.api.LocationDeduplicator;
+import ai.timefold.solver.service.maps.preview.api.UniqueLocationAccumulator;
 
 import org.junit.jupiter.api.Test;
 

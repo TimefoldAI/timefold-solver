@@ -10,11 +10,11 @@ import ai.timefold.solver.service.definition.internal.events.BestSolutionEvent;
 import ai.timefold.solver.service.definition.internal.events.FinalBestSolutionEvent;
 import ai.timefold.solver.service.definition.internal.events.InitSolutionEvent;
 import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.api.model.Waypoints;
+import ai.timefold.solver.service.maps.preview.api.Waypoints;
 import ai.timefold.solver.service.maps.service.client.util.MapServiceInvocationCounter;
 import ai.timefold.solver.service.maps.service.client.util.RemoteMapServiceConfigurationProfile;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
-import ai.timefold.solver.service.maps.service.test.api.MapServiceApiWiremockExtensions;
+import ai.timefold.solver.service.maps.service.test.preview.api.MapServiceApiWiremockExtensions;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;

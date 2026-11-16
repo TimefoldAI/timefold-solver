@@ -10,11 +10,11 @@ import ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContex
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
-import ai.timefold.solver.service.maps.service.client.api.TravelTimeMatrixEnricher;
+import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceProducer;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.SingleTimeframeBucketing;
+import ai.timefold.solver.service.maps.service.client.impl.enricher.DefaultTravelTimeAndDistanceMatrixEnricher;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
 
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class ReplayEnrichmentTest {
     @Test
     void enrichesFromRecording() {
         var mapEnrichmentContext = new MapEnrichmentContext();
-        var enricher = new TravelTimeMatrixEnricher(produce(Optional.of(RECORDING)), carOptions(),
+        var enricher = new DefaultTravelTimeAndDistanceMatrixEnricher(produce(Optional.of(RECORDING)), carOptions(),
                 mapEnrichmentContext, false);
         // The input of the recorded run: the recorded locations, in the same order.
         Location l0 = new Location(0, 0);

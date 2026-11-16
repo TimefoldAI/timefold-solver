@@ -1,4 +1,4 @@
-package ai.timefold.solver.service.maps.api;
+package ai.timefold.solver.service.maps.preview.api;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

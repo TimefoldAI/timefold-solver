@@ -1,4 +1,4 @@
-package ai.timefold.solver.service.maps.service.client.api;
+package ai.timefold.solver.service.maps.service.client.impl.enricher;
 
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
@@ -10,16 +10,17 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.definition.api.enrichment.SolverModelEnricher;
 import ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext;
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.TimefoldRuntimeException;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.api.model.TransportType;
-import ai.timefold.solver.service.maps.service.client.api.model.TravelTimesByTimeframeWithMetadata;
+import ai.timefold.solver.service.maps.service.client.api.TravelTimeAndDistanceMatrixEnricher;
+import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.error.MapServiceIllegalArgumentException;
+import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 import ai.timefold.solver.service.maps.service.integration.api.LocationsAwareSolverModel;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverterException;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
@@ -30,9 +31,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @ApplicationScoped
-public class TravelTimeMatrixEnricher implements SolverModelEnricher<LocationsAwareSolverModel<?>> {
+public class DefaultTravelTimeAndDistanceMatrixEnricher implements TravelTimeAndDistanceMatrixEnricher {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(TravelTimeMatrixEnricher.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultTravelTimeAndDistanceMatrixEnricher.class);
 
     private final MapService mapService;
 
@@ -43,7 +44,7 @@ public class TravelTimeMatrixEnricher implements SolverModelEnricher<LocationsAw
     private final MapEnrichmentContext mapEnrichmentContext;
 
     @Inject
-    public TravelTimeMatrixEnricher(MapService mapService, MapServiceOptionsSupplier optionsSupplier,
+    public DefaultTravelTimeAndDistanceMatrixEnricher(MapService mapService, MapServiceOptionsSupplier optionsSupplier,
             MapEnrichmentContext mapEnrichmentContext,
             @ConfigProperty(name = "timefold.platform.map-service.use-traffic", defaultValue = "false") Boolean useTraffic) {
         this.mapService = mapService;

@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoubleFunction;
 
-import ai.timefold.solver.service.maps.api.IndexableDistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 
 import org.junit.jupiter.api.Test;

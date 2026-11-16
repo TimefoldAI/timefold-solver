@@ -7,9 +7,9 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
-import ai.timefold.solver.service.maps.api.IndexableDistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.impl.IndexableDistanceMatrix;
 
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;

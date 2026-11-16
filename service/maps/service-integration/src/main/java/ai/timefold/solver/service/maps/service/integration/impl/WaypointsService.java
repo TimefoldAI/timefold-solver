@@ -3,7 +3,7 @@ package ai.timefold.solver.service.maps.service.integration.impl;
 import java.util.List;
 import java.util.Set;
 
-import ai.timefold.solver.service.maps.api.model.Waypoints;
+import ai.timefold.solver.service.maps.preview.api.Waypoints;
 
 public interface WaypointsService {
 
