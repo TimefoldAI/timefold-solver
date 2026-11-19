@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 
@@ -152,7 +153,8 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         // to support multi-thread solving, it is expected that the location index cache is pre-populated
         // by a single thread before multiple threads start accessing it, therefore no synchronization is done here
         // to avoid performance penalty
-        short cachedShortId = location.getIndex(this);
+        var defaultLocation = (DefaultLocation) location;
+        short cachedShortId = defaultLocation.getIndex(this);
         if (cachedShortId != EMPTY_INDEX) {
             return cachedShortId;
         }
@@ -164,7 +166,7 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         }
         // The matrix is usually filled before the location is attached to it,
         // so the id may already exist while the location has not cached it yet.
-        location.setIndex(this, shortId);
+        defaultLocation.setIndex(this, shortId);
         return shortId;
     }
 

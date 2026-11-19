@@ -21,6 +21,7 @@ import ai.timefold.solver.service.definition.internal.platform.PodPoolClaimed;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.api.model.TransportType;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 import ai.timefold.solver.service.maps.service.client.api.TravelTimeAndDistanceMatrixEnricher;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
@@ -107,14 +108,17 @@ public class DefaultTravelTimeAndDistanceMatrixEnricher implements TravelTimeAnd
                     "Error getting travel time and distances from map service", e, false);
         }
         locations.forEach(location -> {
-            location.setTravelTimeMatrix(transportType, travelTimeAndDistance.travelTimeAndDistance().travelTime());
-            location.setDistanceMatrix(transportType, travelTimeAndDistance.travelTimeAndDistance().distance());
+            var defaultLocation = (DefaultLocation) location;
+            defaultLocation.setTravelTimeMatrix(transportType,
+                    travelTimeAndDistance.travelTimeAndDistance().travelTime());
+            defaultLocation.setDistanceMatrix(transportType,
+                    travelTimeAndDistance.travelTimeAndDistance().distance());
             if (primary) {
                 // The primary transport type also fills the transport-type-less matrices, so that lookups which do
                 // not specify one keep working. Without this, a deployment configured for a single non-default
                 // transport type would leave them empty and every such lookup would fail.
-                location.setTravelTimeMatrix(travelTimeAndDistance.travelTimeAndDistance().travelTime());
-                location.setDistanceMatrix(travelTimeAndDistance.travelTimeAndDistance().distance());
+                defaultLocation.setTravelTimeMatrix(travelTimeAndDistance.travelTimeAndDistance().travelTime());
+                defaultLocation.setDistanceMatrix(travelTimeAndDistance.travelTimeAndDistance().distance());
             }
         });
         if (primary) {
@@ -145,20 +149,22 @@ public class DefaultTravelTimeAndDistanceMatrixEnricher implements TravelTimeAnd
             // IndexableDistanceMatrix index-cache fast path. The time-aware overloads keep working because Location
             // falls back to the single matrix when no per-timeframe matrices are set.
             for (Location location : locations) {
-                location.setTravelTimeMatrix(transportType, travelTimes[0]);
-                location.setDistanceMatrix(transportType, distances[0]);
+                var defaultLocation = (DefaultLocation) location;
+                defaultLocation.setTravelTimeMatrix(transportType, travelTimes[0]);
+                defaultLocation.setDistanceMatrix(transportType, distances[0]);
                 if (primary) {
-                    location.setTravelTimeMatrix(travelTimes[0]);
-                    location.setDistanceMatrix(distances[0]);
+                    defaultLocation.setTravelTimeMatrix(travelTimes[0]);
+                    defaultLocation.setDistanceMatrix(distances[0]);
                 }
             }
         } else {
             for (Location location : locations) {
-                location.setTravelTimeMatrices(transportType, travelTimes, result.timeframeIndexResolver());
-                location.setDistanceMatrices(transportType, distances, result.timeframeIndexResolver());
+                var defaultLocation = (DefaultLocation) location;
+                defaultLocation.setTravelTimeMatrices(transportType, travelTimes, result.timeframeIndexResolver());
+                defaultLocation.setDistanceMatrices(transportType, distances, result.timeframeIndexResolver());
                 if (primary) {
-                    location.setTravelTimeMatrices(travelTimes, result.timeframeIndexResolver());
-                    location.setDistanceMatrices(distances, result.timeframeIndexResolver());
+                    defaultLocation.setTravelTimeMatrices(travelTimes, result.timeframeIndexResolver());
+                    defaultLocation.setDistanceMatrices(distances, result.timeframeIndexResolver());
                 }
             }
         }

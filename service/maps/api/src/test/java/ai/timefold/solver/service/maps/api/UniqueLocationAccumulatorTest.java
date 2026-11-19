@@ -27,11 +27,11 @@ public class UniqueLocationAccumulatorTest {
         final double longitude2 = 17.562172;
 
         UniqueLocationAccumulator locationDeduplicator = new UniqueLocationAccumulator();
-        assertThat(locationDeduplicator.addLocation(new Location(latitude1, longitude1))).isFalse();
-        assertThat(locationDeduplicator.addLocation(new Location(latitude2, longitude2))).isFalse();
+        assertThat(locationDeduplicator.addLocation(Location.of(latitude1, longitude1))).isFalse();
+        assertThat(locationDeduplicator.addLocation(Location.of(latitude2, longitude2))).isFalse();
         // duplicates are detected
-        assertThat(locationDeduplicator.addLocation(new Location(latitude1, longitude1))).isTrue();
-        assertThat(locationDeduplicator.addLocation(new Location(latitude2, longitude2))).isTrue();
+        assertThat(locationDeduplicator.addLocation(Location.of(latitude1, longitude1))).isTrue();
+        assertThat(locationDeduplicator.addLocation(Location.of(latitude2, longitude2))).isTrue();
     }
 
     @Test
@@ -43,10 +43,10 @@ public class UniqueLocationAccumulatorTest {
 
         // contains duplicates of two distinct locations
         List<Location> locations = List.of(
-                new Location(latitude1, longitude1),
-                new Location(latitude2, longitude2),
-                new Location(latitude1, longitude1),
-                new Location(latitude2, longitude2));
+                Location.of(latitude1, longitude1),
+                Location.of(latitude2, longitude2),
+                Location.of(latitude1, longitude1),
+                Location.of(latitude2, longitude2));
 
         LocationDeduplicator locationDeduplicator = new LocationDeduplicator();
         List<Location> deduplicatedLocations = locations.stream().map(locationDeduplicator::same).toList();
@@ -58,7 +58,7 @@ public class UniqueLocationAccumulatorTest {
         List<Location> uniqueLocations = uniqueLocationAccumulator.asList();
 
         assertThat(uniqueLocations).hasSize(2);
-        assertThat(uniqueLocations).containsExactly(new Location(latitude1, longitude1),
-                new Location(latitude2, longitude2));
+        assertThat(uniqueLocations).containsExactly(Location.of(latitude1, longitude1),
+                Location.of(latitude2, longitude2));
     }
 }

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.DoubleFunction;
 
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,17 +40,17 @@ public class LongArrayDistanceMatrixTest {
     @Test
     void cacheShortIndexInLocation() {
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
-        Location a = new Location(0.0, 1.0);
-        Location b = new Location(1.0, 0.0);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
 
-        assertThat(a.getIndex(distanceMatrix)).isEqualTo(IndexableDistanceMatrix.EMPTY_INDEX);
-        assertThat(b.getIndex(distanceMatrix)).isEqualTo(IndexableDistanceMatrix.EMPTY_INDEX);
+        assertThat(((DefaultLocation) a).getIndex(distanceMatrix)).isEqualTo(IndexableDistanceMatrix.EMPTY_INDEX);
+        assertThat(((DefaultLocation) b).getIndex(distanceMatrix)).isEqualTo(IndexableDistanceMatrix.EMPTY_INDEX);
 
-        a.setDistanceMatrix(distanceMatrix);
-        b.setDistanceMatrix(distanceMatrix);
+        ((DefaultLocation) a).setDistanceMatrix(distanceMatrix);
+        ((DefaultLocation) b).setDistanceMatrix(distanceMatrix);
 
-        assertThat((int) a.getIndex(distanceMatrix)).isEqualTo(0);
-        assertThat((int) b.getIndex(distanceMatrix)).isEqualTo(1);
+        assertThat((int) ((DefaultLocation) a).getIndex(distanceMatrix)).isEqualTo(0);
+        assertThat((int) ((DefaultLocation) b).getIndex(distanceMatrix)).isEqualTo(1);
 
         long distance = 0L;
         for (Location from : List.of(a, b)) {
@@ -59,26 +60,26 @@ public class LongArrayDistanceMatrixTest {
             }
         }
 
-        assertThat((int) a.getIndex(distanceMatrix)).isEqualTo(0);
-        assertThat((int) b.getIndex(distanceMatrix)).isEqualTo(1);
+        assertThat((int) ((DefaultLocation) a).getIndex(distanceMatrix)).isEqualTo(0);
+        assertThat((int) ((DefaultLocation) b).getIndex(distanceMatrix)).isEqualTo(1);
     }
 
     @Test
     void cacheShortIndexInLocationAttachedAfterMatrixIsFilled() {
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
         // The converters fill the matrix with their own location instances before the model's locations are attached.
-        Location responseA = new Location(0.0, 1.0);
-        Location responseB = new Location(1.0, 0.0);
+        Location responseA = Location.of(0.0, 1.0);
+        Location responseB = Location.of(1.0, 0.0);
         distanceMatrix.put(responseA, responseB, 7L);
         distanceMatrix.put(responseB, responseA, 9L);
 
-        Location a = new Location(0.0, 1.0);
-        Location b = new Location(1.0, 0.0);
-        a.setDistanceMatrix(distanceMatrix);
-        b.setDistanceMatrix(distanceMatrix);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        ((DefaultLocation) a).setDistanceMatrix(distanceMatrix);
+        ((DefaultLocation) b).setDistanceMatrix(distanceMatrix);
 
-        assertThat((int) a.getIndex(distanceMatrix)).isZero();
-        assertThat((int) b.getIndex(distanceMatrix)).isEqualTo(1);
+        assertThat((int) ((DefaultLocation) a).getIndex(distanceMatrix)).isZero();
+        assertThat((int) ((DefaultLocation) b).getIndex(distanceMatrix)).isEqualTo(1);
         assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
         assertThat(distanceMatrix.get(b, a)).isEqualTo(9L);
     }
@@ -86,10 +87,10 @@ public class LongArrayDistanceMatrixTest {
     @Test
     void putNoResize() {
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(4);
-        Location a = new Location(0.0, 1.0);
-        Location b = new Location(1.0, 0.0);
-        Location c = new Location(0.25, 0.75);
-        Location d = new Location(0.75, 0.5);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        Location c = Location.of(0.25, 0.75);
+        Location d = Location.of(0.75, 0.5);
 
         long distance = 0L;
         for (Location from : List.of(a, b, c, d)) {
@@ -117,10 +118,10 @@ public class LongArrayDistanceMatrixTest {
     @Test
     void putWithResize() {
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
-        Location a = new Location(0.0, 1.0);
-        Location b = new Location(1.0, 0.0);
-        Location c = new Location(0.25, 0.75);
-        Location d = new Location(0.75, 0.5);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        Location c = Location.of(0.25, 0.75);
+        Location d = Location.of(0.75, 0.5);
 
         long distance = 0L;
         for (Location from : List.of(a, b, c, d)) {
@@ -148,10 +149,10 @@ public class LongArrayDistanceMatrixTest {
     @Test
     void valuesPreservedAfterResize() {
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
-        Location a = new Location(0.0, 1.0);
-        Location b = new Location(1.0, 0.0);
-        Location c = new Location(0.25, 0.75);
-        Location d = new Location(0.75, 0.5);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        Location c = Location.of(0.25, 0.75);
+        Location d = Location.of(0.75, 0.5);
 
         long distance = 0L;
         for (Location from : List.of(a, b, c, d)) {
@@ -180,7 +181,7 @@ public class LongArrayDistanceMatrixTest {
 
     @Test
     void manyPutWithResize() {
-        DoubleFunction<Location> locationGenerator = (id) -> new Location(id, id);
+        DoubleFunction<Location> locationGenerator = (id) -> Location.of(id, id);
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
         List<Location> locationList = new ArrayList<>(1000);
         for (int i = -900; i < 900; i++) {
@@ -246,14 +247,14 @@ public class LongArrayDistanceMatrixTest {
 
     @Test
     void invalidLatitudeShouldFail() {
-        assertThatCode(() -> new Location(-91, 1))
+        assertThatCode(() -> Location.of(-91, 1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Latitude must be between -90 and 90, found -91");
     }
 
     @Test
     void invalidLongitudeShouldFail() {
-        assertThatCode(() -> new Location(1, -181))
+        assertThatCode(() -> Location.of(1, -181))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Longitude must be between -180 and 180, found -181");
     }

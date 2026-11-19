@@ -37,8 +37,8 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void testRemoteConnectionWithMapServer() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         SampleModel sampleModel = new SampleModel(List.of(l1, l2));
 
@@ -54,8 +54,8 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void testRemoteConnectionWithMapServerWithNamedLocations() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         SampleModel sampleModel = new SampleModel("name", List.of(l1, l2));
 
@@ -69,8 +69,8 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void testRemoteConnectionWithMapServerWithUnknownNamedLocation() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         SampleModel sampleModel = new SampleModel("unknown", List.of(l1, l2));
 
@@ -88,10 +88,10 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void testDistanceMatrixWithUpdates() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
-        Location l3 = new Location(2, 2);
-        Location l4 = new Location(3, 3);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l3 = Location.of(2, 2);
+        Location l4 = Location.of(3, 3);
 
         SampleModel sampleModel = new SampleModel("name2", List.of(l1, l2, l3, l4));
 
@@ -112,7 +112,7 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void testOneLocationShouldReturnEmptyDistanceMatrix() {
-        Location l1 = new Location(0, 0);
+        Location l1 = Location.of(0, 0);
 
         SampleModel sampleModel = new SampleModel(List.of(l1));
 
@@ -128,8 +128,8 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void distanceMatrixWithUpdateToClientCacheRetrievesFromCache() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         List<Location> allLocations = List.of(l1, l2);
 
         SampleModel sampleModel = new SampleModel("name", allLocations);
@@ -145,10 +145,10 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Test
     void testDistanceMatrixWithLocationsOutOfMap() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
-        Location l3 = new Location(2, 2);
-        Location l4 = new Location(-90, -90);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l3 = Location.of(2, 2);
+        Location l4 = Location.of(-90, -90);
 
         SampleModel sampleModel = new SampleModel(List.of(l1, l2, l3, l4));
 
