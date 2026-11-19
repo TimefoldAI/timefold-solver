@@ -11,6 +11,7 @@ import java.util.function.ToIntFunction;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,8 +25,8 @@ class LocationTransportTypeTest {
     private static final OffsetDateTime MORNING_AT = OffsetDateTime.of(2024, 1, 1, 8, 0, 0, 0, ZoneOffset.UTC);
     private static final OffsetDateTime AFTERNOON_AT = OffsetDateTime.of(2024, 1, 1, 16, 0, 0, 0, ZoneOffset.UTC);
 
-    private final Location from = new Location(0, 0);
-    private final Location to = new Location(1, 1);
+    private final DefaultLocation from = new DefaultLocation(0, 0);
+    private final DefaultLocation to = new DefaultLocation(1, 1);
 
     @Test
     void eachTransportTypeUsesItsOwnMatrices() {

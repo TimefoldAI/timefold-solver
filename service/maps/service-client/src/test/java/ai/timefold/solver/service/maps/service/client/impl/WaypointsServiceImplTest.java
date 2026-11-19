@@ -42,8 +42,8 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testRemoteConnectionWithMapServer() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         Metadata<?> metadata = new Metadata<>();
 
@@ -58,7 +58,7 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testOneLocationShouldReturnEmptyWaypoints() {
-        Location l1 = new Location(0, 0);
+        Location l1 = Location.of(0, 0);
 
         Metadata<?> metadata = new Metadata<>();
         SampleModel sampleModel = new SampleModel(List.of(l1));
@@ -73,8 +73,8 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testRemoteConnectionWithMapServerCalculateOnChangeOnly() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         Metadata<?> metadata = new Metadata<>();
 
@@ -116,11 +116,11 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testRemoteConnectionWithMapServerCalculateOnChangeOnlyFiltered() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
-        Location l3 = new Location(2, 2);
-        Location l4 = new Location(3, 3);
+        Location l3 = Location.of(2, 2);
+        Location l4 = Location.of(3, 3);
 
         Metadata<?> metadata = new Metadata<>();
         SampleModel sampleModel = new SampleModel(List.of(l1, l2, l3, l4));

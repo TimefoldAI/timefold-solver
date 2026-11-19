@@ -43,8 +43,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void regularModelUsesSingleMatrix() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         DistanceMatrix travel = matrixOf(l1, l2, 75L);
         DistanceMatrix distance = matrixOf(l1, l2, 750L);
         StubMapService stub = new StubMapService(null,
@@ -62,8 +62,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void regularModelWithTrafficEnabledFetchesAllTimeframes() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         DistanceMatrix morningTravel = matrixOf(l1, l2, 100L);
         DistanceMatrix morningDistance = matrixOf(l1, l2, 1_000L);
@@ -106,8 +106,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void singleBucketResultUsesScalarMatrices() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         // When the map service returns a single-bucket result (e.g. a single-timeframe bucketing), the enricher stamps
         // the scalar matrices so lookups use the index-cache fast path.
         DistanceMatrix travel = matrixOf(l1, l2, 75L);
@@ -142,8 +142,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
         TravelTimeAndDistanceMatrixEnricher enricher =
                 new DefaultTravelTimeAndDistanceMatrixEnricher(failing, optionsSupplier, new MapEnrichmentContext(), true);
 
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         assertThatThrownBy(() -> enricher.enrich(new StubLocationsModel(List.of(l1, l2))))
                 .isInstanceOf(TimefoldRuntimeException.class)
@@ -152,8 +152,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void autoSelectFetchesOneMatrixPerDatasetTransportType() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         StubMapService stub = new StubMapService(null,
                 new TravelTimeAndDistanceWithMetadata(
                         new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of()));
@@ -171,8 +171,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void autoSelectWithoutDatasetTransportTypesFallsBackToTheDefaultOne() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         StubMapService stub = new StubMapService(null,
                 new TravelTimeAndDistanceWithMetadata(
                         new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of()));
@@ -187,8 +187,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void singleNonDefaultTransportTypeAlsoFillsTheTransportTypeLessMatrices() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         StubMapService stub = new StubMapService(null,
                 new TravelTimeAndDistanceWithMetadata(
                         new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of()));
@@ -209,8 +209,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void autoSelectFillsTheTransportTypeLessMatricesFromThePrimaryTransportType() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         StubMapService stub = new StubMapService(null,
                 new TravelTimeAndDistanceWithMetadata(
                         new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of()));
@@ -227,8 +227,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void autoSelectRejectsTransportTypeNotAllowed() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         TravelTimeAndDistanceMatrixEnricher enricher =
                 new DefaultTravelTimeAndDistanceMatrixEnricher(new StubMapService(null, null),
                         autoSelectOptionsSupplier("car,foot"), new MapEnrichmentContext(), false);
@@ -242,8 +242,8 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void fixedTransportTypeRejectsDatasetUsingAnotherTransportType() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
         TravelTimeAndDistanceMatrixEnricher enricher =
                 new DefaultTravelTimeAndDistanceMatrixEnricher(new StubMapService(null, null),
                         optionsSupplierOf("car", null), new MapEnrichmentContext(), false);

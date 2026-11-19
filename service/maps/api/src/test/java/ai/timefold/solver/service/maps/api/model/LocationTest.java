@@ -11,6 +11,7 @@ import java.util.function.ToIntFunction;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,8 +37,8 @@ class LocationTest {
 
     @Test
     void picksCorrectTravelTimeMatrixPerTimeframe() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         DistanceMatrix morningTravel = DistanceMatrix.getInstance(2);
         morningTravel.put(from, to, 100L);
@@ -48,7 +49,7 @@ class LocationTest {
         travelByTimeframe[MORNING] = morningTravel;
         travelByTimeframe[AFTERNOON] = afternoonTravel;
 
-        from.setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
 
         assertThat(from.getTravelTimeTo(to, MORNING_AT)).isEqualTo(TravelTime.of(100L));
         assertThat(from.getTravelTimeTo(to, AFTERNOON_AT)).isEqualTo(TravelTime.of(500L));
@@ -56,8 +57,8 @@ class LocationTest {
 
     @Test
     void picksCorrectDistanceMatrixPerTimeframe() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         DistanceMatrix morningDistance = DistanceMatrix.getInstance(2);
         morningDistance.put(from, to, 1_000L);
@@ -68,7 +69,7 @@ class LocationTest {
         distanceByTimeframe[MORNING] = morningDistance;
         distanceByTimeframe[AFTERNOON] = afternoonDistance;
 
-        from.setDistanceMatrices(distanceByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setDistanceMatrices(distanceByTimeframe, INDEX_RESOLVER);
 
         assertThat(from.getDistanceTo(to, MORNING_AT)).isEqualTo(TravelDistance.of(1_000L));
         assertThat(from.getDistanceTo(to, AFTERNOON_AT)).isEqualTo(TravelDistance.of(1_200L));
@@ -76,8 +77,8 @@ class LocationTest {
 
     @Test
     void timeframelessAndTimeframeOverloadsUseTheirOwnMatrices() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         DistanceMatrix singleTravel = DistanceMatrix.getInstance(2);
         singleTravel.put(from, to, 10L);
@@ -93,10 +94,10 @@ class LocationTest {
         DistanceMatrix[] distanceByTimeframe = new DistanceMatrix[3];
         distanceByTimeframe[MORNING] = morningDistance;
 
-        from.setTravelTimeMatrix(singleTravel);
-        from.setDistanceMatrix(singleDistance);
-        from.setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
-        from.setDistanceMatrices(distanceByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setTravelTimeMatrix(singleTravel);
+        ((DefaultLocation) from).setDistanceMatrix(singleDistance);
+        ((DefaultLocation) from).setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setDistanceMatrices(distanceByTimeframe, INDEX_RESOLVER);
 
         assertThat(from.getTravelTimeTo(to)).isEqualTo(TravelTime.of(10L));
         assertThat(from.getDistanceTo(to)).isEqualTo(TravelDistance.of(20L));
@@ -106,8 +107,8 @@ class LocationTest {
 
     @Test
     void timeframelessLookupFallsBackToFirstTimeframeMatrix() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         // Only per-timeframe matrices configured, no single matrix. The timestamp-less overloads must still work,
         // falling back to the first available timeframe matrix.
@@ -121,8 +122,8 @@ class LocationTest {
         DistanceMatrix[] distanceByTimeframe = new DistanceMatrix[3];
         distanceByTimeframe[AFTERNOON] = afternoonDistance;
 
-        from.setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
-        from.setDistanceMatrices(distanceByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setDistanceMatrices(distanceByTimeframe, INDEX_RESOLVER);
 
         assertThat(from.getTravelTimeTo(to)).isEqualTo(TravelTime.of(500L));
         assertThat(from.getDistanceTo(to)).isEqualTo(TravelDistance.of(1_200L));
@@ -130,8 +131,8 @@ class LocationTest {
 
     @Test
     void timeframeLookupFallsBackToSingleMatrix() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         // Only a single matrix configured, no per-timeframe matrices. The timeframe overloads must still work,
         // falling back to the single matrix and ignoring the departure time.
@@ -140,8 +141,8 @@ class LocationTest {
         DistanceMatrix singleDistance = DistanceMatrix.getInstance(2);
         singleDistance.put(from, to, 20L);
 
-        from.setTravelTimeMatrix(singleTravel);
-        from.setDistanceMatrix(singleDistance);
+        ((DefaultLocation) from).setTravelTimeMatrix(singleTravel);
+        ((DefaultLocation) from).setDistanceMatrix(singleDistance);
 
         assertThat(from.getTravelTimeTo(to, MORNING_AT)).isEqualTo(TravelTime.of(10L));
         assertThat(from.getTravelTimeTo(to, NIGHT_AT)).isEqualTo(TravelTime.of(10L));
@@ -150,14 +151,14 @@ class LocationTest {
 
     @Test
     void missingTimeframeCellThrows() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         DistanceMatrix morningTravel = DistanceMatrix.getInstance(2);
         morningTravel.put(from, to, 100L);
         DistanceMatrix[] travelByTimeframe = new DistanceMatrix[3];
         travelByTimeframe[MORNING] = morningTravel;
-        from.setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
+        ((DefaultLocation) from).setTravelTimeMatrices(travelByTimeframe, INDEX_RESOLVER);
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> from.getTravelTimeTo(to, NIGHT_AT))
@@ -166,8 +167,8 @@ class LocationTest {
 
     @Test
     void unconfiguredTimeframeLookupThrows() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         assertThatIllegalStateException().isThrownBy(() -> from.getTravelTimeTo(to, MORNING_AT));
         assertThatIllegalStateException().isThrownBy(() -> from.getDistanceTo(to, MORNING_AT));
@@ -175,13 +176,13 @@ class LocationTest {
 
     @Test
     void outOfBoundsIndexThrows() {
-        Location from = new Location(0, 0);
-        Location to = new Location(1, 1);
+        Location from = Location.of(0, 0);
+        Location to = Location.of(1, 1);
 
         DistanceMatrix matrix = DistanceMatrix.getInstance(2);
         matrix.put(from, to, 100L);
         DistanceMatrix[] byTimeframe = new DistanceMatrix[] { matrix };
-        from.setTravelTimeMatrices(byTimeframe, at -> 5);
+        ((DefaultLocation) from).setTravelTimeMatrices(byTimeframe, at -> 5);
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> from.getTravelTimeTo(to, MORNING_AT))

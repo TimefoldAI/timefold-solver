@@ -12,6 +12,7 @@ import java.util.List;
 
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.SingleTimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.StaticDaypartBucketing;
@@ -33,9 +34,9 @@ class ReplayMapServiceTest {
     private static final String BIKE = "provider:osrm,location:us-georgia,transportType:bike";
 
     private final ObjectMapper mapper = new ObjectMapper();
-    private final Location a = new Location(1.0, 2.0);
-    private final Location b = new Location(3.0, 4.0);
-    private final Location c = new Location(5.0, 6.0);
+    private final Location a = Location.of(1.0, 2.0);
+    private final Location b = Location.of(3.0, 4.0);
+    private final Location c = Location.of(5.0, 6.0);
     private final List<Location> abc = List.of(a, b, c);
 
     @TempDir
@@ -51,8 +52,8 @@ class ReplayMapServiceTest {
             }
         }).getTravelTimeAndDistance(abc, CAR);
 
-        var replayed = replay().getTravelTimeAndDistance(List.of(new Location(1.0, 2.0), new Location(3.0, 4.0),
-                new Location(5.0, 6.0)), CAR_LOCALLY);
+        var replayed = replay().getTravelTimeAndDistance(List.of(Location.of(1.0, 2.0), Location.of(3.0, 4.0),
+                Location.of(5.0, 6.0)), CAR_LOCALLY);
 
         assertMatrix(replayed.travelTimeAndDistance().travelTime(), abc, 1);
         assertMatrix(replayed.travelTimeAndDistance().distance(), abc, 1000);
@@ -69,14 +70,14 @@ class ReplayMapServiceTest {
                         new TravelTimeAndDistance(matrix(abc, 1), matrix(abc, 1000)), List.of());
             }
         }).getTravelTimeAndDistance(abc, CAR);
-        var modelA = new Location(1.0, 2.0);
-        var modelB = new Location(3.0, 4.0);
-        var modelC = new Location(5.0, 6.0);
+        var modelA = Location.of(1.0, 2.0);
+        var modelB = Location.of(3.0, 4.0);
+        var modelC = Location.of(5.0, 6.0);
 
         DistanceMatrix travelTime = replay().getTravelTimeAndDistance(List.of(modelA, modelB, modelC), CAR)
                 .travelTimeAndDistance().travelTime();
-        modelA.setTravelTimeMatrix(travelTime);
-        modelB.setTravelTimeMatrix(travelTime);
+        ((DefaultLocation) modelA).setTravelTimeMatrix(travelTime);
+        ((DefaultLocation) modelB).setTravelTimeMatrix(travelTime);
 
         assertThat(travelTime.get(modelA, modelB)).isEqualTo(expected(a, b, 1));
         assertThat(travelTime.get(modelB, modelA)).isEqualTo(expected(b, a, 1));
@@ -110,7 +111,7 @@ class ReplayMapServiceTest {
             @Override
             public TravelTimeAndDistanceWithMetadata getTravelTimeAndDistance(List<Location> locations, String options) {
                 DistanceMatrix travelTime = matrix(abc, 1);
-                travelTime.put(new Location(1.0, 2.0), new Location(5.0, 6.0), unreachable);
+                travelTime.put(Location.of(1.0, 2.0), Location.of(5.0, 6.0), unreachable);
                 return new TravelTimeAndDistanceWithMetadata(new TravelTimeAndDistance(travelTime, matrix(abc, 1)),
                         List.of());
             }
@@ -118,8 +119,8 @@ class ReplayMapServiceTest {
 
         DistanceMatrix travelTime = replay().getTravelTimeAndDistance(abc, CAR).travelTimeAndDistance().travelTime();
 
-        assertThat(travelTime.get(new Location(1.0, 2.0), new Location(5.0, 6.0))).isEqualTo(unreachable);
-        assertThat(travelTime.get(new Location(5.0, 6.0), new Location(1.0, 2.0))).isEqualTo(expected(c, a, 1));
+        assertThat(travelTime.get(Location.of(1.0, 2.0), Location.of(5.0, 6.0))).isEqualTo(unreachable);
+        assertThat(travelTime.get(Location.of(5.0, 6.0), Location.of(1.0, 2.0))).isEqualTo(expected(c, a, 1));
     }
 
     @Test
@@ -290,8 +291,8 @@ class ReplayMapServiceTest {
         DistanceMatrix matrix = DistanceMatrix.getInstance(locations.size());
         for (Location from : locations) {
             for (Location to : locations) {
-                matrix.put(new Location(from.getLatitude(), from.getLongitude()),
-                        new Location(to.getLatitude(), to.getLongitude()), expected(from, to, factor));
+                matrix.put(Location.of(from.getLatitude(), from.getLongitude()),
+                        Location.of(to.getLatitude(), to.getLongitude()), expected(from, to, factor));
             }
         }
         return matrix;
@@ -300,8 +301,8 @@ class ReplayMapServiceTest {
     private void assertMatrix(DistanceMatrix matrix, List<Location> locations, long factor) {
         for (Location from : locations) {
             for (Location to : locations) {
-                assertThat(matrix.get(new Location(from.getLatitude(), from.getLongitude()),
-                        new Location(to.getLatitude(), to.getLongitude())))
+                assertThat(matrix.get(Location.of(from.getLatitude(), from.getLongitude()),
+                        Location.of(to.getLatitude(), to.getLongitude())))
                         .as("%s -> %s", from, to)
                         .isEqualTo(expected(from, to, factor));
             }
