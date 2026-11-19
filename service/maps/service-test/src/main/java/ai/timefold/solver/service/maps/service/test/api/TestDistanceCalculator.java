@@ -11,6 +11,7 @@ import java.util.function.ToIntFunction;
 
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
 
 public final class TestDistanceCalculator {
@@ -35,8 +36,9 @@ public final class TestDistanceCalculator {
         TravelTimeAndDistance distanceMatrices = calculateBulkDistance(locations, locations,
                 distanceProvider, travelTimeProvider);
         locations.forEach(location -> {
-            location.setTravelTimeMatrix(distanceMatrices.travelTime());
-            location.setDistanceMatrix(distanceMatrices.distance());
+            var defaultLocation = (DefaultLocation) location;
+            defaultLocation.setTravelTimeMatrix(distanceMatrices.travelTime());
+            defaultLocation.setDistanceMatrix(distanceMatrices.distance());
         });
     }
 
@@ -72,8 +74,9 @@ public final class TestDistanceCalculator {
             distancesByTimeframe[idx] = matrices.distance();
         }
         locations.forEach(location -> {
-            location.setTravelTimeMatrices(travelTimesByTimeframe, indexResolver);
-            location.setDistanceMatrices(distancesByTimeframe, indexResolver);
+            var defaultLocation = (DefaultLocation) location;
+            defaultLocation.setTravelTimeMatrices(travelTimesByTimeframe, indexResolver);
+            defaultLocation.setDistanceMatrices(distancesByTimeframe, indexResolver);
         });
     }
 

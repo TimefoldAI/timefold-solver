@@ -21,9 +21,9 @@ public class HaversineWaypointsProviderTest {
 
     @Test
     public void getWaypoints() {
-        List<Location> baseWaypointLocations = List.of(new Location(42.529529, 1.572601),
-                new Location(42.516657, 1.528570),
-                new Location(42.504635, 1.522390));
+        List<Location> baseWaypointLocations = List.of(Location.of(42.529529, 1.572601),
+                Location.of(42.516657, 1.528570),
+                Location.of(42.504635, 1.522390));
 
         Collection<Location> waypoints = waypointsService.getWaypoints(baseWaypointLocations, Collections.emptyMap());
 

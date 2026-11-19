@@ -12,7 +12,7 @@ class LocationKeyDeserializer extends KeyDeserializer {
             String[] coordinates = key.split(",");
             String latitude = coordinates[0].split("=")[1];
             String longitude = coordinates[1].split("=")[1];
-            return new Location(Double.parseDouble(latitude),
+            return Location.of(Double.parseDouble(latitude),
                     Double.parseDouble(longitude.substring(0, longitude.length() - 1)));
         } catch (Exception e) {
             throw new RuntimeException("Could not deserialize Location key", e);

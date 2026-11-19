@@ -36,9 +36,9 @@ class ReplayEnrichmentTest {
         var enricher = new DefaultTravelTimeAndDistanceMatrixEnricher(produce(Optional.of(RECORDING)), carOptions(),
                 mapEnrichmentContext, false);
         // The input of the recorded run: the recorded locations, in the same order.
-        Location l0 = new Location(0, 0);
-        Location l1 = new Location(1, 1);
-        Location l2 = new Location(2, 2);
+        Location l0 = Location.of(0, 0);
+        Location l1 = Location.of(1, 1);
+        Location l2 = Location.of(2, 2);
 
         var enriched = enricher.enrich(new SampleModel(List.of(l0, l1, l2)));
 
