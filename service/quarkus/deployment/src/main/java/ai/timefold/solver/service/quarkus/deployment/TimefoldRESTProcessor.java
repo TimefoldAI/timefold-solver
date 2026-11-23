@@ -71,7 +71,8 @@ class TimefoldRESTProcessor {
             DotName.createSimple(AbstractBasicDemoDataGenerator.class);
 
     private static final DotName WAYPOINT_EXTRACTOR =
-            DotName.createSimple("ai.timefold.solver.service.maps.service.integration.api.WaypointsExtractor");
+            DotName.createSimple(
+                    "ai.timefold.solver.service.maps.service.integration.preview.api.waypoints.WaypointsExtractor");
 
     private static final String REST_GENERATED_PACKAGE = "ai.timefold.platform.generated.rest.";
 
