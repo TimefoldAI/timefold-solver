@@ -15,6 +15,7 @@ import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.TimefoldRuntimeException;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.api.model.LocationsAwareSolverModel;
 import ai.timefold.solver.service.maps.api.model.TransportType;
 import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
 import ai.timefold.solver.service.maps.service.client.api.TravelTimeAndDistanceMatrixEnricher;
@@ -22,7 +23,6 @@ import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.error.MapServiceIllegalArgumentException;
 import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
-import ai.timefold.solver.service.maps.service.integration.api.LocationsAwareSolverModel;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverterException;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
 
