@@ -23,7 +23,7 @@ import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.StaticDaypartBucketing;
-import ai.timefold.solver.service.maps.service.client.impl.enricher.DefaultTravelTimeAndDistanceMatrixEnricher;
+import ai.timefold.solver.service.maps.service.client.impl.enrichment.DefaultTravelTimeAndDistanceMatrixEnricher;
 import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
 import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
