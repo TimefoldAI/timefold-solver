@@ -36,6 +36,12 @@
           "code": "java.class.removed",
           "old": "interface ai.timefold.solver.service.maps.service.integration.api.WaypointsExtractorBase",
           "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "interface ai.timefold.solver.service.maps.service.integration.api.LocationsAwareSolverModel<Score_ extends ai.timefold.solver.core.api.score.Score<Score_>>",
+          "justification": "LocationsAwareSolverModel was moved to the maps/api module"
         }
       ]
     }
