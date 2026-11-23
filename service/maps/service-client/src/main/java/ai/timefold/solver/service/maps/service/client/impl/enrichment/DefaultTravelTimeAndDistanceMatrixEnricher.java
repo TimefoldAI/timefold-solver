@@ -1,4 +1,4 @@
-package ai.timefold.solver.service.maps.service.client.impl.enricher;
+package ai.timefold.solver.service.maps.service.client.impl.enrichment;
 
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;

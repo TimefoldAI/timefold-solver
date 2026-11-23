@@ -14,7 +14,7 @@ import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceProducer;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.SingleTimeframeBucketing;
-import ai.timefold.solver.service.maps.service.client.impl.enricher.DefaultTravelTimeAndDistanceMatrixEnricher;
+import ai.timefold.solver.service.maps.service.client.impl.enrichment.DefaultTravelTimeAndDistanceMatrixEnricher;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
 
 import org.junit.jupiter.api.Test;
