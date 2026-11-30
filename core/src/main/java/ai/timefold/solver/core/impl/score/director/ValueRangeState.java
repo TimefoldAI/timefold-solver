@@ -51,6 +51,8 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     // ReachableValues related field
     private @Nullable ValueRangeItem<Solution_, Entity_, ReachableValues<Entity_, Value_>, Value_> reachableValuesItem;
     private @Nullable List<Value_> movableValueList;
+    // The size read from the provider of the solution's value range without building it; -1 if not read yet.
+    private long countedSolutionValueRangeSize = -1L;
 
     ValueRangeState(AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor, Solution_ cachedWorkingSolution) {
         this.valueRangeDescriptor = Objects.requireNonNull(valueRangeDescriptor);
@@ -175,14 +177,23 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     /**
      * Does not build the value range if it is not cached yet.
      *
-     * @return the size of the solution's cached value range, or -1 if it is not cached
+     * @return the size of the solution's cached value range, or else its counted size,
+     *         or -1 if it is neither cached nor counted
      */
     long getCachedSolutionValueRangeSize() {
         if (fromSolutionItem == null) {
-            return -1L;
+            return countedSolutionValueRangeSize;
         }
         // The left item is always set for the solution, sorted or not, and all sorted variants have the same size.
         return Objects.requireNonNull(fromSolutionItem.leftItem()).getSize();
+    }
+
+    /**
+     * Keeps the size read from the provider of the solution's value range, without building the value range.
+     * This state is discarded on {@link ValueRangeManager#reset(Object)}, which forgets the size too.
+     */
+    void setCachedSolutionValueRangeSize(long countedSolutionValueRangeSize) {
+        this.countedSolutionValueRangeSize = countedSolutionValueRangeSize;
     }
 
     /**

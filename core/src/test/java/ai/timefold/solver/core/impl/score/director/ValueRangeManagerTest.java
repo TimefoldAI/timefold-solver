@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.Arrays;
@@ -837,7 +838,7 @@ class ValueRangeManagerTest {
     // ************************************************************************
 
     @Test
-    void countOnSolutionDoesNotCacheTheValueRange() {
+    void countOnSolutionCachesTheCountButNotTheValueRange() {
         var solution = TestdataSolution.generateSolution(2, 2);
         var valueRangeDescriptor = TestdataEntity.buildVariableDescriptorForValue().getValueRangeDescriptor();
         var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
@@ -847,13 +848,49 @@ class ValueRangeManagerTest {
         var v3 = new TestdataValue("v3");
 
         assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
-        // Not cached: the next count reads the provider again.
+        // The count is kept until reset: the provider is not read again.
         solution.setValueList(List.of(v1, v2, v3));
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
-        // Once the value range is cached, the count comes from the cached value range.
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        // Counting did not build the value range: building it now reads the provider.
         assertThat(valueRangeManager.getFromSolution(valueRangeDescriptor, solution).getSize()).isEqualTo(3);
-        solution.setValueList(List.of(v1));
+        // Once built, the count comes from the built value range.
         assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
+        // A reset forgets both the built value range and the count.
+        solution.setValueList(List.of(v1));
+        valueRangeManager.reset(solution);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(1);
+        solution.setValueList(List.of(v1, v2));
+        valueRangeManager.reset(null);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+    }
+
+    @Test
+    void countOnSolutionCallsTheProviderOnce() {
+        var solution = spy(TestdataSolution.generateSolution(2, 2));
+        var valueRangeDescriptor = TestdataEntity.buildVariableDescriptorForValue().getValueRangeDescriptor();
+        var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        for (var i = 0; i < 3; i++) {
+            assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        }
+        verify(solution, times(1)).getValueList();
+    }
+
+    @Test
+    void countOnSolutionDoesNotCacheTheCountOfAnotherSolution() {
+        var workingSolution = TestdataSolution.generateSolution(2, 2);
+        var otherSolution = TestdataSolution.generateSolution(3, 2);
+        var valueRangeDescriptor = TestdataEntity.buildVariableDescriptorForValue().getValueRangeDescriptor();
+        var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, workingSolution);
+
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, otherSolution)).isEqualTo(3);
+        // The count of another solution is not kept for the working solution.
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, workingSolution)).isEqualTo(2);
+        // Nor for the other solution itself: the next count reads its provider again.
+        otherSolution.setValueList(List.of(otherSolution.getValueList().get(0)));
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, otherSolution)).isEqualTo(1);
     }
 
     @Test
@@ -952,6 +989,35 @@ class ValueRangeManagerTest {
         assertThat(valueRangeManager.getFromEntity(valueRangeDescriptor, entity).getSize()).isEqualTo(3);
         entity.setValueRange(List.of(v1));
         assertThat(valueRangeManager.countOnEntity(valueRangeDescriptor, entity)).isEqualTo(3);
+    }
+
+    @Test
+    void countOnEntityWithSolutionValueRangeCallsTheProviderOnce() {
+        var solution = spy(TestdataSolution.generateSolution(2, 3));
+        var valueRangeDescriptor = TestdataEntity.buildVariableDescriptorForValue().getValueRangeDescriptor();
+        var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        // The solution's value range is the same for every entity.
+        for (var entity : solution.getEntityList()) {
+            assertThat(valueRangeManager.countOnEntity(valueRangeDescriptor, entity)).isEqualTo(2);
+        }
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        verify(solution, times(1)).getValueList();
+    }
+
+    @Test
+    void countOnEntityFailsBeforeReset() {
+        var solution = TestdataSolution.generateSolution(2, 2);
+        var valueRangeDescriptor = TestdataEntity.buildVariableDescriptorForValue().getValueRangeDescriptor();
+        var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
+        var valueRangeManager = new ValueRangeManager<>(solutionDescriptor);
+        var entity = solution.getEntityList().get(0);
+
+        assertThatThrownBy(() -> valueRangeManager.countOnEntity(valueRangeDescriptor, entity))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("value range size")
+                .hasMessageContaining("requested before the working solution is known");
     }
 
     @Test
@@ -1144,6 +1210,33 @@ class ValueRangeManagerTest {
     // ************************************************************************
     // Problem scale
     // ************************************************************************
+
+    @Test
+    void problemSizeStatisticsCallTheSolutionProviderOnce() {
+        var solution = spy(TestdataSolution.generateSolution(5, 1000));
+        var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        // Every entity needs the size of the solution's value range; it is read once.
+        assertThat(valueRangeManager.getProblemSizeStatistics().approximateValueCount()).isEqualTo(5);
+        verify(solution, times(1)).getValueList();
+    }
+
+    @Test
+    void problemSizeStatisticsCallEachEntityProviderOnce() {
+        var solution = TestdataEntityProvidingSolution.generateSolution(50, 10);
+        var entityList = solution.getEntityList().stream()
+                .map(entity -> spy(entity))
+                .toList();
+        solution.setEntityList(entityList);
+        var valueRangeManager = ValueRangeManager.of(TestdataEntityProvidingSolution.buildSolutionDescriptor(), solution);
+
+        // Each entity's value range is counted once, for both the value count and the problem scale.
+        assertThat(valueRangeManager.getProblemSizeStatistics().approximateValueCount()).isEqualTo(50);
+        for (var entity : entityList) {
+            verify(entity, times(1)).getValueRange();
+        }
+    }
 
     @Test
     void problemScaleBasic() {

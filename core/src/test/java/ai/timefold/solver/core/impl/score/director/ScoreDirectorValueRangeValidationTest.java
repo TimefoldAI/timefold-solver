@@ -24,6 +24,8 @@ import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnass
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ScoreDirectorValueRangeValidationTest {
 
@@ -110,6 +112,42 @@ class ScoreDirectorValueRangeValidationTest {
     }
 
     @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void setWorkingSolutionNamesValueOutsideOfValueRangeWhenListsExceedIt(boolean valueRangeValidationEnabled) {
+        // The value range is [v1, v2], but the list is [v1, v2, x]: counting gives 2 - 3 = -1.
+        var v1 = new TestdataListValue("v1");
+        var v2 = new TestdataListValue("v2");
+        var solution = new TestdataListSolution();
+        solution.setValueList(new ArrayList<>(List.of(v1, v2)));
+        solution.setEntityList(new ArrayList<>(List.of(new TestdataListEntity("a", v1, v2, new TestdataListValue("x")))));
+        try (var scoreDirector =
+                buildScoreDirector(TestdataListSolution.buildSolutionDescriptor(), false, valueRangeValidationEnabled)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (x)")
+                    .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void setWorkingSolutionFailsOnListValueAssignedTwice(boolean valueRangeValidationEnabled) {
+        // The value range is [v1, v2], but v1 is in both lists: counting gives 2 - 3 = -1.
+        var v1 = new TestdataListValue("v1");
+        var v2 = new TestdataListValue("v2");
+        var solution = new TestdataListSolution();
+        solution.setValueList(new ArrayList<>(List.of(v1, v2)));
+        solution.setEntityList(
+                new ArrayList<>(List.of(new TestdataListEntity("a", v1, v2), new TestdataListEntity("b", v1))));
+        try (var scoreDirector =
+                buildScoreDirector(TestdataListSolution.buildSolutionDescriptor(), false, valueRangeValidationEnabled)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("more assigned values (3) than values in its value range (2)");
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({
             "false, false",
             "false, true",
@@ -127,6 +165,25 @@ class ScoreDirectorValueRangeValidationTest {
                 assertThatCode(() -> scoreDirector.setWorkingSolution(solution))
                         .doesNotThrowAnyException();
             }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false, false",
+            "false, true",
+            "true, false",
+            "true, true" })
+    void setWorkingSolutionFailsOnNullProblemFactCollection(boolean lookUpEnabled, boolean valueRangeValidationEnabled) {
+        // With both disabled, nothing visits the problem facts; the null collection must still be detected.
+        var solution = TestdataSolution.generateSolution(2, 2);
+        solution.setValueList(null);
+        try (var scoreDirector =
+                buildScoreDirector(TestdataSolution.buildSolutionDescriptor(), lookUpEnabled, valueRangeValidationEnabled)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("factCollectionProperty")
+                    .hasMessageContaining("should never return null");
         }
     }
 
@@ -163,46 +220,42 @@ class ScoreDirectorValueRangeValidationTest {
         }
     }
 
-    @Test
-    void assertScoreFromScratchValidate() {
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void assertScoreFromScratchValidatesOnlyWhenAsked(boolean assertValueRange) {
         var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
         try (var scoreDirector = buildScoreDirector(solutionDescriptor, true, true)) {
             var solution = generateBasicSolutionWithValueOutsideOfValueRange();
             solution.setScore(SimpleScore.ZERO); // Matches the score calculator, so only the validation could fail.
-            // The best solution is a clone of the working solution, which was validated at every step.
-            assertThatCode(() -> scoreDirector.assertScoreFromScratch(solution, true))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("The value (x)")
-                    .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
+            if (assertValueRange) {
+                assertThatThrownBy(() -> scoreDirector.assertScoreFromScratch(solution, true))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("The value (x)")
+                        .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
+            } else {
+                // As for the best solution, a clone of a working solution that was validated already.
+                assertThatCode(() -> scoreDirector.assertScoreFromScratch(solution, false))
+                        .doesNotThrowAnyException();
+            }
         }
     }
 
-    @Test
-    void assertWorkingScoreFromScratchValidatesInPhaseAssert() {
+    @ParameterizedTest
+    @EnumSource(value = EnvironmentMode.class, names = { "PHASE_ASSERT", "STEP_ASSERT", "FULL_ASSERT" })
+    void assertWorkingScoreFromScratchValidates(EnvironmentMode environmentMode) {
         var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
-        // Validation is disabled to simulate a move that assigned a value outside of the value range.
-        try (var scoreDirector = buildScoreDirector(solutionDescriptor, EnvironmentMode.PHASE_ASSERT, true, false)) {
+        // Validation is disabled to simulate a move that assigned a value outside of the value range
+        // without notifying the score director, which bypasses the per-change checks of STEP_ASSERT and above.
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, environmentMode, true, false)) {
             scoreDirector.setWorkingSolution(generateBasicSolutionWithValueOutsideOfValueRange());
             var score = scoreDirector.calculateScore();
-            // Moves aren't checked against the value ranges in this environment mode, so this is the only check.
-            assertThatThrownBy(() -> scoreDirector.assertWorkingScoreFromScratch(score, "phase ended"))
+            // The assertion from scratch checks the value ranges in every environment mode.
+            assertThatThrownBy(() -> scoreDirector.assertWorkingScoreFromScratch(score, "step ended"))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("The value (x)")
                     .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
-        }
-    }
-
-    @Test
-    void assertWorkingScoreFromScratchValidateFromStepAssert() {
-        var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
-        // Validation is disabled to simulate a move that assigned a value outside of the value range.
-        try (var scoreDirector = buildScoreDirector(solutionDescriptor, EnvironmentMode.STEP_ASSERT, true, false)) {
-            scoreDirector.setWorkingSolution(generateBasicSolutionWithValueOutsideOfValueRange());
-            var score = scoreDirector.calculateScore();
-            // Every change is checked against the value ranges in this environment mode, so this check is skipped.
-            assertThatCode(() -> scoreDirector.assertWorkingScoreFromScratch(score, "step ended"))
+            assertThatThrownBy(() -> scoreDirector.assertPredictedScoreFromScratch(score, "move evaluated"))
                     .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("The value (x)")
                     .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
         }
     }

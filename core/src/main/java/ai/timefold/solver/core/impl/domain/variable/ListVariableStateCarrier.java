@@ -5,6 +5,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.inverserelation.InverseRelationShadowVariableDescriptor;
@@ -68,7 +69,11 @@ final class ListVariableStateCarrier<Solution_> {
                 || externalizedPreviousElementProcessor == null || externalizedNextElementProcessor == null;
         if (requiresPositionMap) {
             if (elementPositionMap == null) {
-                elementPositionMap = new IdentityHashMap<>();
+                // The map holds the assigned elements only; the statistics pass of setWorkingSolution(),
+                // which always runs just before the first initialization, already counted them.
+                var assignedValueCount =
+                        scoreDirector.getValueRangeManager().getInitializationStatistics().assignedListValueCount();
+                elementPositionMap = new IdentityHashMap<>(assignedValueCount);
             } else {
                 elementPositionMap.clear();
             }
@@ -103,13 +108,23 @@ final class ListVariableStateCarrier<Solution_> {
         });
 
         if (shouldUnassignElements) {
-            // The externalized shadow variables are declared on the element class, so it is an entity class.
-            // Visiting its entities avoids building the value range of the list variable.
+            // Unassigned elements can be reachable through the value range only (if no entity collection holds them),
+            // or through the entity collections only (if no value range includes them); both are visited.
+            // Unassigning an element twice is harmless: the processors only act on a change.
+            Predicate<Object> isAssigned = assignedElementSet == null ? elementPositionMap::containsKey
+                    : assignedElementSet::contains;
+            var iterator = scoreDirector.getValueRangeManager()
+                    .getFromSolution(sourceVariableDescriptor.getValueRangeDescriptor(), workingSolution)
+                    .createOriginalIterator();
+            while (iterator.hasNext()) {
+                var element = iterator.next();
+                if (!isAssigned.test(element)) {
+                    unassignShadowVariables(element);
+                }
+            }
             sourceVariableDescriptor.getEntityDescriptor().getSolutionDescriptor().visitEntitiesByEntityClass(
                     workingSolution, sourceVariableDescriptor.getElementType(), element -> {
-                        var assigned = assignedElementSet == null ? elementPositionMap.containsKey(element)
-                                : assignedElementSet.contains(element);
-                        if (!assigned) {
+                        if (!isAssigned.test(element)) {
                             unassignShadowVariables(element);
                         }
                         return false; // Visit all of them.

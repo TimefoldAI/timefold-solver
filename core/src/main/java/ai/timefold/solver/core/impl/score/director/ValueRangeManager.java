@@ -204,21 +204,28 @@ public final class ValueRangeManager<Solution_> {
     /**
      * Returns the size of {@link #getFromSolution(AbstractValueRangeDescriptor, Object)}.
      * If the solution's value range is not cached yet and comes from a {@link ValueRangeProvider} on the solution,
-     * the size is read from the provider's result directly and nothing is cached,
-     * so that counting values does not build the value range.
+     * the size is read from the provider's result directly, without building the value range.
+     * For the working solution, that size is kept until {@link #reset(Object)},
+     * so the provider is called once no matter how many entities ask.
      * Value ranges from entities are always built, because their values are deduplicated across the entities.
      */
     public long countOnSolution(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor, Solution_ solution) {
-        var state = findDescriptorState(abstractValueRangeDescriptor);
+        // The cached sizes belong to the working solution; another solution is always counted.
+        var isWorkingSolution = solution == cachedWorkingSolution;
+        var state = isWorkingSolution ? findDescriptorState(abstractValueRangeDescriptor) : null;
         if (state != null) {
             var cachedSize = state.getCachedSolutionValueRangeSize();
             if (cachedSize >= 0) {
                 return cachedSize;
             }
         }
-        if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_> solutionDescriptor) {
-            var count = addNullValue(abstractValueRangeDescriptor, solutionDescriptor.getValueRangeSize(solution));
+        if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_> fromSolutionDescriptor) {
+            var count = addNullValue(abstractValueRangeDescriptor, fromSolutionDescriptor.getValueRangeSize(solution));
             if (count >= 0) {
+                if (isWorkingSolution) {
+                    // The provider's result only changes with a problem change, which calls reset().
+                    fromDescriptor(abstractValueRangeDescriptor).setCachedSolutionValueRangeSize(count);
+                }
                 return count;
             }
         }
@@ -230,11 +237,17 @@ public final class ValueRangeManager<Solution_> {
      * If the entity's value range is not cached yet and comes from a single {@link ValueRangeProvider},
      * the size is read from the provider's result directly and nothing is cached,
      * so that counting values does not build and deduplicate value ranges.
+     * A value range from the solution is the same for every entity,
+     * so it is counted once, as {@link #countOnSolution(AbstractValueRangeDescriptor, Object)} does.
      *
      * @throws IllegalStateException if called before {@link #reset(Object)} is called
      */
     public <Entity_, Value_> long countOnEntity(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor,
             Entity_ entity) {
+        var solution = requireWorkingSolution("value range size", abstractValueRangeDescriptor);
+        if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>) {
+            return countOnSolution(abstractValueRangeDescriptor, solution);
+        }
         var state = this.<Entity_, Value_> findDescriptorState(abstractValueRangeDescriptor);
         if (state != null) {
             var cachedSize = state.getCachedEntityValueRangeSize(entity);
@@ -243,8 +256,7 @@ public final class ValueRangeManager<Solution_> {
             }
         }
         if (abstractValueRangeDescriptor instanceof AbstractFromPropertyValueRangeDescriptor<Solution_> propertyDescriptor) {
-            var count = addNullValue(abstractValueRangeDescriptor,
-                    propertyDescriptor.getValueRangeSize(Objects.requireNonNull(cachedWorkingSolution), entity));
+            var count = addNullValue(abstractValueRangeDescriptor, propertyDescriptor.getValueRangeSize(solution, entity));
             if (count >= 0) {
                 return count;
             }

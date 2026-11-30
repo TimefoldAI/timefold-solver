@@ -314,9 +314,12 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             entityAndFactVisitor = entityAndFactVisitor == null ? valueRangeValidator
                     : entityAndFactVisitor.andThen(valueRangeValidator);
         }
-        // This visits all the facts, applying the visitor if non-null.
         if (entityAndFactVisitor != null) {
+            // This visits all the facts, applying the visitor.
             solutionDescriptor.visitAllProblemFacts(workingSolution, entityAndFactVisitor);
+        } else {
+            // Nothing needs the facts, but a null fact collection is still a broken solution; fail fast.
+            solutionDescriptor.assertProblemFactCollectionsNotNull(workingSolution);
         }
         // No two entities in the same solution may be equal.
         var entityClassToEntitySetMap = new HashMap<Class<?>, Set<Object>>();
@@ -336,6 +339,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
 
         // This visits all the entities.
         var initializationStatistics = valueRangeManager.getInitializationStatistics(entityAndFactVisitor);
+        assertListValuesFitInValueRange(initializationStatistics);
         workingInitScore =
                 -(initializationStatistics.unassignedValueCount() + initializationStatistics.uninitializedVariableCount());
         assertInitScoreZeroOrLess();
@@ -447,6 +451,29 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         } else {
             neighborhoodsElementUpdateNotifier.setMoveRepository(null);
         }
+    }
+
+    /**
+     * Fails when the lists hold more values than the value range of the list variable.
+     * Otherwise the init score would be positive,
+     * and its error would blame a custom move instead of the actual cause.
+     */
+    private void assertListValuesFitInValueRange(SolutionInitializationStatistics initializationStatistics) {
+        var unassignedValueCount = initializationStatistics.unassignedValueCount();
+        if (unassignedValueCount >= 0) {
+            return;
+        }
+        if (!assertValueRange) {
+            // The single pass skipped the value range check; run it now to name the value outside of the value range.
+            getSolutionDescriptor().visitAllEntities(workingSolution, this::assertValueRangeForEntity);
+        }
+        // Every assigned value is in the value range, so some value is assigned more than once.
+        var assignedValueCount = initializationStatistics.assignedListValueCount();
+        throw new IllegalStateException("""
+                The list variable (%s) has more assigned values (%d) than values in its value range (%d).
+                Maybe a value is assigned more than once?"""
+                .formatted(getSolutionDescriptor().getListVariableDescriptor(), assignedValueCount,
+                        assignedValueCount + unassignedValueCount));
     }
 
     private void assertInitScoreZeroOrLess() {
@@ -870,7 +897,9 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
         // Most score directors don't need derived status; CS will override this.
         try (var uncorruptedScoreDirector = assertionScoreDirectorFactory.createScoreDirectorBuilder()
-                // The assertion from scratch checks the value range by default
+                // Always validated: this also catches values outside of the value range
+                // assigned without notifying the score director,
+                // which the per-change checks of STEP_ASSERT and above cannot see.
                 .withAssertValueRange(true)
                 .withConstraintMatchPolicy(ConstraintMatchPolicy.ENABLED)
                 .withForceAllowInconsistentSolutions(!ignoreInconsistentSolutions)
@@ -1098,7 +1127,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
          * Whether {@link AbstractScoreDirector#setWorkingSolution(Object)} checks
          * that every assigned planning value is in its value range.
          * The unassigned count of the list variable and the init score assume it;
-         * without the check, a value outside of the value range makes them wrong without any error.
+         * without the check, a value outside of the value range makes them wrong without any error,
+         * unless the lists hold more values than the value range, which still fails.
          * Only disable it when the working solution was validated before,
          * or when nothing reads those counts.
          */

@@ -955,6 +955,16 @@ public final class SolutionDescriptor<Solution_> {
         }
     }
 
+    /**
+     * Fails as {@link #visitAllProblemFacts(Object, Consumer)} does on a null problem fact collection,
+     * without visiting the problem facts.
+     */
+    public void assertProblemFactCollectionsNotNull(Solution_ solution) {
+        for (var accessor : problemFactCollectionMemberAccessorMap.values()) {
+            extractMemberCollectionOrArray(accessor, solution, true);
+        }
+    }
+
     public void visitAll(Solution_ solution, Consumer<Object> visitor) {
         visitAllProblemFacts(solution, visitor);
         visitAllEntities(solution, visitor);
