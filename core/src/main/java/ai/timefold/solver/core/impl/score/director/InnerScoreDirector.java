@@ -268,9 +268,10 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
      * it would be equal to the score of that parameter.
      *
      * @param solution never null
+     * @param assertValueRange true if the value ranges need to be validated
      * @see InnerScoreDirector#assertWorkingScoreFromScratch(InnerScore, Object)
      */
-    void assertScoreFromScratch(Solution_ solution);
+    void assertScoreFromScratch(Solution_ solution, boolean assertValueRange);
 
     /**
      * Do not waste performance by propagating changes to step (or higher) mechanisms.

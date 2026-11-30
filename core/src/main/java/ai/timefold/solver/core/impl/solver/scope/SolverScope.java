@@ -212,8 +212,8 @@ public class SolverScope<Solution_> {
         return this.<Score_> getScoreDirector().calculateScore();
     }
 
-    public void assertScoreFromScratch(Solution_ solution) {
-        scoreDirector.assertScoreFromScratch(solution);
+    public void assertScoreFromScratch(Solution_ solution, boolean assertValueRange) {
+        scoreDirector.assertScoreFromScratch(solution, assertValueRange);
     }
 
     @SuppressWarnings("unchecked")
