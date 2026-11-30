@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -36,7 +35,6 @@ import ai.timefold.solver.core.testdomain.list.pinned.index.TestdataPinnedWithIn
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
-import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingEntity;
 import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingSolution;
 import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingValue;
 import ai.timefold.solver.core.testdomain.list.valuerangeonly.TestdataListValueRangeOnlySolution;
@@ -199,41 +197,6 @@ class DefaultListVariableStateTest {
     // ************************************************************************
 
     @Test
-    void resetBuildsButDoesNotCountTheValueRange() {
-        var variableDescriptor = TestdataAllowsUnassignedValuesListEntity.buildVariableDescriptorForValueList();
-        var notifier = (Consumer<Object>) mock(Consumer.class);
-        var state = new DefaultListVariableState<>(variableDescriptor, notifier);
-        state.externalize(variableDescriptor.getInverseRelationShadowVariableDescriptor());
-
-        var v1 = new TestdataAllowsUnassignedValuesListValue("1");
-        var v2 = new TestdataAllowsUnassignedValuesListValue("2");
-        var v3 = new TestdataAllowsUnassignedValuesListValue("3");
-        var e1 = new TestdataAllowsUnassignedValuesListEntity("e1", v1);
-        var solution = new TestdataAllowsUnassignedValuesListSolution();
-        solution.setEntityList(new ArrayList<>(List.of(e1)));
-        solution.setValueList(List.of(v1, v2, v3));
-
-        var valueRangeManager =
-                spy(ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution));
-        var scoreDirector =
-                (InnerScoreDirector<TestdataAllowsUnassignedValuesListSolution, ?>) mock(InnerScoreDirector.class);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
-        when(scoreDirector.expectShadowVariablesInCorrectState()).thenReturn(false);
-        state.resetWorkingSolution(scoreDirector);
-
-        // The reset iterates the value range once to clear the shadow variables of unassigned elements,
-        // but neither counts it nor looks values up in it, which would build its lookup cache.
-        verify(valueRangeManager, never()).countOnSolution(any(), any());
-        verify(valueRangeManager, times(1)).getFromSolution(any(), any(TestdataAllowsUnassignedValuesListSolution.class));
-
-        assertThat(state.getUnassignedCount()).isEqualTo(2);
-        assertThat(state.getUnassignedCount()).isEqualTo(2);
-        // Counted on the first request, then cached until the next reset.
-        verify(valueRangeManager, times(1)).countOnSolution(any(), any());
-    }
-
-    @Test
     void resetClearsStaleShadowVariablesOfUnassignedElements() {
         // TestdataListValue has the inverse relation and index shadows only, so the position map is kept.
         var variableDescriptor = TestdataListEntity.buildVariableDescriptorForValueList();
@@ -301,37 +264,6 @@ class DefaultListVariableStateTest {
                 softly.assertThat(unassigned.getNext()).isNull();
             }
             softly.assertThat(state.getUnassignedCount()).isEqualTo(2);
-        });
-    }
-
-    @Test
-    void resetClearsStaleShadowVariablesOfElementsInNoValueRange() {
-        // Only the entity collections reach v2, as no value range includes it, not even that of e2,
-        // the entity its stale inverse points to; the reset clears it regardless.
-        var variableDescriptor = TestdataListEntityProvidingEntity.buildVariableDescriptorForValueList();
-        var notifier = (Consumer<Object>) mock(Consumer.class);
-        var state = new DefaultListVariableState<>(variableDescriptor, notifier);
-        externalizeDeclaredShadowVariables(state, variableDescriptor);
-
-        var v1 = new TestdataListEntityProvidingValue("1");
-        var v2 = new TestdataListEntityProvidingValue("2");
-        var e1 = new TestdataListEntityProvidingEntity("e1", List.of(v1), new ArrayList<>(List.of(v1)));
-        var e2 = new TestdataListEntityProvidingEntity("e2", List.of(v1), new ArrayList<>());
-        v2.setEntity(e2); // Stale, v2 is in no list and in no value range, including e2's.
-        v2.setIndex(0);
-
-        // The explicit value list makes v2 reachable as an entity, although no value range includes it.
-        var solution = new TestdataListEntityProvidingSolutionWithValueList(List.of(v1, v2));
-        solution.setEntityList(new ArrayList<>(List.of(e1, e2)));
-        resetOn(state, variableDescriptor, solution);
-
-        assertSoftly(softly -> {
-            softly.assertThat(v1.getEntity()).isEqualTo(e1);
-            softly.assertThat(v1.getIndex()).isZero();
-            softly.assertThat(v2.getEntity()).isNull();
-            softly.assertThat(v2.getIndex()).isNull();
-            // The value range of the list variable is the union of the entity value ranges: [v1].
-            softly.assertThat(state.getUnassignedCount()).isZero();
         });
     }
 

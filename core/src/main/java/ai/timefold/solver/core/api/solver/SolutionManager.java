@@ -109,6 +109,8 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
     /**
      * Same as {@link #updateShadowVariables(Class, Object...)},
      * this method accepts a solution rather than a list of entities.
+     * It does not check that the assigned planning values are in their value ranges;
+     * {@link #update(Object)} does.
      *
      * @param solution the solution
      */

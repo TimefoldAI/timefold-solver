@@ -20,7 +20,6 @@ import ai.timefold.solver.core.impl.domain.valuerange.EmptyValueRange;
 import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
 import ai.timefold.solver.core.impl.domain.valuerange.SetValueRange;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
-import ai.timefold.solver.core.impl.score.director.ValueRangeManager;
 
 /**
  * @param <Solution_> the solution type, the class with the {@link PlanningSolution} annotation
@@ -130,24 +129,20 @@ public abstract sealed class AbstractFromPropertyValueRangeDescriptor<Solution_>
         }
     }
 
-    /**
-     * Counts the values of the entity's value range, without the null value.
-     * Only a null {@link ValueRangeProvider} result is rejected;
-     * the other validations of {@link #processValueRange(Object, Object)}
-     * (null elements, a {@link Set} with undefined iteration order)
-     * run when the value range is built, for example by
-     * {@link ValueRangeManager#getFromEntity(AbstractValueRangeDescriptor, Object)}.
-     * For such invalid results, the count may include null elements.
-     */
-    public abstract long getValueRangeSize(Solution_ solution, Object entity);
-
     protected long countValues(Object valueRangeObject, Object bean) {
         assertValueRangeObjectNotNull(valueRangeObject, bean);
         if (arrayWrapping) {
             var array = (Object[]) valueRangeObject;
+            assertNullNotPresent(Arrays.asList(array), bean); // A view, not a copy.
             return array.length;
         } else if (collectionWrapping) {
             var collection = (Collection<?>) valueRangeObject;
+            if (collection instanceof Set<?> set) {
+                assertSetIsValid(set, bean);
+            } else if (collection instanceof List<?> list) {
+                assertNullNotPresent(list, bean);
+            }
+            // Any other collection is copied into a list when built, so its checks wait for the build.
             return collection.size();
         } else {
             var valueRange = (ValueRange<?>) valueRangeObject;

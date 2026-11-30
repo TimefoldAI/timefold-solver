@@ -44,12 +44,8 @@ final class ValueRangeStatistics<Solution_> {
                 "Impossible state: initialization statistics requested before the working solution is known.");
     }
 
-    Solution_ getSolution() {
-        return solution;
-    }
-
-    SolutionInitializationStatistics computeInitializationStatistics(@Nullable Consumer<Object> finisher, boolean useCache) {
-        if (useCache && cachedInitializationStatistics != null) {
+    SolutionInitializationStatistics computeInitializationStatistics(@Nullable Consumer<Object> finisher) {
+        if (cachedInitializationStatistics != null) {
             return cachedInitializationStatistics;
         }
         /*
@@ -96,9 +92,7 @@ final class ValueRangeStatistics<Solution_> {
         var statistics = new SolutionInitializationStatistics(genuineEntityCount.intValue(), shadowEntityCount.intValue(),
                 uninitializedEntityCount.intValue(), uninitializedVariableCount.intValue(), unassignedValueCount,
                 assignedListValueCount.intValue());
-        if (cachedInitializationStatistics == null) {
-            this.cachedInitializationStatistics = statistics;
-        }
+        this.cachedInitializationStatistics = statistics;
         return statistics;
     }
 
@@ -158,7 +152,7 @@ final class ValueRangeStatistics<Solution_> {
                         && entityDescriptor.isMovable(solution, entity);
                 if (genuineVariable.canExtractValueRangeFromSolution()) {
                     if (addsProblemScale) {
-                        // Counted once before this loop; this reads the cached count.
+                        // Counted once before this loop; this reads the cached value range.
                         problemScaleTracker
                                 .addBasicProblemScale(valueRangeManager.countOnSolution(valueRangeDescriptor, solution));
                     }

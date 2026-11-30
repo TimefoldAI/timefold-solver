@@ -761,6 +761,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (lookUpEnabled) {
             lookUpManager.addWorkingObject(problemFact);
         }
+        // A problem fact can be a value or change a value range: the value ranges must be rebuilt.
+        setWorkingEntityListDirty(null);
         variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
         // Notify the move repository of the change, allowing an update to move generating.
         if (moveRepository instanceof NeighborhoodsBasedMoveRepository<Solution_> neighborhoodsBasedMoveRepository) {
@@ -778,6 +780,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (isConstraintConfiguration(problemFactOrEntity)) {
             setWorkingSolution(workingSolution); // Nuke everything and recalculate, constraint weights have changed.
         } else {
+            // A problem fact can be a value or change a value range: the value ranges must be rebuilt.
+            setWorkingEntityListDirty(null);
             variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
             neighborhoodsElementUpdateNotifier.accept(problemFactOrEntity);
         }
@@ -797,6 +801,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (lookUpEnabled) {
             lookUpManager.removeWorkingObject(problemFact);
         }
+        // A problem fact can be a value or change a value range: the value ranges must be rebuilt.
+        setWorkingEntityListDirty(null);
         variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
         // Notify the move repository of the change, allowing an update to move generating.
         if (moveRepository instanceof NeighborhoodsBasedMoveRepository<Solution_> neighborhoodsBasedMoveRepository) {
@@ -1126,9 +1132,6 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         /**
          * Whether {@link AbstractScoreDirector#setWorkingSolution(Object)} checks
          * that every assigned planning value is in its value range.
-         * The unassigned count of the list variable and the init score assume it;
-         * without the check, a value outside of the value range makes them wrong without any error,
-         * unless the lists hold more values than the value range, which still fails.
          * Only disable it when the working solution was validated before,
          * or when nothing reads those counts.
          */

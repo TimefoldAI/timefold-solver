@@ -1,13 +1,17 @@
 package ai.timefold.solver.core.impl.domain.valuerange.descriptor;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.api.domain.valuerange.ValueRangeProvider;
 import ai.timefold.solver.core.impl.domain.common.accessor.MemberAccessor;
 import ai.timefold.solver.core.impl.domain.valuerange.AbstractValueRange;
 import ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
+import ai.timefold.solver.core.impl.score.director.ValueRangeManager;
 import ai.timefold.solver.core.impl.util.CollectionUtils;
 
 import org.jspecify.annotations.NullMarked;
@@ -46,7 +50,13 @@ public final class FromEntityPropertyValueRangeDescriptor<Solution_>
         return readValueRange(entity, solution);
     }
 
-    @Override
+    /**
+     * Counts the values of the entity's value range, without the null value and without building the value range.
+     * It runs the same checks as {@link #processValueRange(Object, Object)},
+     * except for a {@link ValueRangeProvider} result that is neither a {@link List} nor a {@link Set},
+     * which is only checked when the value range is built, for example by
+     * {@link ValueRangeManager#getFromEntity(AbstractValueRangeDescriptor, Object)}.
+     */
     public long getValueRangeSize(Solution_ solution, Object entity) {
         return countValues(readRawValueRange(entity, solution), entity);
     }

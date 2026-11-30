@@ -14,12 +14,12 @@ import ai.timefold.solver.core.impl.score.director.easy.EasyScoreDirectorFactory
 import ai.timefold.solver.core.impl.solver.thread.ChildThreadType;
 import ai.timefold.solver.core.testdomain.TestdataSolution;
 import ai.timefold.solver.core.testdomain.TestdataValue;
+import ai.timefold.solver.core.testdomain.common.TestdataSortableValue;
 import ai.timefold.solver.core.testdomain.list.TestdataListEntity;
 import ai.timefold.solver.core.testdomain.list.TestdataListSolution;
 import ai.timefold.solver.core.testdomain.list.TestdataListValue;
-import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
-import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
-import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,6 +63,32 @@ class ScoreDirectorValueRangeValidationTest {
         var solution = new TestdataListSolution();
         solution.setValueList(new ArrayList<>(List.of(v1, v2, v3)));
         solution.setEntityList(new ArrayList<>(List.of(new TestdataListEntity("a", v1, x), new TestdataListEntity("b"))));
+        return solution;
+    }
+
+    /**
+     * The values are problem facts, not entities: their list has no shadow variables.
+     * The descriptor is built by hand because {@link TestdataListSortableSolution#buildSolutionDescriptor()}
+     * registers the value class as an entity.
+     */
+    private static SolutionDescriptor<TestdataListSortableSolution> buildListSortableSolutionDescriptor() {
+        return SolutionDescriptor.buildSolutionDescriptor(TestdataListSortableSolution.class,
+                TestdataListSortableEntity.class);
+    }
+
+    /**
+     * The value list holds the values v1 to vN (the value range), and the entity a holds the first assignedCount of them.
+     */
+    private static TestdataListSortableSolution generateListSortableSolution(int valueCount, int assignedCount) {
+        var valueList = new ArrayList<TestdataSortableValue>();
+        for (var i = 1; i <= valueCount; i++) {
+            valueList.add(new TestdataSortableValue("v" + i, i));
+        }
+        var entity = new TestdataListSortableEntity("a", 0);
+        entity.setValueList(new ArrayList<>(valueList.subList(0, assignedCount)));
+        var solution = new TestdataListSortableSolution();
+        solution.setValueList(valueList);
+        solution.setEntityList(new ArrayList<>(List.of(entity)));
         return solution;
     }
 
@@ -261,25 +287,68 @@ class ScoreDirectorValueRangeValidationTest {
     }
 
     // ************************************************************************
-    // Unassigned count of the list variable
+    // Problem fact changes
     // ************************************************************************
 
     @Test
-    void unassignedCountFailsWhenNegative() {
-        // The value range is [v1], but the list is [v1, x, y].
-        // Unassigned values are allowed, so the init score doesn't catch it.
-        var v1 = new TestdataAllowsUnassignedValuesListValue("v1");
-        var solution = new TestdataAllowsUnassignedValuesListSolution();
-        solution.setValueList(new ArrayList<>(List.of(v1)));
-        solution.setEntityList(new ArrayList<>(List.of(new TestdataAllowsUnassignedValuesListEntity("a", v1,
-                new TestdataAllowsUnassignedValuesListValue("x"), new TestdataAllowsUnassignedValuesListValue("y")))));
-        var solutionDescriptor = TestdataAllowsUnassignedValuesListSolution.buildSolutionDescriptor();
-        try (var scoreDirector = buildScoreDirector(solutionDescriptor, false, false)) {
-            scoreDirector.setWorkingSolution(solution);
+    void unassignedCountFollowsAddedProblemFact() {
+        // The value range is [v1, v2], both assigned; then v3 is added as a problem fact and assigned.
+        var solutionDescriptor = buildListSortableSolutionDescriptor();
+        var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, false, true)) {
+            scoreDirector.setWorkingSolution(generateListSortableSolution(2, 2));
+            var listVariableState = scoreDirector.getListVariableState(listVariableDescriptor);
+            assertThat(listVariableState.getUnassignedCount()).isZero(); // Counts the value range: 2.
+
+            var workingSolution = scoreDirector.getWorkingSolution();
+            var v3 = new TestdataSortableValue("v3", 3);
+            scoreDirector.beforeProblemFactAdded(v3);
+            workingSolution.getValueList().add(v3);
+            scoreDirector.afterProblemFactAdded(v3);
+            assertThat(listVariableState.getUnassignedCount()).isOne();
+
+            var entity = workingSolution.getEntityList().get(0);
+            scoreDirector.beforeListVariableChanged(listVariableDescriptor, entity, 2, 2);
+            entity.getValueList().add(v3);
+            scoreDirector.afterListVariableChanged(listVariableDescriptor, entity, 2, 3);
+            assertThat(listVariableState.getUnassignedCount()).isZero();
+        }
+    }
+
+    @Test
+    void unassignedCountFollowsRemovedProblemFact() {
+        // The value range is [v1, v2, v3], with v3 unassigned; then v3 is removed.
+        var solutionDescriptor = buildListSortableSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, false, true)) {
+            scoreDirector.setWorkingSolution(generateListSortableSolution(3, 2));
             var listVariableState = scoreDirector.getListVariableState(solutionDescriptor.getListVariableDescriptor());
-            assertThatThrownBy(listVariableState::getUnassignedCount)
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("more assigned values (3) than values in its value range (1)");
+            assertThat(listVariableState.getUnassignedCount()).isOne(); // Counts the value range: 3.
+
+            var workingSolution = scoreDirector.getWorkingSolution();
+            var v3 = workingSolution.getValueList().get(2);
+            scoreDirector.beforeProblemFactRemoved(v3);
+            workingSolution.getValueList().remove(v3);
+            scoreDirector.afterProblemFactRemoved(v3);
+            assertThat(listVariableState.getUnassignedCount()).isZero();
+        }
+    }
+
+    @Test
+    void unassignedCountFollowsChangedProblemProperty() {
+        // The value range is [v1, v2], both assigned; then the solution's value list is replaced by [v1, v2, v3].
+        var solutionDescriptor = buildListSortableSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, false, true)) {
+            scoreDirector.setWorkingSolution(generateListSortableSolution(2, 2));
+            var listVariableState = scoreDirector.getListVariableState(solutionDescriptor.getListVariableDescriptor());
+            assertThat(listVariableState.getUnassignedCount()).isZero(); // Counts the value range: 2.
+
+            var workingSolution = scoreDirector.getWorkingSolution();
+            var valueList = new ArrayList<>(workingSolution.getValueList());
+            valueList.add(new TestdataSortableValue("v3", 3));
+            scoreDirector.beforeProblemPropertyChanged(workingSolution);
+            workingSolution.setValueList(valueList);
+            scoreDirector.afterProblemPropertyChanged(workingSolution);
+            assertThat(listVariableState.getUnassignedCount()).isOne();
         }
     }
 

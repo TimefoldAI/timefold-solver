@@ -13,8 +13,8 @@ import ai.timefold.solver.core.api.solver.ProblemSizeStatistics;
 import ai.timefold.solver.core.api.solver.change.ProblemChange;
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
-import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractFromPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
+import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromEntityPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
@@ -79,19 +79,18 @@ public final class ValueRangeManager<Solution_> {
         }
     }
 
-    private ValueRangeStatistics<Solution_> ensureStatisticsInitialized(Solution_ solution) {
+    /**
+     * The statistics belong to the working solution; {@link #reset(Object)} discards them when it changes.
+     */
+    private ValueRangeStatistics<Solution_> ensureStatisticsInitialized() {
         if (statistics == null) {
-            statistics = new ValueRangeStatistics<>(this, solutionDescriptor, solution);
-        } else if (statistics.getSolution() != solution) {
-            // Create a new instance as the solution differs
-            // The cached solution from the statistics should only change if the manager is reset
-            return new ValueRangeStatistics<>(this, solutionDescriptor, solution);
+            statistics = new ValueRangeStatistics<>(this, solutionDescriptor, Objects.requireNonNull(cachedWorkingSolution));
         }
         return statistics;
     }
 
     ValueRangeStatistics<Solution_> getStatistics() {
-        return ensureStatisticsInitialized(Objects.requireNonNull(cachedWorkingSolution));
+        return ensureStatisticsInitialized();
     }
 
     public SolutionInitializationStatistics getInitializationStatistics() {
@@ -107,16 +106,11 @@ public final class ValueRangeManager<Solution_> {
             throw new IllegalStateException(
                     "Impossible state: initialization statistics requested before the working solution is known.");
         }
-        return ensureStatisticsInitialized(cachedWorkingSolution).computeInitializationStatistics(finisher, true);
-    }
-
-    public SolutionInitializationStatistics computeInitializationStatistics(Solution_ solution,
-            @Nullable Consumer<Object> finisher) {
-        return ensureStatisticsInitialized(solution).computeInitializationStatistics(finisher, false);
+        return ensureStatisticsInitialized().computeInitializationStatistics(finisher);
     }
 
     public ProblemSizeStatistics getProblemSizeStatistics() {
-        return ensureStatisticsInitialized(Objects.requireNonNull(cachedWorkingSolution)).getProblemSizeStatistics();
+        return ensureStatisticsInitialized().getProblemSizeStatistics();
     }
 
     private <Entity_, Value_> ValueRangeState<Solution_, Entity_, Value_>
@@ -202,32 +196,15 @@ public final class ValueRangeManager<Solution_> {
     }
 
     /**
-     * Returns the size of {@link #getFromSolution(AbstractValueRangeDescriptor, Object)}.
-     * If the solution's value range is not cached yet and comes from a {@link ValueRangeProvider} on the solution,
-     * the size is read from the provider's result directly, without building the value range.
-     * For the working solution, that size is kept until {@link #reset(Object)},
-     * so the provider is called once no matter how many entities ask.
-     * Value ranges from entities are always built, because their values are deduplicated across the entities.
+     * Returns the size of the solution's value range,
+     * built and deduplicated by {@link #getFromSolution(AbstractValueRangeDescriptor, Object)}
+     * and cached for the working solution until {@link #reset(Object)}.
+     * Another solution's value range is built without caching it,
+     * so that it cannot replace the working solution's.
      */
     public long countOnSolution(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor, Solution_ solution) {
-        // The cached sizes belong to the working solution; another solution is always counted.
-        var isWorkingSolution = solution == cachedWorkingSolution;
-        var state = isWorkingSolution ? findDescriptorState(abstractValueRangeDescriptor) : null;
-        if (state != null) {
-            var cachedSize = state.getCachedSolutionValueRangeSize();
-            if (cachedSize >= 0) {
-                return cachedSize;
-            }
-        }
-        if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_> fromSolutionDescriptor) {
-            var count = addNullValue(abstractValueRangeDescriptor, fromSolutionDescriptor.getValueRangeSize(solution));
-            if (count >= 0) {
-                if (isWorkingSolution) {
-                    // The provider's result only changes with a problem change, which calls reset().
-                    fromDescriptor(abstractValueRangeDescriptor).setCachedSolutionValueRangeSize(count);
-                }
-                return count;
-            }
+        if (solution != cachedWorkingSolution) {
+            return fromDescriptor(abstractValueRangeDescriptor).fetchValueRangeFromSolution(solution, null).getSize();
         }
         return getFromSolution(abstractValueRangeDescriptor, solution).getSize();
     }
@@ -238,7 +215,7 @@ public final class ValueRangeManager<Solution_> {
      * the size is read from the provider's result directly and nothing is cached,
      * so that counting values does not build and deduplicate value ranges.
      * A value range from the solution is the same for every entity,
-     * so it is counted once, as {@link #countOnSolution(AbstractValueRangeDescriptor, Object)} does.
+     * so it is counted by {@link #countOnSolution(AbstractValueRangeDescriptor, Object)}, which caches it.
      *
      * @throws IllegalStateException if called before {@link #reset(Object)} is called
      */
@@ -255,7 +232,7 @@ public final class ValueRangeManager<Solution_> {
                 return cachedSize;
             }
         }
-        if (abstractValueRangeDescriptor instanceof AbstractFromPropertyValueRangeDescriptor<Solution_> propertyDescriptor) {
+        if (abstractValueRangeDescriptor instanceof FromEntityPropertyValueRangeDescriptor<Solution_> propertyDescriptor) {
             var count = addNullValue(abstractValueRangeDescriptor, propertyDescriptor.getValueRangeSize(solution, entity));
             if (count >= 0) {
                 return count;
