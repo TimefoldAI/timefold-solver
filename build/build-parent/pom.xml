@@ -80,7 +80,7 @@
     <version.site.plugin>3.22.0</version.site.plugin> <!-- We don't use site, but maven automatically configure it -->
     <version.sonar.plugin>5.9.0.7382</version.sonar.plugin>
     <version.source.plugin>3.4.0</version.source.plugin>
-    <version.spotless.plugin>3.11.0</version.spotless.plugin>
+    <version.spotless.plugin>3.12.0</version.spotless.plugin>
     <version.surefire.plugin>3.6.1</version.surefire.plugin>
     <version.versions.plugin>2.25.3</version.versions.plugin>
     <version.git-commit-id.plugin>10.0.1</version.git-commit-id.plugin>
@@ -314,7 +314,7 @@
             <dependency>
               <groupId>org.codehaus.mojo</groupId>
               <artifactId>extra-enforcer-rules</artifactId>
-              <version>1.12.1</version>
+              <version>1.13.0</version>
             </dependency>
           </dependencies>
           <executions>
