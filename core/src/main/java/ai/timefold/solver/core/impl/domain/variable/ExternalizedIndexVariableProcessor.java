@@ -28,6 +28,18 @@ final class ExternalizedIndexVariableProcessor<Solution_> {
         return updateIndex(scoreDirector, element, index);
     }
 
+    /**
+     * Sets the index without reading the old one; the caller knows it changed.
+     *
+     * @return always true, as an update event was sent
+     */
+    boolean setIndex(InnerScoreDirector<Solution_, ?> scoreDirector, Object element, int index) {
+        scoreDirector.beforeVariableChanged(shadowVariableDescriptor, element);
+        shadowVariableDescriptor.setValue(element, index);
+        scoreDirector.afterVariableChanged(shadowVariableDescriptor, element);
+        return true;
+    }
+
     private boolean updateIndex(InnerScoreDirector<Solution_, ?> scoreDirector, Object element, Integer index) {
         var oldIndex = getIndex(element);
         if (!Objects.equals(oldIndex, index)) {

@@ -30,6 +30,9 @@ import ai.timefold.solver.core.preview.api.domain.metamodel.ElementPosition;
 import ai.timefold.solver.core.testdomain.cascade.single.TestdataSingleCascadingEntity;
 import ai.timefold.solver.core.testdomain.cascade.single.TestdataSingleCascadingSolution;
 import ai.timefold.solver.core.testdomain.cascade.single.TestdataSingleCascadingValue;
+import ai.timefold.solver.core.testdomain.list.TestdataListEntity;
+import ai.timefold.solver.core.testdomain.list.TestdataListSolution;
+import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -41,7 +44,6 @@ import ai.timefold.solver.core.testdomain.shadow.simple_list_next.TestdataDeclar
 import ai.timefold.solver.core.testdomain.shadow.simple_list_next.TestdataDeclarativeSimpleNextListValue;
 
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -79,6 +81,13 @@ class ListVariableStateNeighborCheckTest {
                         i -> new TestdataDeclarativeSimpleListValue("v" + i, i, 1),
                         code -> new TestdataDeclarativeSimpleListEntity(code, 0, 0), (entities, values) -> {
                             var solution = new TestdataDeclarativeSimpleListSolution();
+                            solution.setEntityList((List) entities);
+                            solution.setValueList((List) values);
+                            return solution;
+                        }),
+                new Domain("index and inverse", (SolutionDescriptor) TestdataListSolution.buildSolutionDescriptor(),
+                        i -> new TestdataListValue("v" + i), code -> new TestdataListEntity(code), (entities, values) -> {
+                            var solution = new TestdataListSolution();
                             solution.setEntityList((List) entities);
                             solution.setValueList((List) values);
                             return solution;
@@ -389,8 +398,13 @@ class ListVariableStateNeighborCheckTest {
         }
         listA.remove(2);
         listB.addAll(0, List.of(x, y));
-        world.state.afterListVariableChanged(world.scoreDirector, world.a, 2, 2);
-        world.state.afterListVariableChanged(world.scoreDirector, world.b, 0, 2);
+        if (sourceFirst) {
+            world.state.afterListVariableChanged(world.scoreDirector, world.a, 2, 2);
+            world.state.afterListVariableChanged(world.scoreDirector, world.b, 0, 2);
+        } else {
+            world.state.afterListVariableChanged(world.scoreDirector, world.b, 0, 2);
+            world.state.afterListVariableChanged(world.scoreDirector, world.a, 2, 2);
+        }
         world.assertConsistent();
     }
 
@@ -441,6 +455,23 @@ class ListVariableStateNeighborCheckTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("domains")
+    void elementsAfterTheChangeDoNotCheckTheirNeighbours(Domain domain) {
+        // They all shift, but keep their order, so only the first of them gets a new previous element.
+        var world = new World(domain);
+        assumeTrue(!world.neighbourShadows.isEmpty(), "No previous or next shadow to check.");
+        var list = world.list(world.a);
+        world.clearInvocations();
+        world.change(world.a, 0, 0, 1, () -> list.add(0, world.values.get(SIZE + 3)));
+        for (var index = 2; index < list.size(); index++) {
+            for (var shadow : world.neighbourShadows) {
+                verify(shadow, never()).getValue(list.get(index));
+            }
+        }
+        world.assertConsistent();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("domains")
     void changeOfTheWholeListRepairsNeighbourShadows(Domain domain) {
         // The assertion modes find wrong shadows by sending a change of every whole list, as here.
         var world = new World(domain);
@@ -480,7 +511,6 @@ class ListVariableStateNeighborCheckTest {
         // Spies, to see which elements the state checks.
         private final List<ShadowVariableDescriptor<Object>> neighbourShadows = new ArrayList<>();
         private final List<ShadowVariableDescriptor<Object>> spies = new ArrayList<>();
-        private @Nullable IndexShadowVariableDescriptor<Object> indexShadow;
         private final Consumer<Object> notifier;
         private final Object a;
         private final Object b;
@@ -517,7 +547,6 @@ class ListVariableStateNeighborCheckTest {
                         var spy = spy(d);
                         state.externalize(spy);
                         spies.add(spy);
-                        indexShadow = spy;
                     }
                     case PreviousElementShadowVariableDescriptor<Object> d -> {
                         var spy = spy(d);
@@ -613,6 +642,9 @@ class ListVariableStateNeighborCheckTest {
             for (var value : values) {
                 if (!assigned.contains(value)) {
                     assertThat(state.isAssigned(value)).as(value.toString()).isFalse();
+                    for (var shadow : externalized) {
+                        assertThat((Object) shadow.getValue(value)).as(value + " " + shadow).isNull();
+                    }
                 }
             }
         }
