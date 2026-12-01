@@ -15,9 +15,11 @@ import ai.timefold.solver.core.api.domain.variable.PlanningVariable;
  * @param uninitializedVariableCount How many basic variables are {@code null} on all genuine entities.
  *        A variable that {@link PlanningVariable#allowsUnassigned() allows unassigned} is always initialized,
  *        and a list variable is always initialized.
- * @param unassignedValueCount How many values of the list variable's value range aren't in any list,
+ * @param unassignedValueCount The size of the list variable's value range minus {@code assignedListValueCount},
  *        if the list variable doesn't {@link PlanningListVariable#allowsUnassignedValues() allow unassigned values}.
  *        Otherwise zero, without counting the value range.
+ *        It is the number of values in no list only if every assigned value is in the value range and assigned once;
+ *        it is negative if the lists hold more values than the value range.
  * @param assignedListValueCount How many values are in the list variable, the sum of the sizes of all lists.
  *        Zero if there is no list variable.
  */

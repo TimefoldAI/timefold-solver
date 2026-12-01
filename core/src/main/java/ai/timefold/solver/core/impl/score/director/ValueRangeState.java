@@ -107,10 +107,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
         return null;
     }
 
-    /**
-     * Builds the solution's value range without caching it.
-     */
-    ValueRange<Value_> fetchValueRangeFromSolution(Solution_ solution,
+    private ValueRange<Value_> fetchValueRangeFromSolution(Solution_ solution,
             @Nullable SelectionSorter<Solution_, Value_> sorter) {
         var valueRange = extractValueRange(solution);
         return sortValueRange(valueRange, sorter);
@@ -189,7 +186,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
             return -1L;
         }
         // Without a sorter, this is the left item, or the owner's value range if the item is a placeholder.
-        return Objects.requireNonNull(pickValueBySorter(item, null, this::getFromEntity)).getSize();
+        return pickValueBySorter(item, null, this::getFromEntity).getSize();
     }
 
     private Map<Entity_, ValueRangeItem<Solution_, Entity_, ValueRange<Value_>, Value_>>

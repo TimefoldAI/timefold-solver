@@ -3,10 +3,9 @@ package ai.timefold.solver.core.impl.domain.valuerange.descriptor;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedSet;
 import java.util.Set;
-import java.util.SortedSet;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
@@ -159,10 +158,10 @@ public abstract sealed class AbstractFromPropertyValueRangeDescriptor<Solution_>
     }
 
     private void assertSetIsValid(Set<?> set, Object bean) {
-        if (!(set instanceof SortedSet<?> || set instanceof LinkedHashSet<?>)) {
+        if (!(set instanceof SequencedSet<?>)) {
             throw new IllegalStateException("""
                     The @%s-annotated member (%s) called on bean (%s) returns a Set (%s) with undefined iteration order.
-                    Use SortedSet or LinkedHashSet to ensure solver reproducibility.
+                    Use a SequencedSet, such as LinkedHashSet or TreeSet, to ensure solver reproducibility.
                     """
                     .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, set.getClass()));
         } else if (containsNull(set)) {

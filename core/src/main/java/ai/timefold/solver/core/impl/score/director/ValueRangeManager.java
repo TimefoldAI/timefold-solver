@@ -71,9 +71,9 @@ public final class ValueRangeManager<Solution_> {
      */
     public ValueRangeManager(SolutionDescriptor<Solution_> solutionDescriptor) {
         this.solutionDescriptor = Objects.requireNonNull(solutionDescriptor);
-        var countDescriptor = solutionDescriptor.getValueRangeDescriptorCount();
-        if (countDescriptor > 1) {
-            this.multipleValueRangeState = new ValueRangeState[countDescriptor];
+        var count = solutionDescriptor.getValueRangeDescriptorCount();
+        if (count > 1) {
+            this.multipleValueRangeState = new ValueRangeState[count];
         } else {
             this.multipleValueRangeState = null;
         }
@@ -196,17 +196,14 @@ public final class ValueRangeManager<Solution_> {
     }
 
     /**
-     * Returns the size of the solution's value range,
-     * built and deduplicated by {@link #getFromSolution(AbstractValueRangeDescriptor, Object)}
-     * and cached for the working solution until {@link #reset(Object)}.
-     * Another solution's value range is built without caching it,
-     * so that it cannot replace the working solution's.
+     * Returns the size of the working solution's value range,
+     * built and deduplicated by {@link #getFromSolution(AbstractValueRangeDescriptor)}
+     * and cached until {@link #reset(Object)}.
+     *
+     * @throws IllegalStateException if called before {@link #reset(Object)} is called
      */
-    public long countOnSolution(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor, Solution_ solution) {
-        if (solution != cachedWorkingSolution) {
-            return fromDescriptor(abstractValueRangeDescriptor).fetchValueRangeFromSolution(solution, null).getSize();
-        }
-        return getFromSolution(abstractValueRangeDescriptor, solution).getSize();
+    public long countOnSolution(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor) {
+        return getFromSolution(abstractValueRangeDescriptor).getSize();
     }
 
     /**
@@ -215,7 +212,7 @@ public final class ValueRangeManager<Solution_> {
      * the size is read from the provider's result directly and nothing is cached,
      * so that counting values does not build and deduplicate value ranges.
      * A value range from the solution is the same for every entity,
-     * so it is counted by {@link #countOnSolution(AbstractValueRangeDescriptor, Object)}, which caches it.
+     * so it is counted by {@link #countOnSolution(AbstractValueRangeDescriptor)}, which caches it.
      *
      * @throws IllegalStateException if called before {@link #reset(Object)} is called
      */
@@ -223,7 +220,7 @@ public final class ValueRangeManager<Solution_> {
             Entity_ entity) {
         var solution = requireWorkingSolution("value range size", abstractValueRangeDescriptor);
         if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>) {
-            return countOnSolution(abstractValueRangeDescriptor, solution);
+            return countOnSolution(abstractValueRangeDescriptor);
         }
         var state = this.<Entity_, Value_> findDescriptorState(abstractValueRangeDescriptor);
         if (state != null) {
@@ -233,10 +230,7 @@ public final class ValueRangeManager<Solution_> {
             }
         }
         if (abstractValueRangeDescriptor instanceof FromEntityPropertyValueRangeDescriptor<Solution_> propertyDescriptor) {
-            var count = addNullValue(abstractValueRangeDescriptor, propertyDescriptor.getValueRangeSize(solution, entity));
-            if (count >= 0) {
-                return count;
-            }
+            return addNullValue(abstractValueRangeDescriptor, propertyDescriptor.getValueRangeSize(solution, entity));
         }
         return getFromEntity(abstractValueRangeDescriptor, entity).getSize();
     }
@@ -265,7 +259,7 @@ public final class ValueRangeManager<Solution_> {
             movableEntityListMap = new IdentityHashMap<>();
         }
         return (List<Entity_>) movableEntityListMap.computeIfAbsent(entityDescriptor, descriptor -> {
-            var movableFilter = descriptor.<Object> createMovableEntityFilter(solution);
+            var movableFilter = descriptor.createMovableEntityFilter(solution);
             var entities = descriptor.extractEntities(solution).stream();
             return (movableFilter == null ? entities : entities.filter(movableFilter)).toList();
         });
@@ -304,14 +298,21 @@ public final class ValueRangeManager<Solution_> {
     }
 
     /**
-     * @return the count plus the null value if the value range accepts it,
-     *         or -1 if that does not fit in a long and the value range must be built to fail
+     * @return the size plus the null value if the value range accepts it
+     * @throws IllegalArgumentException if that does not fit in a long, as building the value range does
      */
-    private static long addNullValue(AbstractValueRangeDescriptor<?> valueRangeDescriptor, long count) {
+    private static long addNullValue(AbstractValueRangeDescriptor<?> valueRangeDescriptor, long size) {
         if (!valueRangeDescriptor.acceptsNullInValueRange()) {
-            return count;
+            return size;
         }
-        return count < Long.MAX_VALUE ? count + 1 : -1L;
+        // Same behavior as NullAllowingValueRange
+        if (size == Long.MAX_VALUE) {
+            throw new IllegalArgumentException("""
+                    The value range (%s) has a size (%d) that does not fit in a long after null is added.
+                    Maybe use a narrower range."""
+                    .formatted(valueRangeDescriptor, size));
+        }
+        return size + 1;
     }
 
 }

@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedSet;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
@@ -545,6 +546,31 @@ public abstract class AbstractSolutionClonerTest {
         assertCode(entityCode, originalEntity);
         assertCode(entityCode, cloneEntity);
         assertCode(valueCode, cloneEntity.getValue());
+    }
+
+    @Test
+    void cloneSequencedSetKeepsTheIterationOrder() {
+        var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
+        var cloner = createSolutionCloner(solutionDescriptor);
+
+        var val1 = new TestdataValue("1");
+        var a = new TestdataEntity("a", val1);
+        var b = new TestdataEntity("b", val1);
+        var c = new TestdataEntity("c", val1);
+        var original = new TestdataSetBasedSolution("solution");
+        original.setValueSet(new LinkedHashSet<>(List.of(val1)));
+        // A SequencedSet that is neither a SortedSet nor a LinkedHashSet, in an order that is not alphabetic.
+        original.setEntitySet(Collections.unmodifiableSequencedSet(new LinkedHashSet<>(List.of(c, a, b))));
+        original.setEntityHashSet(new HashSet<>());
+        original.setEntityLinkedHashSet(new LinkedHashSet<>());
+        original.setEntityTreeSet(new TreeSet<>(Comparator.comparing(TestdataEntity::getCode)));
+
+        var clone = cloner.cloneSolution(original);
+        assertThat(clone.getEntitySet())
+                .isInstanceOf(SequencedSet.class)
+                .isNotSameAs(original.getEntitySet())
+                .extracting(TestdataEntity::getCode)
+                .containsExactly("c", "a", "b");
     }
 
     @Test

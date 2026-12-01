@@ -54,7 +54,7 @@ final class ValueRangeStatistics<Solution_> {
          * This is an important performance improvement,
          * as there are potentially thousands of entities.
          * The problem size statistics are only computed when requested,
-         * as they require the value ranges of all entities.
+         * as they require the size of every entity's value range.
          */
         var uninitializedEntityCount = new MutableInt();
         var uninitializedVariableCount = new MutableInt();
@@ -81,13 +81,13 @@ final class ValueRangeStatistics<Solution_> {
                     && Objects.requireNonNull(listVariableDescriptor).getEntityDescriptor().matchesEntity(entity)) {
                 assignedListValueCount.add(listVariableDescriptor.getListSize(entity));
             }
-            // TODO maybe detect duplicates and elements that are outside the value range
+            // Duplicates are not detected when the list variable allows unassigned values.
         });
         var unassignedValueCount = 0;
         if (listVariableDescriptor != null && !listVariableDescriptor.allowsUnassignedValues()) {
             // Every possibly unassigned element in the list variable, minus the assigned elements.
-            unassignedValueCount = (int) valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor(),
-                    solution) - assignedListValueCount.intValue();
+            unassignedValueCount = (int) valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor())
+                    - assignedListValueCount.intValue();
         }
         var statistics = new SolutionInitializationStatistics(genuineEntityCount.intValue(), shadowEntityCount.intValue(),
                 uninitializedEntityCount.intValue(), uninitializedVariableCount.intValue(), unassignedValueCount,
@@ -111,7 +111,7 @@ final class ValueRangeStatistics<Solution_> {
 
         var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
         if (listVariableDescriptor != null) {
-            var countOnSolution = valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor(), solution);
+            var countOnSolution = valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor());
             maxValueRangeSize.setValue(countOnSolution);
             if (listVariableDescriptor.canExtractValueRangeFromSolution()) {
                 approximateValueCount.add(countOnSolution);
@@ -123,7 +123,7 @@ final class ValueRangeStatistics<Solution_> {
             for (var genuineVariable : entityDescriptor.getDeclaredGenuineVariableDescriptors()) {
                 if (genuineVariable instanceof BasicVariableDescriptor<Solution_> basicVariable
                         && basicVariable.canExtractValueRangeFromSolution()) {
-                    var countOnSolution = valueRangeManager.countOnSolution(basicVariable.getValueRangeDescriptor(), solution);
+                    var countOnSolution = valueRangeManager.countOnSolution(basicVariable.getValueRangeDescriptor());
                     approximateValueCount.add(countOnSolution);
                     valueCountArray[basicVariable.getGlobalOrdinal()] += countOnSolution;
                     if (maxValueRangeSize.longValue() < countOnSolution) {
@@ -153,8 +153,7 @@ final class ValueRangeStatistics<Solution_> {
                 if (genuineVariable.canExtractValueRangeFromSolution()) {
                     if (addsProblemScale) {
                         // Counted once before this loop; this reads the cached value range.
-                        problemScaleTracker
-                                .addBasicProblemScale(valueRangeManager.countOnSolution(valueRangeDescriptor, solution));
+                        problemScaleTracker.addBasicProblemScale(valueRangeManager.countOnSolution(valueRangeDescriptor));
                     }
                 } else {
                     // Counted once per entity, for both the value count and the problem scale.

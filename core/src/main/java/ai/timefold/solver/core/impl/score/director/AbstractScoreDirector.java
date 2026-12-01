@@ -459,13 +459,18 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
      * and its error would blame a custom move instead of the actual cause.
      */
     private void assertListValuesFitInValueRange(SolutionInitializationStatistics initializationStatistics) {
+        // The initialization statistics subtract the number of assigned elements, summed over all lists,
+        // from the size of the deduplicated value range.
+        // A negative count means the lists hold more values than the value range:
+        // a value is assigned more than once, or a value is outside of the value range.
         var unassignedValueCount = initializationStatistics.unassignedValueCount();
         if (unassignedValueCount >= 0) {
             return;
         }
+        // Since the problem is detected,
+        // we first check values outside the range if they were not previously validated
         if (!assertValueRange) {
-            // The single pass skipped the value range check; run it now to name the value outside of the value range.
-            getSolutionDescriptor().visitAllEntities(workingSolution, this::assertValueRangeForEntity);
+            getSolutionDescriptor().visitAllEntities(Objects.requireNonNull(workingSolution), this::assertValueRangeForEntity);
         }
         // Every assigned value is in the value range, so some value is assigned more than once.
         var assignedValueCount = initializationStatistics.assignedListValueCount();
@@ -473,7 +478,9 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                 The list variable (%s) has more assigned values (%d) than values in its value range (%d).
                 Maybe a value is assigned more than once?"""
                 .formatted(getSolutionDescriptor().getListVariableDescriptor(), assignedValueCount,
-                        assignedValueCount + unassignedValueCount));
+                        getValueRangeManager()
+                                .countOnSolution(Objects.requireNonNull(getSolutionDescriptor().getListVariableDescriptor())
+                                        .getValueRangeDescriptor())));
     }
 
     private void assertInitScoreZeroOrLess() {

@@ -13,7 +13,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
@@ -27,6 +30,7 @@ import ai.timefold.solver.core.testdomain.TestdataEntity;
 import ai.timefold.solver.core.testdomain.TestdataObject;
 import ai.timefold.solver.core.testdomain.TestdataSolution;
 import ai.timefold.solver.core.testdomain.TestdataValue;
+import ai.timefold.solver.core.testdomain.collection.TestdataSetBasedSolution;
 import ai.timefold.solver.core.testdomain.composite.TestdataCompositeEntity;
 import ai.timefold.solver.core.testdomain.composite.TestdataCompositeSolution;
 import ai.timefold.solver.core.testdomain.list.TestdataListEntity;
@@ -171,7 +175,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will add the null value
         // 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(3);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(3);
 
@@ -200,7 +204,7 @@ class ValueRangeManagerTest {
         // The value range manager will not add the null value
         // valueRange1 [v1, v2] -> 2 distinct values
         // valueRange2 [v3, v4] -> 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(5);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(5);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(5);
 
@@ -229,7 +233,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will not add the null value
         // 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(2);
 
@@ -259,7 +263,7 @@ class ValueRangeManagerTest {
         // The value range manager will not add the null value
         // valueRange1 [v0, v1] -> 2 distinct values
         // valueRange2 [v2, v3] -> 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(4);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(4);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(4);
 
@@ -290,7 +294,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will not add the null value because it is a list variable
         // 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(2);
 
@@ -319,7 +323,7 @@ class ValueRangeManagerTest {
         // The value range manager will not add the null value because it is a list variable
         // valueRange1 [v1, v2] -> 2 distinct values
         // valueRange2 [v3, v4] -> 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(4);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(4);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(4);
 
@@ -350,7 +354,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will not add the null value
         // 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(2);
 
@@ -381,7 +385,7 @@ class ValueRangeManagerTest {
         // The value range manager will not add the null value
         // valueRange1 [v0, v1] -> 2 distinct values
         // valueRange2 [v2, v3] -> 2 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(4);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(4);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(4);
 
@@ -414,7 +418,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will add the null value
         // Two entities: e1(v1, v2) and e2(v1, v3) -> 3 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(4);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(4);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(4);
 
@@ -460,7 +464,7 @@ class ValueRangeManagerTest {
         // e1([v1, v2], [v1, v4]) -> 3 distinct values
         // e2([v1, v3], [v1, v5]) -> 3 distinct values
         // The composite range returns all distinct values from both ranges -> 6 values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(6);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(6);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(6);
 
@@ -505,7 +509,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will add the null value
         // Two entities: e1(v1, v2) and e2(v1, v3) -> 3 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(3);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(3);
 
@@ -550,7 +554,7 @@ class ValueRangeManagerTest {
         // e1([v1, v2], [v1, v4]) -> 3 distinct values
         // e2([v1, v3], [v1, v5]) -> 3 distinct values
         // The composite range returns all distinct values from both ranges -> 5 values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(5);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(5);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(5);
 
@@ -596,7 +600,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will not add the null value because it is a list variable
         // Two entities: e1(v1, v2) and e2(v1, v3) -> 3 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(3);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(3);
 
@@ -641,7 +645,7 @@ class ValueRangeManagerTest {
         // e1([v1, v2], [v1, v3]) -> 3 distinct values
         // e2([v1, v4], [v1, v5]) -> 3 distinct values
         // The composite range returns all distinct values -> 5 values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(5);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(5);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(5);
 
@@ -687,7 +691,7 @@ class ValueRangeManagerTest {
 
         // The value range manager will not add the null value because it is a list variable
         // Two entities: e1(v1, v2) and e2(v1, v3) -> 3 distinct values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(3);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(3);
 
@@ -732,7 +736,7 @@ class ValueRangeManagerTest {
         // e1([v1, v2], [v1, v3]) -> 3 distinct values
         // e2([v1, v4], [v1, v5]) -> 3 distinct values
         // The composite range returns all distinct values from both ranges -> 5 values
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(5);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(5);
         var valueRange = (ValueRange<?>) valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
         assertThat(valueRange.getSize()).isEqualTo(5);
 
@@ -849,18 +853,18 @@ class ValueRangeManagerTest {
         var v2 = solution.getValueList().get(1);
         var v3 = new TestdataValue("v3");
 
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         // Counting built the value range, which is kept until reset: the provider is not read again.
         solution.setValueList(List.of(v1, v2, v3));
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         assertThat(valueRangeManager.getFromSolution(valueRangeDescriptor, solution).getSize()).isEqualTo(2);
         // A reset forgets the value range.
         solution.setValueList(List.of(v1));
         valueRangeManager.reset(solution);
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(1);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(1);
         solution.setValueList(List.of(v1, v2));
         valueRangeManager.reset(null);
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
     }
 
     @Test
@@ -871,27 +875,9 @@ class ValueRangeManagerTest {
         var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
 
         for (var i = 0; i < 3; i++) {
-            assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+            assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         }
         verify(solution, times(1)).getValueList();
-    }
-
-    @Test
-    void countOnSolutionDoesNotCacheTheValueRangeOfAnotherSolution() {
-        var workingSolution = TestdataSolution.generateSolution(2, 2);
-        var otherSolution = TestdataSolution.generateSolution(3, 2);
-        var valueRangeDescriptor = TestdataEntity.buildVariableDescriptorForValue().getValueRangeDescriptor();
-        var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
-        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, workingSolution);
-
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, otherSolution)).isEqualTo(3);
-        // The value range of another solution does not replace the working solution's.
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, workingSolution)).isEqualTo(2);
-        // Nor does the cached value range of the working solution answer for the other solution.
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, otherSolution)).isEqualTo(3);
-        // The other solution's value range is not cached either: the next count reads its provider again.
-        otherSolution.setValueList(List.of(otherSolution.getValueList().get(0)));
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, otherSolution)).isEqualTo(1);
     }
 
     @Test
@@ -906,7 +892,7 @@ class ValueRangeManagerTest {
 
         solution.setValueList(List.of(solution.getValueList().get(0)));
         // A sorted value range is cached as well, so the count comes from it.
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
     }
 
     @Test
@@ -917,7 +903,7 @@ class ValueRangeManagerTest {
         var solutionDescriptor = valueRangeDescriptor.getVariableDescriptor().getEntityDescriptor().getSolutionDescriptor();
         var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
 
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution))
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor))
                 .isEqualTo(3); // 2 values and the null value.
     }
 
@@ -930,9 +916,38 @@ class ValueRangeManagerTest {
         solution.setValueList(Arrays.asList(solution.getValueList().get(0), null));
 
         // Counting builds the value range, which validates the elements.
-        assertThatThrownBy(() -> valueRangeManager.countOnSolution(valueRangeDescriptor, solution))
+        assertThatThrownBy(() -> valueRangeManager.countOnSolution(valueRangeDescriptor))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("with an element that is null");
+    }
+
+    @Test
+    void countOnSolutionFailsOnSetWithUndefinedIterationOrder() {
+        var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
+        var valueRangeDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataEntity.class)
+                .getGenuineVariableDescriptor("value").getValueRangeDescriptor();
+        var solution = new TestdataSetBasedSolution("s1");
+        solution.setValueSet(new HashSet<>(List.of(new TestdataValue("v1"), new TestdataValue("v2"))));
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        assertThatThrownBy(() -> valueRangeManager.countOnSolution(valueRangeDescriptor))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("with undefined iteration order")
+                .hasMessageContaining("Use a SequencedSet");
+    }
+
+    @Test
+    void countOnSolutionAcceptsAnySequencedSet() {
+        var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
+        var valueRangeDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataEntity.class)
+                .getGenuineVariableDescriptor("value").getValueRangeDescriptor();
+        var solution = new TestdataSetBasedSolution("s1");
+        // Neither a SortedSet nor a LinkedHashSet, but its iteration order is defined.
+        solution.setValueSet(Collections.unmodifiableSequencedSet(
+                new LinkedHashSet<>(List.of(new TestdataValue("v1"), new TestdataValue("v2")))));
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
     }
 
     @Test
@@ -943,7 +958,7 @@ class ValueRangeManagerTest {
         var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
         solution.setValueList(null);
 
-        assertThatThrownBy(() -> valueRangeManager.countOnSolution(valueRangeDescriptor, solution))
+        assertThatThrownBy(() -> valueRangeManager.countOnSolution(valueRangeDescriptor))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("must not return a null valueRangeObject");
     }
@@ -961,7 +976,7 @@ class ValueRangeManagerTest {
         var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
 
         // The values of all entities, without the duplicate v2.
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(3);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(3);
     }
 
     // ************************************************************************
@@ -1000,7 +1015,7 @@ class ValueRangeManagerTest {
         for (var entity : solution.getEntityList()) {
             assertThat(valueRangeManager.countOnEntity(valueRangeDescriptor, entity)).isEqualTo(2);
         }
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor, solution)).isEqualTo(2);
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isEqualTo(2);
         verify(solution, times(1)).getValueList();
     }
 
@@ -1173,7 +1188,7 @@ class ValueRangeManagerTest {
         var initializationStatistics = valueRangeManager.getInitializationStatistics();
         assertThat(initializationStatistics.unassignedValueCount()).isZero();
         assertThat(initializationStatistics.assignedListValueCount()).isZero();
-        verify(valueRangeManager, never()).countOnSolution(any(), any());
+        verify(valueRangeManager, never()).countOnSolution(any());
         verify(valueRangeManager, never()).getReachableValues(any());
 
         // The problem size statistics are computed on request.
