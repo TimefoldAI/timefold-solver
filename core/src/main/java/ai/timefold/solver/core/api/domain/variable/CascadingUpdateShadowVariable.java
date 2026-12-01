@@ -12,8 +12,13 @@ import java.lang.annotation.Target;
  * Automatically cascades change events to the subsequent elements of a {@link PlanningListVariable}.
  * <p>
  * A single listener is created
- * to execute user-defined logic from the {@code targetMethod} after all variable changes have been applied.
- * This means it will be the last step executed during the event lifecycle.
+ * to execute user-defined logic from the {@code targetMethod} after the changes of the other built-in shadow variables,
+ * such as {@link InverseRelationShadowVariable} and {@link PreviousElementShadowVariable}, have been applied.
+ * <p>
+ * Do not use it in the same model as a declarative {@link ShadowVariable} (with a {@code supplierName}):
+ * it runs before the declarative shadow variables are updated,
+ * so the {@code targetMethod} can read stale values of declarative shadow variables, which corrupts the score.
+ * Use declarative shadow variables for the whole model instead.
  * <p>
  * It can be applied in multiple fields to update various shadow variables.
  * The user's logic is responsible for defining the order in which each variable is updated.
