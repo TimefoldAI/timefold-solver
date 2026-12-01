@@ -859,7 +859,7 @@ you can use the following built-in annotations to derive shadow variables from t
 - xref:listVariableShadowVariablesIndex[@IndexShadowVariable]: Used to get the index of a planning value's position it's assigned planning variable list;
 - xref:listVariableShadowVariablesPreviousAndNext[@PreviousElementShadowVariable]: Used to get a planning value's predecessor in its assigned planning variable list;
 - xref:listVariableShadowVariablesPreviousAndNext[@NextElementShadowVariable]: Used to get a planning value's successor in its assigned planning variable list;
-- xref:tailChainVariable[@CascadingUpdateShadowVariable]: Used to update a set of connected elements;
+- xref:tailChainVariable[@CascadingUpdateShadowVariable] (deprecated): Used to update a set of connected elements;
 
 If the built-in shadow variable annotations are insufficient, xref:customShadowVariable[@ShadowVariable] can be used to create custom handlers.
 
@@ -1091,9 +1091,21 @@ use xref:responding-to-change/real-time-planning.adoc#problemChange[ProblemChang
 [#tailChainVariable]
 === Updating tail chains
 
+[WARNING]
+====
+`@CascadingUpdateShadowVariable` is deprecated and will be removed in a future version.
+Use xref:customShadowVariable[declarative shadow variables] instead,
+with a xref:shadowSourcesPaths[`@ShadowSources` path] to the previous element, such as `"previousCustomer.arrivalTime"`.
+See xref:upgrading-timefold-solver/upgrade-to-latest.adoc#manualUpgradeLatest[the upgrade recipe] for an example.
+
+Do not use `@CascadingUpdateShadowVariable` and declarative shadow variables in the same model.
+The cascading updates run before the declarative shadow variables are updated,
+so a target method that reads a declarative shadow variable reads a stale value, which corrupts the score.
+====
+
 The annotation `@CascadingUpdateShadowVariable` enables updates a set of connected elements.
-Timefold Solver triggers a user-defined logic after all events are processed.
-Hence, the related listener is the final one executed during the event lifecycle.
+Timefold Solver triggers a user-defined logic after the events of the other built-in shadow variables are processed,
+such as the inverse relation, index, previous and next element shadow variables.
 Moreover,
 it automatically propagates changes to the subsequent elements in the list
 when the value of the related shadow variable changes.
@@ -1149,7 +1161,7 @@ The `targetMethodName` refers to the user-defined logic that updates the annotat
 The method must be implemented in the defining entity class, be non-static, and not include any parameters.
 
 In the previous example,
-the cascade update listener calls `updateArrivalTime` after all shadow variables have been updated,
+the cascade update listener calls `updateArrivalTime` after the built-in shadow variables have been updated,
 including `vehicle` and `previousCustomer`.
 It then automatically calls `updateArrivalTime` for the subsequent customers
 and stops when the `arrivalTime` value does not change after running target method
@@ -1197,7 +1209,7 @@ public class Customer {
 
 ====
 
-Timefold Solver triggers the user-defined logic in `updateWeightAndArrivalTime` at the end of the event lifecycle.
+Timefold Solver triggers the user-defined logic in `updateWeightAndArrivalTime` after the built-in shadow variables have been updated.
 It stops when both `arrivalTime` and `weightAtVisit` values do not change or when it reaches the end.
 
 [#planningValueAndPlanningValueRange]
@@ -1810,6 +1822,15 @@ To define a declarative shadow variable: Annotate the field with `@ShadowVariabl
 Annotate the supplier method with `@ShadowSources`, listing all the planning variables (genuine or shadow) it depends on.
 
 Whenever any of the declared sources change, the supplier method is invoked, and its return value is set on all fields that reference it via @ShadowVariable.
+
+[WARNING]
+====
+Do not use declarative shadow variables and the deprecated xref:tailChainVariable[`@CascadingUpdateShadowVariable`] in the same model.
+The cascading updates run before the declarative shadow variables are updated,
+so they can read stale values of declarative shadow variables, which corrupts the score.
+Model the cascade with declarative shadow variables instead,
+using a xref:shadowSourcesPaths[`@ShadowSources` path] to the previous element, such as `"previous.endDate"`.
+====
 
 [tabs]
 ====
