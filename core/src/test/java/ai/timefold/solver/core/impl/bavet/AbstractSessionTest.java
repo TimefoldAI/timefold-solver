@@ -148,6 +148,35 @@ class AbstractSessionTest {
     }
 
     @Test
+    void immediatePathSkipsInactiveNodeAfterFirstSettle() {
+        assertSkipsInactiveNodeAfterFirstSettle(false);
+    }
+
+    @Test
+    void deferredPathSkipsInactiveNodeAfterFirstSettle() {
+        assertSkipsInactiveNodeAfterFirstSettle(true);
+    }
+
+    private void assertSkipsInactiveNodeAfterFirstSettle(boolean deferUpdates) {
+        when(unfilteredDownstream.isActive()).thenReturn(false);
+        var session = session(deferUpdates, filteredNode(), unfilteredNode());
+        var fact = new Fact("A", true);
+        session.insert(fact);
+        session.settle();
+
+        session.update(fact);
+        session.update(fact, VARIABLE_DESCRIPTOR);
+        session.settle();
+        verify(filteredDownstream, times(1)).update(any());
+        verify(unfilteredDownstream, times(0)).update(any());
+
+        session.retract(fact);
+        session.settle();
+        verify(filteredDownstream, times(1)).retract(any());
+        verify(unfilteredDownstream, times(0)).retract(any());
+    }
+
+    @Test
     void ordinalPathUpdatesLikeClassPath() {
         var session = session(false, filteredNode());
         var fact = new Fact("A", true);

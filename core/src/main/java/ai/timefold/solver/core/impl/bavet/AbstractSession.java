@@ -40,7 +40,6 @@ import org.jspecify.annotations.Nullable;
  * This pays off when a fact receives many updates between two settles,
  * but costs a second pass over the facts.</li>
  * </ul>
- * The two ways have separate code paths, because one shared path measurably slowed down immediate updates.
  * Precompute nodes are not for-each nodes; they receive every insert, update and retract at once.
  */
 @NullMarked
@@ -59,6 +58,7 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
      * Index is the ordinal of the entity descriptor; avoids the map lookup in {@link #update(Object, VariableDescriptor)}.
      */
     private @Nullable ClassPlan[] entityClassPlans = new ClassPlan[0];
+    private @Nullable ClassPlan lastClassPlan = null;
     private boolean initialized = false;
     private boolean settled = false;
 
@@ -102,9 +102,7 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
         }
         var nodes = plan.forEachNodes;
         for (var i = 0; i < nodes.length; i++) {
-            if (plan.active[i]) {
-                handle.tuples[i] = nodes[i].insertFact(fact);
-            }
+            handle.tuples[i] = nodes[i].insertFact(fact);
         }
     }
 
@@ -204,9 +202,7 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
         handle.retracted = true;
         var nodes = plan.forEachNodes;
         for (var i = 0; i < nodes.length; i++) {
-            if (plan.active[i]) {
-                nodes[i].retractFact(fact, handle.tuples[i]);
-            }
+            nodes[i].retractFact(fact, handle.tuples[i]);
         }
     }
 
@@ -219,18 +215,25 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
     }
 
     private static IllegalStateException neverInserted(Object fact) {
-        return new IllegalStateException("The fact (%s) was never inserted."
+        return new IllegalStateException("""
+                The fact (%s) was never inserted.
+                Maybe the fact was not in the working solution when it was set, or it was retracted before."""
                 .formatted(fact));
     }
 
     private ClassPlan getClassPlan(Class<?> factClass) {
+        var plan = lastClassPlan;
+        if (plan != null && plan.factClass == factClass) { // Consecutive operations often share a class.
+            return plan;
+        }
         // Map.computeIfAbsent() would have created lambdas on the hot path, this will not.
-        var plan = classPlanMap.get(factClass);
+        plan = classPlanMap.get(factClass);
         if (plan == null) {
             var deferred = deferredUpdateClassSet.stream().anyMatch(clazz -> clazz.isAssignableFrom(factClass));
-            plan = new ClassPlan(factClass, nodeNetwork.getRootNodesAcceptingType(factClass).toList(), deferred);
+            plan = ClassPlan.of(factClass, nodeNetwork.getRootNodesAcceptingType(factClass).toList(), deferred);
             classPlanMap.put(factClass, plan);
         }
+        lastClassPlan = plan;
         return plan;
     }
 
@@ -244,9 +247,10 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
         nodeNetwork.settle();
         if (!initialized && nodeNetwork.isActivationCheckComplete()) {
             var activeNodeSet = nodeNetwork.getActiveNodes();
-            for (var plan : classPlanMap.values()) {
-                plan.removeInactiveNodes(activeNodeSet::contains);
-            }
+            classPlanMap.replaceAll((factClass, plan) -> plan.withoutInactiveNodes(activeNodeSet::contains));
+            // The caches hold the replaced plans; they fill again on demand.
+            lastClassPlan = null;
+            entityClassPlans = new ClassPlan[0];
             initialized = true;
         }
         settled = true;
@@ -259,13 +263,11 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
             if (handle.retracted) {
                 continue;
             }
-            var plan = handle.plan;
-            var nodes = plan.forEachNodes;
+            var nodes = handle.plan.forEachNodes;
             var tuples = handle.tuples;
+            var fact = handle.fact;
             for (var i = 0; i < nodes.length; i++) {
-                if (plan.active[i]) {
-                    tuples[i] = nodes[i].updateFact(handle.fact, tuples[i]);
-                }
+                tuples[i] = nodes[i].updateFact(fact, tuples[i]);
             }
         }
         dirtyHandleList.clear();
@@ -277,29 +279,15 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
 
     /**
      * Root nodes of one concrete fact class, and the tuples of its facts; see {@link AbstractSession}.
+     *
+     * @param maps Immediate classes only; index matches {@link #forEachNodes}, value is the tuple or {@link #NO_TUPLE}.
+     * @param handleMap Deferred classes only.
      */
-    private static final class ClassPlan {
-
-        private final Class<?> factClass;
-        private final boolean deferred;
-        private AbstractForEachUniNode<Object>[] forEachNodes;
-        /**
-         * Immediate classes only; index matches {@link #forEachNodes}, value is the tuple or {@link #NO_TUPLE}.
-         */
-        private Map<Object, Object>[] maps;
-        /**
-         * Deferred classes only.
-         */
-        private final Map<Object, FactHandle> handleMap;
-        /**
-         * Deferred classes only; inactive nodes keep their position, because handles address nodes by position.
-         */
-        private final boolean[] active;
-        private AbstractPrecomputeNode<?>[] otherNodes;
+    private record ClassPlan(Class<?> factClass, boolean deferred, AbstractForEachUniNode<Object>[] forEachNodes,
+            Map<Object, Object>[] maps, Map<Object, FactHandle> handleMap, AbstractPrecomputeNode<?>[] otherNodes) {
 
         @SuppressWarnings("unchecked")
-        private ClassPlan(Class<?> factClass, List<AbstractRootNode<?>> rootNodeList, boolean deferred) {
-            this.factClass = factClass;
+        private static ClassPlan of(Class<?> factClass, List<AbstractRootNode<?>> rootNodeList, boolean deferred) {
             var forEachNodeList = new ArrayList<AbstractForEachUniNode<Object>>();
             var otherNodeList = new ArrayList<AbstractPrecomputeNode<?>>();
             for (var node : rootNodeList) {
@@ -311,44 +299,50 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
                             .formatted(node));
                 }
             }
-            this.forEachNodes = forEachNodeList.toArray(AbstractForEachUniNode[]::new);
-            this.deferred = deferred && forEachNodes.length > 0;
-            this.active = new boolean[forEachNodes.length];
-            Arrays.fill(active, true);
-            if (this.deferred) {
-                this.maps = new Map[0];
-                this.handleMap = HashMap.newHashMap(1000);
-            } else {
-                this.maps = new Map[forEachNodes.length];
-                for (var i = 0; i < maps.length; i++) {
-                    maps[i] = HashMap.newHashMap(1000);
-                }
-                this.handleMap = Map.of();
+            AbstractForEachUniNode<Object>[] forEachNodes = forEachNodeList.toArray(AbstractForEachUniNode[]::new);
+            var otherNodes = otherNodeList.toArray(AbstractPrecomputeNode[]::new);
+            if (deferred && forEachNodes.length > 0) {
+                return new ClassPlan(factClass, true, forEachNodes, new Map[0], HashMap.newHashMap(1000), otherNodes);
             }
-            this.otherNodes = otherNodeList.toArray(AbstractPrecomputeNode[]::new);
+            Map<Object, Object>[] maps = new Map[forEachNodes.length];
+            for (var i = 0; i < maps.length; i++) {
+                maps[i] = HashMap.newHashMap(1000);
+            }
+            return new ClassPlan(factClass, false, forEachNodes, maps, Map.of(), otherNodes);
         }
 
+        /**
+         * @return a plan with the same facts, without the inactive nodes; the handles of its facts point to it
+         */
         @SuppressWarnings("unchecked")
-        private void removeInactiveNodes(Predicate<Object> isActive) {
-            if (deferred) { // Handles address nodes by position, so positions stay.
-                for (var i = 0; i < forEachNodes.length; i++) {
-                    active[i] = isActive.test(forEachNodes[i]);
+        private ClassPlan withoutInactiveNodes(Predicate<Object> isActive) {
+            var keptPositionList = new ArrayList<Integer>();
+            for (var i = 0; i < forEachNodes.length; i++) {
+                if (isActive.test(forEachNodes[i])) {
+                    keptPositionList.add(i);
                 }
-            } else {
-                var keptNodes = new ArrayList<AbstractForEachUniNode<Object>>();
-                var keptMaps = new ArrayList<Map<Object, Object>>();
-                for (var i = 0; i < forEachNodes.length; i++) {
-                    if (isActive.test(forEachNodes[i])) {
-                        keptNodes.add(forEachNodes[i]);
-                        keptMaps.add(maps[i]);
-                    }
-                }
-                forEachNodes = keptNodes.toArray(AbstractForEachUniNode[]::new);
-                maps = keptMaps.toArray(Map[]::new);
             }
-            otherNodes = Arrays.stream(otherNodes)
+            var keptNodes = new AbstractForEachUniNode[keptPositionList.size()];
+            var keptMaps = deferred ? maps : new Map[keptNodes.length];
+            for (var i = 0; i < keptNodes.length; i++) {
+                keptNodes[i] = forEachNodes[keptPositionList.get(i)];
+                if (!deferred) {
+                    keptMaps[i] = maps[keptPositionList.get(i)];
+                }
+            }
+            var keptOtherNodes = Arrays.stream(otherNodes)
                     .filter(isActive)
                     .toArray(AbstractPrecomputeNode[]::new);
+            var plan = new ClassPlan(factClass, deferred, keptNodes, keptMaps, handleMap, keptOtherNodes);
+            for (var handle : handleMap.values()) {
+                var tuples = handle.tuples;
+                for (var i = 0; i < keptNodes.length; i++) { // Positions only shift left.
+                    tuples[i] = tuples[keptPositionList.get(i)];
+                }
+                Arrays.fill(tuples, keptNodes.length, tuples.length, null);
+                handle.plan = plan;
+            }
+            return plan;
         }
 
     }
@@ -359,7 +353,7 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
     private static final class FactHandle {
 
         private final Object fact;
-        private final ClassPlan plan;
+        private ClassPlan plan;
         private final @Nullable UniTuple<Object>[] tuples;
         private boolean dirty = false;
         private boolean retracted = false;
