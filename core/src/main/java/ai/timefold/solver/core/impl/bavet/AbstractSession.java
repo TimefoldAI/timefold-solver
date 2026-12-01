@@ -40,7 +40,6 @@ import org.jspecify.annotations.Nullable;
  * This pays off when a fact receives many updates between two settles,
  * but costs a second pass over the facts.</li>
  * </ul>
- * The two ways have separate code paths, because one shared path measurably slowed down immediate updates.
  * Precompute nodes are not for-each nodes; they receive every insert, update and retract at once.
  */
 @NullMarked
@@ -59,6 +58,7 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
      * Index is the ordinal of the entity descriptor; avoids the map lookup in {@link #update(Object, VariableDescriptor)}.
      */
     private @Nullable ClassPlan[] entityClassPlans = new ClassPlan[0];
+    private @Nullable ClassPlan lastClassPlan = null;
     private boolean initialized = false;
     private boolean settled = false;
 
@@ -219,18 +219,25 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
     }
 
     private static IllegalStateException neverInserted(Object fact) {
-        return new IllegalStateException("The fact (%s) was never inserted."
+        return new IllegalStateException("""
+                The fact (%s) was never inserted.
+                Maybe the fact was not in the working solution when it was set, or it was retracted before."""
                 .formatted(fact));
     }
 
     private ClassPlan getClassPlan(Class<?> factClass) {
+        var plan = lastClassPlan;
+        if (plan != null && plan.factClass == factClass) { // Consecutive operations often share a class.
+            return plan;
+        }
         // Map.computeIfAbsent() would have created lambdas on the hot path, this will not.
-        var plan = classPlanMap.get(factClass);
+        plan = classPlanMap.get(factClass);
         if (plan == null) {
             var deferred = deferredUpdateClassSet.stream().anyMatch(clazz -> clazz.isAssignableFrom(factClass));
             plan = new ClassPlan(factClass, nodeNetwork.getRootNodesAcceptingType(factClass).toList(), deferred);
             classPlanMap.put(factClass, plan);
         }
+        lastClassPlan = plan;
         return plan;
     }
 
