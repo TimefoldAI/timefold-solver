@@ -288,6 +288,21 @@ Specifically:
 - `UserModel` was removed without a replacement.
 ====
 
+icon:info-circle[role=yellow,set=fas] Timefold Solver 2.10.0 removes the `timefold-solver-service-maps-service-integration` artifact.
+[%collapsible%open]
+====
+Its types moved to `timefold-solver-service-maps-api`.
+Replace the `timefold-solver-service-maps-service-integration` dependency with `timefold-solver-service-maps-api`.
+The OpenRewrite recipe does not change the dependency, but it migrates the packages:
+
+- `WaypointsExtractor` and `WaypointsExtractorBase` moved to `ai.timefold.solver.service.maps.preview.api.waypoints`.
+- `TravelTimeMatrixEnricher` was replaced by the `ai.timefold.solver.service.maps.api.TravelTimeAndDistanceMatrixEnricher` interface.
+
+`timefold-solver-service-maps-api` has no runtime implementation of the maps service.
+Use it together with the `service-with-maps` facade.
+If a model injects `TravelTimeAndDistanceMatrixEnricher` or implements `WaypointsExtractor` and the maps service client is not on the classpath, the Quarkus build fails with an unsatisfied dependency.
+====
+
 icon:info-circle[role=yellow,set=fas] Timefold Solver 2.9.0 moves phase-level `neighborhoodProviderClass` into the `neighborhoods` element
 [%collapsible%open]
 ====

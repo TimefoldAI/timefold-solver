@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

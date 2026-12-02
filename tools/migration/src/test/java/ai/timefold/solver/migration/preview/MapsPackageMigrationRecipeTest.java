@@ -41,6 +41,8 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                                 "package ai.timefold.solver.service.maps.service.integration.api; public interface WaypointsExtractor<SolverModel_> {}",
                                 "package ai.timefold.solver.service.maps.service.integration.api; public interface WaypointsExtractorBase {}",
                                 "package ai.timefold.solver.service.maps.service.integration.api; public interface LocationsAwareSolverModel<Score_> {}",
+                                "package ai.timefold.solver.service.maps.service.integration.internal.model; public class TravelTimeAndDistanceConverter {}",
+                                "package ai.timefold.solver.service.maps.service.integration.internal.provider; public interface WaypointsProvider {}",
                                 "package ai.timefold.solver.service.maps.service.test.api; public class MapServiceApiWiremockExtensions {}"));
     }
 
@@ -78,16 +80,16 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                 """
                         package timefold;
 
+                        import ai.timefold.solver.service.maps.api.TravelTimeAndDistanceMatrixEnricher;
                         import ai.timefold.solver.service.maps.api.model.LocationsAwareSolverModel;
                         import ai.timefold.solver.service.maps.impl.IndexableDistanceMatrix;
                         import ai.timefold.solver.service.maps.preview.api.LocationDeduplicator;
                         import ai.timefold.solver.service.maps.preview.api.UniqueLocationAccumulator;
                         import ai.timefold.solver.service.maps.preview.api.Waypoints;
-                        import ai.timefold.solver.service.maps.service.client.api.TravelTimeAndDistanceMatrixEnricher;
+                        import ai.timefold.solver.service.maps.preview.api.waypoints.WaypointsExtractor;
+                        import ai.timefold.solver.service.maps.preview.api.waypoints.WaypointsExtractorBase;
                         import ai.timefold.solver.service.maps.service.client.impl.MapService;
                         import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
-                        import ai.timefold.solver.service.maps.service.integration.preview.api.waypoints.WaypointsExtractor;
-                        import ai.timefold.solver.service.maps.service.integration.preview.api.waypoints.WaypointsExtractorBase;
                         import ai.timefold.solver.service.maps.service.test.preview.api.MapServiceApiWiremockExtensions;
 
                         public class Test {
@@ -102,6 +104,31 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                                 WaypointsExtractor<?> waypointsExtractor;
                                 WaypointsExtractorBase waypointsExtractorBase;
                                 Class<?> wiremock = MapServiceApiWiremockExtensions.class;
+                        }"""));
+    }
+
+    @Test
+    void migrateInternalTypes() {
+        rewriteRun(java(
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
+                        import ai.timefold.solver.service.maps.service.integration.internal.provider.WaypointsProvider;
+
+                        public class Test {
+                                TravelTimeAndDistanceConverter converter;
+                                WaypointsProvider waypointsProvider;
+                        }""",
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverter;
+                        import ai.timefold.solver.service.maps.internal.provider.WaypointsProvider;
+
+                        public class Test {
+                                TravelTimeAndDistanceConverter converter;
+                                WaypointsProvider waypointsProvider;
                         }"""));
     }
 

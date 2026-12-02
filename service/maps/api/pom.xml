@@ -17,6 +17,15 @@
       <groupId>ai.timefold.solver</groupId>
       <artifactId>timefold-solver-service-definition</artifactId>
     </dependency>
+    <!-- Plain API jars only; no Quarkus extensions, so that this module has no side effects on the classpath. -->
+    <dependency>
+      <groupId>jakarta.ws.rs</groupId>
+      <artifactId>jakarta.ws.rs-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
     <!-- Test dependencies -->
     <dependency>
       <groupId>io.quarkus</groupId>
