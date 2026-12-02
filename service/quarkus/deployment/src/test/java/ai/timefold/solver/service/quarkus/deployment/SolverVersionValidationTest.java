@@ -64,6 +64,12 @@ class SolverVersionValidationTest {
     }
 
     @Test
+    void higherThanMaximalWithDevSnapshot() {
+        assertThatCode(() -> validateSolverVersion("999-SNAPSHOT", "1.10.0", "1.20.0", true))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void equalToMaximal() {
         assertThatCode(() -> validateSolverVersion("1.20.0", null, "1.20.0", false)).doesNotThrowAnyException();
     }
