@@ -102,7 +102,7 @@ public class BestSolutionRecaller<Solution_> extends PhaseLifecycleListenerAdapt
                     stepScope.getScoreDirector().getWorkingInitScore(), true);
             updateBestSolutionAndFire(solverScope, phaseScope, innerScore, newBestSolution);
         } else if (assertBestScoreIsUnmodified) {
-            // The solution is a clone of the working solution, whose values ranges were already validated
+            // The best solution was validated as the working solution, and we don't need to revalidate the value ranges
             solverScope.assertScoreFromScratch(solverScope.getBestSolution(), false);
         }
     }
@@ -127,7 +127,7 @@ public class BestSolutionRecaller<Solution_> extends PhaseLifecycleListenerAdapt
                             solverScope.getScoreDirector().getSolutionDescriptor().hasBothBasicAndListVariables()),
                     newBestSolution);
         } else if (assertBestScoreIsUnmodified) {
-            // The solution is a clone of the working solution, whose values ranges were already validated
+            // The best solution was validated as the working solution, and we don't need to revalidate the value ranges
             solverScope.assertScoreFromScratch(solverScope.getBestSolution(), false);
         }
     }

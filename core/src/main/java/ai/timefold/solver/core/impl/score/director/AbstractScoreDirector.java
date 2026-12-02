@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.solution.cloner.SolutionCloner;
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
 import ai.timefold.solver.core.api.domain.variable.ShadowVariable;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
@@ -22,6 +23,8 @@ import ai.timefold.solver.core.config.solver.EnvironmentMode;
 import ai.timefold.solver.core.impl.domain.common.LookupManager;
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
+import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.BasicVariableState;
 import ai.timefold.solver.core.impl.domain.variable.ListVariableState;
 import ai.timefold.solver.core.impl.domain.variable.VariableSupport;
@@ -293,7 +296,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
 
         /*
          * When lookup is enabled, problem facts and entities are registered for lookup.
-         * When value range validation is enabled, their assigned values are checked against the value ranges.
+         * When value range validation is enabled,
+         * the values assigned to the entities are checked against the value ranges.
          * Both require iterating over all of them, possibly many thousands of objects.
          * Providing the init score and genuine entity count requires another pass over the entities.
          * The following code does all of those operations in a single pass.
@@ -305,14 +309,6 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             Consumer<Object> workingObjectLookupVisitor = lookUpManager::addWorkingObject;
             entityAndFactVisitor = entityAndFactVisitor == null ? workingObjectLookupVisitor
                     : entityAndFactVisitor.andThen(workingObjectLookupVisitor);
-        }
-        if (assertValueRange) {
-            // One-time check of value ranges
-            // to ensure assigned planning values are included in the solution range or any entity value range.
-            // The unassigned count of the list variable relies on it.
-            Consumer<Object> valueRangeValidator = this::assertValueRangeForEntity;
-            entityAndFactVisitor = entityAndFactVisitor == null ? valueRangeValidator
-                    : entityAndFactVisitor.andThen(valueRangeValidator);
         }
         if (entityAndFactVisitor != null) {
             // This visits all the facts, applying the visitor.
@@ -335,6 +331,15 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             }
         };
         entityAndFactVisitor = entityAndFactVisitor == null ? entityValidator : entityAndFactVisitor.andThen(entityValidator);
+        if (assertValueRange) {
+            // One-time check of value ranges
+            // to ensure assigned planning values are included in the solution range or any entity value range.
+            // The unassigned count of the list variable relies on it.
+            // Only the entity pass validates, after the value range manager knows the working solution:
+            // a problem fact collection of a supertype can also hold entities.
+            Consumer<Object> valueRangeValidator = this::assertValueRangeForEntity;
+            entityAndFactVisitor = entityAndFactVisitor.andThen(valueRangeValidator);
+        }
         setWorkingEntityListDirty(workingSolution);
 
         // This visits all the entities.
@@ -460,7 +465,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
      */
     private void assertListValuesFitInValueRange(SolutionInitializationStatistics initializationStatistics) {
         // The initialization statistics subtract the number of assigned elements, summed over all lists,
-        // from the size of the deduplicated value range.
+        // from the size of the value range, which counts a duplicate value in a List provider twice.
         // A negative count means the lists hold more values than the value range:
         // a value is assigned more than once, or a value is outside of the value range.
         var unassignedValueCount = initializationStatistics.unassignedValueCount();
@@ -526,6 +531,19 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     private void setWorkingEntityListDirty(@Nullable Solution_ solution) {
         workingEntityListRevision++;
         valueRangeManager.reset(solution);
+    }
+
+    /**
+     * A problem fact can be a value or change a value range: the value ranges must be rebuilt,
+     * and the init score recomputed, since the list variable can gain or lose values to assign.
+     * Not validated, since a problem change may still unassign a removed value afterward.
+     */
+    private void resetValueRangesAndInitScore() {
+        setWorkingEntityListDirty(null);
+        var initializationStatistics = valueRangeManager.getInitializationStatistics();
+        workingInitScore =
+                -(initializationStatistics.unassignedValueCount() + initializationStatistics.uninitializedVariableCount());
+        assertInitScoreZeroOrLess();
     }
 
     @Override
@@ -768,8 +786,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (lookUpEnabled) {
             lookUpManager.addWorkingObject(problemFact);
         }
-        // A problem fact can be a value or change a value range: the value ranges must be rebuilt.
-        setWorkingEntityListDirty(null);
+        resetValueRangesAndInitScore();
         variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
         // Notify the move repository of the change, allowing an update to move generating.
         if (moveRepository instanceof NeighborhoodsBasedMoveRepository<Solution_> neighborhoodsBasedMoveRepository) {
@@ -787,8 +804,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (isConstraintConfiguration(problemFactOrEntity)) {
             setWorkingSolution(workingSolution); // Nuke everything and recalculate, constraint weights have changed.
         } else {
-            // A problem fact can be a value or change a value range: the value ranges must be rebuilt.
-            setWorkingEntityListDirty(null);
+            resetValueRangesAndInitScore();
             variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
             neighborhoodsElementUpdateNotifier.accept(problemFactOrEntity);
         }
@@ -808,8 +824,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (lookUpEnabled) {
             lookUpManager.removeWorkingObject(problemFact);
         }
-        // A problem fact can be a value or change a value range: the value ranges must be rebuilt.
-        setWorkingEntityListDirty(null);
+        resetValueRangesAndInitScore();
         variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
         // Notify the move repository of the change, allowing an update to move generating.
         if (moveRepository instanceof NeighborhoodsBasedMoveRepository<Solution_> neighborhoodsBasedMoveRepository) {
@@ -1047,8 +1062,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             if (value == null) {
                 continue;
             }
-            var valueRange =
-                    scoreDirector.getValueRangeManager().getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity);
+            var valueRange = getValueRangeToValidate(scoreDirector, variableDescriptor.getValueRangeDescriptor(), entity);
             if (!valueRange.contains(value)) {
                 throw new IllegalStateException(
                         "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
@@ -1062,8 +1076,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (valueList.isEmpty()) {
             return;
         }
-        var valueRange =
-                scoreDirector.getValueRangeManager().getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity);
+        var valueRange = getValueRangeToValidate(scoreDirector, variableDescriptor.getValueRangeDescriptor(), entity);
         for (var value : valueList) {
             if (value == null) {
                 continue;
@@ -1074,6 +1087,19 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                                 .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
             }
         }
+    }
+
+    /**
+     * A value range from the solution is the same for every entity,
+     * so it is built once instead of once per entity, which would hash and compare it for every entity.
+     */
+    private static <Solution_, Value_> ValueRange<Value_> getValueRangeToValidate(
+            InnerScoreDirector<Solution_, ?> scoreDirector, AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor,
+            Object entity) {
+        var valueRangeManager = scoreDirector.getValueRangeManager();
+        return valueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>
+                ? valueRangeManager.getFromSolution(valueRangeDescriptor)
+                : valueRangeManager.getFromEntity(valueRangeDescriptor, entity);
     }
 
     private boolean isConstraintConfiguration(Object problemFactOrEntity) {

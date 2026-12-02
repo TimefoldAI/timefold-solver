@@ -10,6 +10,7 @@ import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.ProblemScaleTracker;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.util.MathUtils;
 import ai.timefold.solver.core.impl.util.MutableInt;
 import ai.timefold.solver.core.impl.util.MutableLong;
@@ -157,7 +158,11 @@ final class ValueRangeStatistics<Solution_> {
                     }
                 } else {
                     // Counted once per entity, for both the value count and the problem scale.
-                    var rangeValueCount = valueRangeManager.countOnEntity(valueRangeDescriptor, entity);
+                    // The problem scale builds the reachable values from every entity's value range,
+                    // so a list variable builds and caches the value range instead to be reused later.
+                    var rangeValueCount = genuineVariable instanceof ListVariableDescriptor<Solution_>
+                            ? valueRangeManager.getFromEntity(valueRangeDescriptor, entity).getSize()
+                            : valueRangeManager.countOnEntity(valueRangeDescriptor, entity);
                     approximateValueCount.add(rangeValueCount);
                     entityValueCountRow[i] += rangeValueCount;
                     if (addsProblemScale) {

@@ -35,8 +35,6 @@ import ai.timefold.solver.core.testdomain.list.pinned.index.TestdataPinnedWithIn
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
-import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingSolution;
-import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingValue;
 import ai.timefold.solver.core.testdomain.list.valuerangeonly.TestdataListValueRangeOnlySolution;
 
 import org.junit.jupiter.api.Test;
@@ -223,15 +221,14 @@ class DefaultListVariableStateTest {
             softly.assertThat(v2.getIndex()).isNull();
             softly.assertThat(state.getUnassignedCount()).isEqualTo(1);
         });
-        // v2 is both in the value range and in an entity collection, so both passes of the reset reach it,
-        // yet each of its two shadow variables (inverse, index) changes and notifies only once.
+        // The reset unassigns v2 once: each of its two shadow variables (inverse, index) changes and notifies once.
         verify(scoreDirector, times(2)).beforeVariableChanged(any(), eq(v2));
         verify(scoreDirector, times(2)).afterVariableChanged(any(), eq(v2));
     }
 
     @Test
     void resetClearsStaleShadowVariablesOfUnassignedElementsWhenAllFourVariablesAreExternalized() {
-        // Without the position map, the assigned elements are tracked separately during the reset.
+        // With all four shadow variables externalized, the reset keeps no position map.
         var variableDescriptor = TestdataAllowsUnassignedValuesListEntity.buildVariableDescriptorForValueList();
         var notifier = (Consumer<Object>) mock(Consumer.class);
         var state = new DefaultListVariableState<>(variableDescriptor, notifier);
@@ -648,30 +645,6 @@ class DefaultListVariableStateTest {
             softly.assertThat(state.isPinned(v1)).isFalse();
             softly.assertThat(state.isPinned(v2)).isTrue();
         });
-    }
-
-    // ************************************************************************
-    // Nested classes
-    // ************************************************************************
-
-    /**
-     * The parent derives its value entities from the value ranges,
-     * so it can't hold a value entity that is in no value range.
-     * The solution descriptor still reads the overridden getter, as the parent's getter is called virtually.
-     */
-    private static final class TestdataListEntityProvidingSolutionWithValueList extends TestdataListEntityProvidingSolution {
-
-        private final List<TestdataListEntityProvidingValue> valueList;
-
-        TestdataListEntityProvidingSolutionWithValueList(List<TestdataListEntityProvidingValue> valueList) {
-            this.valueList = valueList;
-        }
-
-        @Override
-        public List<TestdataListEntityProvidingValue> getValueList() {
-            return valueList;
-        }
-
     }
 
 }

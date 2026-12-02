@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,6 +21,9 @@ import ai.timefold.solver.core.testdomain.list.TestdataListSolution;
 import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
 import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
+import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarEntity;
+import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarSolution;
+import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarValue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -90,6 +94,15 @@ class ScoreDirectorValueRangeValidationTest {
         solution.setValueList(valueList);
         solution.setEntityList(new ArrayList<>(List.of(entity)));
         return solution;
+    }
+
+    /**
+     * The init score and the initialization statistics must agree with the unassigned count of the list variable state.
+     */
+    private static void assertInitScore(AbstractScoreDirector<?, SimpleScore, ?> scoreDirector, int expectedInitScore) {
+        assertThat(scoreDirector.getWorkingInitScore()).isEqualTo(expectedInitScore);
+        assertThat(scoreDirector.getValueRangeManager().getInitializationStatistics().unassignedValueCount())
+                .isEqualTo(-expectedInitScore);
     }
 
     private static TestdataSolution generateBasicSolutionWithValueOutsideOfValueRange() {
@@ -306,6 +319,7 @@ class ScoreDirectorValueRangeValidationTest {
             workingSolution.getValueList().add(v3);
             scoreDirector.afterProblemFactAdded(v3);
             assertThat(listVariableState.getUnassignedCount()).isOne();
+            assertInitScore(scoreDirector, -1);
 
             var entity = workingSolution.getEntityList().get(0);
             scoreDirector.beforeListVariableChanged(listVariableDescriptor, entity, 2, 2);
@@ -330,6 +344,7 @@ class ScoreDirectorValueRangeValidationTest {
             workingSolution.getValueList().remove(v3);
             scoreDirector.afterProblemFactRemoved(v3);
             assertThat(listVariableState.getUnassignedCount()).isZero();
+            assertInitScore(scoreDirector, 0);
         }
     }
 
@@ -349,6 +364,44 @@ class ScoreDirectorValueRangeValidationTest {
             workingSolution.setValueList(valueList);
             scoreDirector.afterProblemPropertyChanged(workingSolution);
             assertThat(listVariableState.getUnassignedCount()).isOne();
+            assertInitScore(scoreDirector, -1);
+        }
+    }
+
+    // ************************************************************************
+    // Entities in a problem fact collection
+    // ************************************************************************
+
+    /**
+     * The entity e1 is assigned the value v1 of the solution's value range [v1],
+     * and it is also held in the problem fact collection {@code List<Object> problemFacts}.
+     */
+    private static TestdataBasicVarSolution generateSolutionWithEntityInProblemFacts() {
+        var v1 = new TestdataBasicVarValue("v1", Duration.ofHours(1));
+        var e1 = new TestdataBasicVarEntity("e1", v1);
+        return new TestdataBasicVarSolution(new ArrayList<>(List.of(e1)), new ArrayList<>(List.of(v1)),
+                new ArrayList<>(List.of(e1)));
+    }
+
+    @Test
+    void setWorkingSolutionAcceptsEntityInProblemFactCollectionOnFirstSolution() {
+        // A fresh score director does not know any solution yet when it walks the problem facts.
+        try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, true)) {
+            var solution = generateSolutionWithEntityInProblemFacts();
+            assertThatCode(() -> scoreDirector.setWorkingSolution(solution)).doesNotThrowAnyException();
+        }
+    }
+
+    @Test
+    void setWorkingSolutionAcceptsEntityInProblemFactCollectionOnNextSolution() {
+        // The second solution has its own v1; while walking its problem facts, the score director still knows the first.
+        try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, true)) {
+            var firstSolution = generateSolutionWithEntityInProblemFacts();
+            firstSolution.setProblemFacts(new ArrayList<>());
+            scoreDirector.setWorkingSolution(firstSolution);
+
+            var secondSolution = generateSolutionWithEntityInProblemFacts();
+            assertThatCode(() -> scoreDirector.setWorkingSolution(secondSolution)).doesNotThrowAnyException();
         }
     }
 

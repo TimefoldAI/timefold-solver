@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.TreeSet;
 
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
 import ai.timefold.solver.core.config.heuristic.selector.common.decorator.SelectionSorterOrder;
@@ -934,6 +935,38 @@ class ValueRangeManagerTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("with undefined iteration order")
                 .hasMessageContaining("Use a SequencedSet");
+    }
+
+    @Test
+    void countOnSolutionDoesNotAskNaturalOrderSortedSetForNull() {
+        var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
+        var valueRangeDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataEntity.class)
+                .getGenuineVariableDescriptor("value").getValueRangeDescriptor();
+        var solution = new TestdataSetBasedSolution("s1");
+        // Natural ordering cannot hold null; its contains(null) throws even when empty, which is why it is empty here.
+        var valueSet = spy(new TreeSet<TestdataValue>());
+        solution.setValueSet(valueSet);
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isZero();
+        verify(valueSet, never()).contains(null);
+    }
+
+    @Test
+    void countOnSolutionFailsOnNullInSortedSetWithNullFriendlyComparator() {
+        var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
+        var valueRangeDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataEntity.class)
+                .getGenuineVariableDescriptor("value").getValueRangeDescriptor();
+        var solution = new TestdataSetBasedSolution("s1");
+        var valueSet = new TreeSet<>(Comparator.nullsFirst(Comparator.comparing(TestdataValue::getCode)));
+        valueSet.add(new TestdataValue("v1"));
+        valueSet.add(null);
+        solution.setValueSet(valueSet);
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+
+        assertThatThrownBy(() -> valueRangeManager.countOnSolution(valueRangeDescriptor))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("with a null element");
     }
 
     @Test

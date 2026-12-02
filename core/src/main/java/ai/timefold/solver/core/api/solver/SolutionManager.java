@@ -111,6 +111,7 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
      * this method accepts a solution rather than a list of entities.
      * It does not check that the assigned planning values are in their value ranges;
      * {@link #update(Object)} does.
+     * It still fails when the lists of a planning list variable hold more values than its value range.
      *
      * @param solution the solution
      */

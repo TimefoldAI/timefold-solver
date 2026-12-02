@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.SequencedSet;
 import java.util.Set;
+import java.util.SortedSet;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
@@ -175,13 +176,17 @@ public abstract sealed class AbstractFromPropertyValueRangeDescriptor<Solution_>
     }
 
     private static boolean containsNull(Set<?> set) {
+        if (set instanceof SortedSet<?> sortedSet && sortedSet.comparator() == null) {
+            // Natural ordering cannot hold null, and its contains(null) throws.
+            return false;
+        }
         try {
             return set.contains(null);
         } catch (NullPointerException e) {
             // The Set contract states that implementations that do not allow null values must fail when null is read in some operations,
             // such as add and contains.
             // We ignore the NPE in such situations,
-            // as implementations like TreeSet with natural ordering will fail when reading null values.
+            // as some implementations fail when reading null values.
             return false;
         }
     }

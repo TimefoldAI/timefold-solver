@@ -197,8 +197,7 @@ public final class ValueRangeManager<Solution_> {
 
     /**
      * Returns the size of the working solution's value range,
-     * built and deduplicated by {@link #getFromSolution(AbstractValueRangeDescriptor)}
-     * and cached until {@link #reset(Object)}.
+     * built by {@link #getFromSolution(AbstractValueRangeDescriptor)} and cached until {@link #reset(Object)}.
      *
      * @throws IllegalStateException if called before {@link #reset(Object)} is called
      */
@@ -290,10 +289,11 @@ public final class ValueRangeManager<Solution_> {
         if (multipleValueRangeState != null) {
             Arrays.fill(multipleValueRangeState, null);
         }
-        // We only update the cached solution if it is not null; null means to only reset the maps.
+        // The statistics are computed from the value ranges and the entities, so they are stale too.
+        statistics = null;
+        // We only update the cached solution if it is not null; null means to only reset the maps and the statistics.
         if (workingSolution != null) {
             cachedWorkingSolution = workingSolution;
-            statistics = null;
         }
     }
 
