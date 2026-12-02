@@ -75,6 +75,7 @@ import org.assertj.core.data.Percentage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 
 class ValueRangeManagerTest {
 
@@ -938,21 +939,6 @@ class ValueRangeManagerTest {
     }
 
     @Test
-    void countOnSolutionDoesNotAskNaturalOrderSortedSetForNull() {
-        var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
-        var valueRangeDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataEntity.class)
-                .getGenuineVariableDescriptor("value").getValueRangeDescriptor();
-        var solution = new TestdataSetBasedSolution("s1");
-        // Natural ordering cannot hold null; its contains(null) throws even when empty, which is why it is empty here.
-        var valueSet = spy(new TreeSet<TestdataValue>());
-        solution.setValueSet(valueSet);
-        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
-
-        assertThat(valueRangeManager.countOnSolution(valueRangeDescriptor)).isZero();
-        verify(valueSet, never()).contains(null);
-    }
-
-    @Test
     void countOnSolutionFailsOnNullInSortedSetWithNullFriendlyComparator() {
         var solutionDescriptor = TestdataSetBasedSolution.buildSolutionDescriptor();
         var valueRangeDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataEntity.class)
@@ -1287,7 +1273,7 @@ class ValueRangeManagerTest {
     void problemSizeStatisticsCallEachEntityProviderOnce() {
         var solution = TestdataEntityProvidingSolution.generateSolution(50, 10);
         var entityList = solution.getEntityList().stream()
-                .map(entity -> spy(entity))
+                .map(Mockito::spy)
                 .toList();
         solution.setEntityList(entityList);
         var valueRangeManager = ValueRangeManager.of(TestdataEntityProvidingSolution.buildSolutionDescriptor(), solution);

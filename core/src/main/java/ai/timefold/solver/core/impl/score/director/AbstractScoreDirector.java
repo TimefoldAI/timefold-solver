@@ -582,7 +582,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (variableDescriptor.isGenuineAndUninitialized(entity)) {
             workingInitScore++;
         }
-        solutionValidator.beforeVariableChanged(variableDescriptor, entity);
+        solutionValidator.beforeVariableChanged();
         variableSupport.beforeVariableChanged(variableDescriptor, entity);
     }
 
@@ -593,7 +593,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
         variableSupport.afterVariableChanged(variableDescriptor, entity);
         neighborhoodsElementUpdateNotifier.accept(entity);
-        solutionValidator.afterVariableChanged(variableDescriptor, entity);
+        solutionValidator.afterVariableChanged(entity);
     }
 
     @Override
@@ -605,7 +605,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (!variableDescriptor.allowsUnassignedValues()) { // Unassigned elements don't count towards the initScore here.
             workingInitScore++;
         }
-        solutionValidator.afterListVariableElementAssigned(variableDescriptor, element);
+        solutionValidator.afterListVariableElementAssigned(variableDescriptor);
         neighborhoodsElementUpdateNotifier.accept(element);
     }
 
@@ -640,7 +640,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
 
     public void beforeEntityRemoved(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
         workingInitScore += entityDescriptor.countUninitializedVariables(entity);
-        solutionValidator.beforeEntityRemoved(entityDescriptor, entity);
+        solutionValidator.beforeEntityRemoved();
     }
 
     public void afterEntityRemoved(EntityDescriptor<Solution_> entityDescriptor, Object entity) {

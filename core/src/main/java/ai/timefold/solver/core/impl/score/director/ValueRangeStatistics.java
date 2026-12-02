@@ -104,9 +104,9 @@ final class ValueRangeStatistics<Solution_> {
         var entityDescriptorCount = solutionDescriptor.getEntityDescriptors().size();
         var entityCountArray = new long[entityDescriptorCount];
         var valueCountArray = new long[solutionDescriptor.getVariableDescriptorCount()];
-        var entityValueCountMatrix = new long[entityDescriptorCount][];
+        var entityVariableCountMatrix = new long[entityDescriptorCount][];
         for (var entityDescriptor : solutionDescriptor.getEntityDescriptors()) {
-            entityValueCountMatrix[entityDescriptor.getOrdinal()] =
+            entityVariableCountMatrix[entityDescriptor.getOrdinal()] =
                     new long[entityDescriptor.getGenuineVariableDescriptorList().size()];
         }
 
@@ -144,7 +144,7 @@ final class ValueRangeStatistics<Solution_> {
                 entityCountArray[entityDescriptor.getOrdinal()]++;
             }
             var genuineVariableList = entityDescriptor.getGenuineVariableDescriptorList();
-            var entityValueCountRow = entityValueCountMatrix[entityDescriptor.getOrdinal()];
+            var entityValueCountRow = entityVariableCountMatrix[entityDescriptor.getOrdinal()];
             for (var i = 0; i < genuineVariableList.size(); i++) {
                 var genuineVariable = genuineVariableList.get(i);
                 var valueRangeDescriptor = genuineVariable.getValueRangeDescriptor();
@@ -173,7 +173,7 @@ final class ValueRangeStatistics<Solution_> {
         });
         this.cachedEntityCountArray = entityCountArray;
         this.solutionValueCountArray = valueCountArray;
-        this.entityValueCountMatrix = entityValueCountMatrix;
+        this.entityValueCountMatrix = entityVariableCountMatrix;
         this.cachedApproximateValueCount = approximateValueCount.longValue();
         var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog();
         var scale = (problemScaleLogAsLong / (double) MathUtils.LOG_PRECISION) / MathUtils.getLogInBase(logBase, 10d);

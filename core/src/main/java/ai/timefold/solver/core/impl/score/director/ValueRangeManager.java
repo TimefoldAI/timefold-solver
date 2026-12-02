@@ -217,7 +217,6 @@ public final class ValueRangeManager<Solution_> {
      */
     public <Entity_, Value_> long countOnEntity(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor,
             Entity_ entity) {
-        var solution = requireWorkingSolution("value range size", abstractValueRangeDescriptor);
         if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>) {
             return countOnSolution(abstractValueRangeDescriptor);
         }
@@ -229,6 +228,7 @@ public final class ValueRangeManager<Solution_> {
             }
         }
         if (abstractValueRangeDescriptor instanceof FromEntityPropertyValueRangeDescriptor<Solution_> propertyDescriptor) {
+            var solution = requireWorkingSolution("value range size", abstractValueRangeDescriptor);
             return addNullValue(abstractValueRangeDescriptor, propertyDescriptor.getValueRangeSize(solution, entity));
         }
         return getFromEntity(abstractValueRangeDescriptor, entity).getSize();
@@ -253,10 +253,10 @@ public final class ValueRangeManager<Solution_> {
      */
     @SuppressWarnings("unchecked")
     public <Entity_> List<Entity_> getMovableEntityList(EntityDescriptor<Solution_> entityDescriptor) {
-        var solution = requireWorkingSolution("movable entities", entityDescriptor);
         if (movableEntityListMap == null) {
             movableEntityListMap = new IdentityHashMap<>();
         }
+        var solution = requireWorkingSolution("movable entities", entityDescriptor);
         return (List<Entity_>) movableEntityListMap.computeIfAbsent(entityDescriptor, descriptor -> {
             var movableFilter = descriptor.createMovableEntityFilter(solution);
             var entities = descriptor.extractEntities(solution).stream();

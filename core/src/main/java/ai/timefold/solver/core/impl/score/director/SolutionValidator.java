@@ -18,7 +18,6 @@ import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescripto
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
 import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
 
 import org.jspecify.annotations.NullMarked;
@@ -196,7 +195,7 @@ final class SolutionValidator<Solution_> {
     /**
      * Fails if the working init score became positive.
      */
-    void beforeVariableChanged(VariableDescriptor<Solution_> variableDescriptor, Object entity) {
+    void beforeVariableChanged() {
         assertWorkingInitScoreZeroOrLess();
     }
 
@@ -204,7 +203,7 @@ final class SolutionValidator<Solution_> {
      * In STEP_ASSERT and above, fails if a basic variable of the changed entity now holds a value outside of its value
      * range, so that a move assigning such a value fails right away.
      */
-    void afterVariableChanged(VariableDescriptor<Solution_> variableDescriptor, Object entity) {
+    void afterVariableChanged(Object entity) {
         if (isStepAssertOrMore) {
             validateValueRangeForBasicVariables(entity);
         }
@@ -214,7 +213,7 @@ final class SolutionValidator<Solution_> {
      * Fails if the working init score became positive.
      * An element of a list variable that allows unassigned values does not count towards the init score.
      */
-    void afterListVariableElementAssigned(ListVariableDescriptor<Solution_> variableDescriptor, Object element) {
+    void afterListVariableElementAssigned(ListVariableDescriptor<Solution_> variableDescriptor) {
         if (!variableDescriptor.allowsUnassignedValues()) {
             assertWorkingInitScoreZeroOrLess();
         }
@@ -252,7 +251,7 @@ final class SolutionValidator<Solution_> {
     /**
      * Fails if the working init score became positive.
      */
-    void beforeEntityRemoved(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
+    void beforeEntityRemoved() {
         assertWorkingInitScoreZeroOrLess();
     }
 
