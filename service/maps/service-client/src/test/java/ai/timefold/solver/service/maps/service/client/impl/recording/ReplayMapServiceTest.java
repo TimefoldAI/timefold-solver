@@ -13,14 +13,14 @@ import java.util.List;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
+import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.SingleTimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.StaticDaypartBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.Timeframe;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

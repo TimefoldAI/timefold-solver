@@ -21,7 +21,7 @@
     </dependency>
     <dependency>
       <groupId>ai.timefold.solver</groupId>
-      <artifactId>timefold-solver-service-maps-service-integration</artifactId>
+      <artifactId>timefold-solver-service-maps-api</artifactId>
     </dependency>
     <dependency>
       <groupId>ai.timefold.solver</groupId>

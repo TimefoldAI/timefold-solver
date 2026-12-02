@@ -6,7 +6,7 @@ import java.util.Map;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.service.integration.internal.provider.WaypointsProvider;
+import ai.timefold.solver.service.maps.internal.provider.WaypointsProvider;
 
 @ApplicationScoped
 public class HaversineWaypointsProvider extends HaversineProviderIdentification implements WaypointsProvider {

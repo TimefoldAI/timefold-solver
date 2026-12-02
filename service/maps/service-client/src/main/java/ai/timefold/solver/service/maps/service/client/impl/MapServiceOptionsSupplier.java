@@ -15,7 +15,7 @@ import jakarta.inject.Inject;
 import ai.timefold.solver.service.definition.internal.platform.PlatformEnvironment;
 import ai.timefold.solver.service.definition.internal.platform.PodPoolClaimed;
 import ai.timefold.solver.service.maps.api.model.TransportType;
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceOptions;
+import ai.timefold.solver.service.maps.internal.MapServiceOptions;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 

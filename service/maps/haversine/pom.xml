@@ -15,7 +15,16 @@
   <dependencies>
     <dependency>
       <groupId>ai.timefold.solver</groupId>
-      <artifactId>timefold-solver-service-maps-service-integration</artifactId>
+      <artifactId>timefold-solver-service-maps-api</artifactId>
+    </dependency>
+    <!-- The providers are CDI beans and inject the Quarkus ObjectMapper. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-arc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jackson</artifactId>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>

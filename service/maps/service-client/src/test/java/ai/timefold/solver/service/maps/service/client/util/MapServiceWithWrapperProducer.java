@@ -11,13 +11,13 @@ import jakarta.inject.Inject;
 
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
+import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverter;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceClient;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceClientImpl;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceLocalHaversineImpl;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.context.ManagedExecutor;
