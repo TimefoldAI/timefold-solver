@@ -560,7 +560,8 @@ class TimefoldModelDescriptorProcessor {
                     .formatted(solverVersion, minimalSolverVersion, MINIMAL_SOLVER_VERSION_PROPERTY));
         }
         if (maximalSolverVersion != null
-                && comparableSolverVersion.compareTo(new ComparableVersion(maximalSolverVersion)) > 0) {
+                && comparableSolverVersion.compareTo(new ComparableVersion(maximalSolverVersion)) > 0
+                && !isSnapshotVersion(solverVersion)) {
             throw new IllegalStateException("""
                     The solver version (%s) is higher than the maximal solver version (%s) that the platform allows.
                     Downgrade the solver version, or change the '%s' property."""
