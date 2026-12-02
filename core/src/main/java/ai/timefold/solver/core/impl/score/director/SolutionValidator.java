@@ -17,7 +17,6 @@ import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
 import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
@@ -84,8 +83,12 @@ final class SolutionValidator<Solution_> {
         // No two entities in the same solution may be equal.
         var entityClassToEntitySetMap = new HashMap<Class<?>, Set<Object>>();
         Consumer<Object> entityValidator = entity -> {
-            var entityDescriptor = extractEntityDescriptor(entity);
+            var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
             validateImmovableEntity(entityDescriptor, entity);
+            if (listVariableDescriptor != null) {
+                // With a list variable, the duplicate check groups every entity under the list variable's entity class.
+                entityDescriptor = listVariableDescriptor.getEntityDescriptor();
+            }
             validateDuplicatedEntity(entityClassToEntitySetMap, entityDescriptor, entity);
         };
         if (!assertValueRange) {
@@ -98,30 +101,15 @@ final class SolutionValidator<Solution_> {
     }
 
     /**
-     * @return the descriptor that groups the entity for the duplicate check:
-     *         the list variable's entity descriptor for every entity when the model has a list variable
-     */
-    private EntityDescriptor<Solution_> extractEntityDescriptor(Object entity) {
-        if (listVariableDescriptor != null) {
-            return listVariableDescriptor.getEntityDescriptor();
-        }
-        return solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
-    }
-
-    /**
      * Fails if an immovable entity has a basic variable pinned to null,
      * even though that variable does not allow unassigned values.
-     * Only checked when the model has no list variable.
+     * Also checked when the model has a list variable, for the entities with basic variables.
      */
     private void validateImmovableEntity(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
-        if (listVariableDescriptor != null) {
-            return;
-        }
         if (entityDescriptor.isMovable(scoreDirector.getWorkingSolution(), entity)) {
             return;
         }
-        for (var variableDescriptor : entityDescriptor.getGenuineVariableDescriptorList()) {
-            var basicVariableDescriptor = (BasicVariableDescriptor<Solution_>) variableDescriptor;
+        for (var basicVariableDescriptor : entityDescriptor.getBasicVariableDescriptorList()) {
             if (basicVariableDescriptor.allowsUnassigned()) {
                 continue;
             }
@@ -135,8 +123,8 @@ final class SolutionValidator<Solution_> {
     }
 
     /**
-     * Fails if an equal entity was already seen in the same group (see {@link #extractEntityDescriptor(Object)}),
-     * which usually means a broken {@code equals()} or {@code hashCode()}.
+     * Fails if an equal entity was already seen in the same group, which usually means a broken {@code equals()}
+     * or {@code hashCode()}.
      */
     private void validateDuplicatedEntity(Map<Class<?>, Set<Object>> entityClassToEntitySetMap,
             EntityDescriptor<Solution_> entityDescriptor, Object entity) {

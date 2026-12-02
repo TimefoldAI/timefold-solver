@@ -21,6 +21,7 @@ import ai.timefold.solver.core.testdomain.list.TestdataListSolution;
 import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
 import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
+import ai.timefold.solver.core.testdomain.mixed.singleentity.TestdataMixedSolution;
 import ai.timefold.solver.core.testdomain.pinned.TestdataPinnedEntity;
 import ai.timefold.solver.core.testdomain.pinned.TestdataPinnedSolution;
 import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarEntity;
@@ -151,6 +152,35 @@ class ScoreDirectorValueRangeValidationTest {
             assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("The entity (e1) has a variable (value) pinned to null");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void setWorkingSolutionFailsOnPinnedEntityWithNullValueInMixedModel(boolean valueRangeValidationEnabled) {
+        // Same as above, but the entity also has a list variable: the basic variable still does not allow unassigned values.
+        var solution = TestdataMixedSolution.generateUninitializedSolution(1, 1, 1);
+        var entity = solution.getEntityList().get(0);
+        entity.setPinned(true);
+        entity.setBasicValue(null);
+        entity.setSecondBasicValue(solution.getOtherValueList().get(0));
+        try (var scoreDirector =
+                buildScoreDirector(TestdataMixedSolution.buildSolutionDescriptor(), false, valueRangeValidationEnabled)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("has a variable (basicValue) pinned to null");
+        }
+    }
+
+    @Test
+    void setWorkingSolutionAcceptsPinnedEntityWithAssignedValuesInMixedModel() {
+        var solution = TestdataMixedSolution.generateUninitializedSolution(1, 1, 1);
+        var entity = solution.getEntityList().get(0);
+        entity.setPinned(true);
+        entity.setBasicValue(solution.getOtherValueList().get(0));
+        entity.setSecondBasicValue(solution.getOtherValueList().get(0));
+        try (var scoreDirector = buildScoreDirector(TestdataMixedSolution.buildSolutionDescriptor(), false, true)) {
+            assertThatCode(() -> scoreDirector.setWorkingSolution(solution)).doesNotThrowAnyException();
         }
     }
 
