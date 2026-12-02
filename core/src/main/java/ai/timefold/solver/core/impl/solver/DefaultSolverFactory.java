@@ -19,6 +19,7 @@ import ai.timefold.solver.core.api.solver.SolverConfigOverride;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.api.solver.SolverManager;
 import ai.timefold.solver.core.config.constructionheuristic.ConstructionHeuristicPhaseConfig;
+import ai.timefold.solver.core.config.constructionheuristic.ConstructionHeuristicType;
 import ai.timefold.solver.core.config.constructionheuristic.placer.QueuedEntityPlacerConfig;
 import ai.timefold.solver.core.config.localsearch.LocalSearchPhaseConfig;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
@@ -308,9 +309,13 @@ public final class DefaultSolverFactory<Solution_> implements SolverFactory<Solu
                     EntityDescriptor<Solution_> entityDescriptor) {
         var constructionHeuristicPhaseConfig = new ConstructionHeuristicPhaseConfig();
         var listVariableDescriptor = entityDescriptor.getListVariableDescriptor();
+        // The phase sorts only the placers it builds; this placer is built here, so it needs the phase's value sorting.
+        var phaseConfigPolicy = configPolicy.cloneBuilder()
+                .withValueSorterManner(ConstructionHeuristicType.ALLOCATE_ENTITY_FROM_QUEUE.getDefaultValueSorterManner())
+                .build();
         constructionHeuristicPhaseConfig
                 .setEntityPlacerConfig(DefaultConstructionHeuristicPhaseFactory
-                        .buildListVariableQueuedValuePlacerConfig(configPolicy, listVariableDescriptor));
+                        .buildListVariableQueuedValuePlacerConfig(phaseConfigPolicy, listVariableDescriptor));
         return constructionHeuristicPhaseConfig;
     }
 
