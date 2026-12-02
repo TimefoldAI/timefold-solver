@@ -24,6 +24,12 @@
           "old": "class ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator",
           "new": "class ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator",
           "justification": "Avoid inheriting from a utility class"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator",
+          "justification": "Moved to preview.api package."
         }
       ]
     }

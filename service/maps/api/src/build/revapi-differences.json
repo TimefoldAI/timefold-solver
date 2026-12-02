@@ -180,6 +180,12 @@
           "new": "interface ai.timefold.solver.service.maps.api.model.Location",
           "annotation": "@com.fasterxml.jackson.databind.annotation.JsonDeserialize(as = ai.timefold.solver.service.maps.impl.model.DefaultLocation.class)",
           "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method ai.timefold.solver.service.maps.api.DistanceMatrix ai.timefold.solver.service.maps.api.DistanceMatrix::fromMaps(java.util.List<ai.timefold.solver.service.maps.api.model.Location>, java.util.Map<ai.timefold.solver.service.maps.api.model.Location, java.lang.Long>[])",
+          "justification": "Move to test API where it belongs"
         }
       ]
     }

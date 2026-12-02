@@ -43,7 +43,8 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                                 "package ai.timefold.solver.service.maps.service.integration.api; public interface LocationsAwareSolverModel<Score_> {}",
                                 "package ai.timefold.solver.service.maps.service.integration.internal.model; public class TravelTimeAndDistanceConverter {}",
                                 "package ai.timefold.solver.service.maps.service.integration.internal.provider; public interface WaypointsProvider {}",
-                                "package ai.timefold.solver.service.maps.service.test.api; public class MapServiceApiWiremockExtensions {}"));
+                                "package ai.timefold.solver.service.maps.service.test.api; public class MapServiceApiWiremockExtensions {}",
+                                "package ai.timefold.solver.service.maps.service.test.api; public final class TestDistanceCalculator {}"));
     }
 
     @Test
@@ -63,6 +64,7 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                         import ai.timefold.solver.service.maps.service.integration.api.WaypointsExtractor;
                         import ai.timefold.solver.service.maps.service.integration.api.WaypointsExtractorBase;
                         import ai.timefold.solver.service.maps.service.test.api.MapServiceApiWiremockExtensions;
+                        import ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator;
 
                         public class Test {
                                 IndexableDistanceMatrix indexableDistanceMatrix;
@@ -76,6 +78,7 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                                 WaypointsExtractor<?> waypointsExtractor;
                                 WaypointsExtractorBase waypointsExtractorBase;
                                 Class<?> wiremock = MapServiceApiWiremockExtensions.class;
+                                Class<?> testDistanceCalculator = TestDistanceCalculator.class;
                         }""",
                 """
                         package timefold;
@@ -91,6 +94,7 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                         import ai.timefold.solver.service.maps.service.client.impl.MapService;
                         import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
                         import ai.timefold.solver.service.maps.service.test.preview.api.MapServiceApiWiremockExtensions;
+                        import ai.timefold.solver.service.maps.service.test.preview.api.TestDistanceCalculator;
 
                         public class Test {
                                 IndexableDistanceMatrix indexableDistanceMatrix;
@@ -104,6 +108,7 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                                 WaypointsExtractor<?> waypointsExtractor;
                                 WaypointsExtractorBase waypointsExtractorBase;
                                 Class<?> wiremock = MapServiceApiWiremockExtensions.class;
+                                Class<?> testDistanceCalculator = TestDistanceCalculator.class;
                         }"""));
     }
 
