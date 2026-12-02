@@ -1,0 +1,412 @@
+package ai.timefold.solver.core.impl.score.director;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import ai.timefold.solver.core.api.domain.solution.cloner.SolutionCloner;
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.api.score.Score;
+import ai.timefold.solver.core.config.solver.EnvironmentMode;
+import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
+import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
+import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
+import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
+
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Checks the integrity of the solutions one score director handles:
+ * that the working solution is structurally valid, once when it is set and after every change it is notified of,
+ * and that a cloned solution respects the contract of the {@link SolutionCloner}.
+ * <p>
+ * When a solution is set, it never walks the solution itself, except to explain a failure:
+ * {@link #createEntityValidator()} is chained into the single pass of the score director over the entities,
+ * which must run after the value range manager knows the working solution.
+ */
+@NullMarked
+final class SolutionValidator<Solution_> {
+
+    private final InnerScoreDirector<Solution_, ?> scoreDirector;
+    private final SolutionDescriptor<Solution_> solutionDescriptor;
+    private final @Nullable ListVariableDescriptor<Solution_> listVariableDescriptor;
+    private final boolean assertValueRange;
+    private final boolean isStepAssertOrMore;
+    private final boolean isAssertClonedSolution;
+
+    /**
+     * @param assertValueRange whether setting a solution checks that every assigned planning value is in its value range
+     * @param environmentMode decides whether every change is checked against the value ranges,
+     *        and whether every cloned solution is checked
+     */
+    SolutionValidator(InnerScoreDirector<Solution_, ?> scoreDirector, boolean assertValueRange,
+            EnvironmentMode environmentMode) {
+        this.scoreDirector = scoreDirector;
+        this.solutionDescriptor = scoreDirector.getSolutionDescriptor();
+        this.listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
+        this.assertValueRange = assertValueRange;
+        this.isStepAssertOrMore = environmentMode.isStepAssertOrMore();
+        this.isAssertClonedSolution = environmentMode.isFullyAsserted();
+    }
+
+    boolean isAssertValueRange() {
+        return assertValueRange;
+    }
+
+    // ************************************************************************
+    // Setting the working solution
+    // ************************************************************************
+
+    /**
+     * Creates the checks that run on every entity of the working solution when it is set:
+     * <ul>
+     * <li>no two entities are equal;</li>
+     * <li>no basic variable is pinned to null when unassigned values are not allowed;</li>
+     * <li>if {@code assertValueRange} is enabled, every assigned planning value is in its value range.</li>
+     * </ul>
+     * Create a fresh one for every working solution, as it remembers the entities it saw.
+     * Apply it to the entities only, after the value range manager is reset with the working solution:
+     * a problem fact collection of a supertype can also hold entities.
+     *
+     * @return a visitor to chain into the single pass of the score director over the entities
+     */
+    Consumer<Object> createEntityValidator() {
+        // No two entities in the same solution may be equal.
+        var entityClassToEntitySetMap = new HashMap<Class<?>, Set<Object>>();
+        Consumer<Object> entityValidator = entity -> {
+            var entityDescriptor = extractEntityDescriptor(entity);
+            validateImmovableEntity(entityDescriptor, entity);
+            validateDuplicatedEntity(entityClassToEntitySetMap, entityDescriptor, entity);
+        };
+        if (!assertValueRange) {
+            return entityValidator;
+        }
+        // One-time check of value ranges
+        // to ensure assigned planning values are included in the solution range or any entity value range.
+        // The unassigned count of the list variable relies on it.
+        return entityValidator.andThen(this::validateValueRangeForEntity);
+    }
+
+    /**
+     * @return the descriptor that groups the entity for the duplicate check:
+     *         the list variable's entity descriptor for every entity when the model has a list variable
+     */
+    private EntityDescriptor<Solution_> extractEntityDescriptor(Object entity) {
+        if (listVariableDescriptor != null) {
+            return listVariableDescriptor.getEntityDescriptor();
+        }
+        return solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
+    }
+
+    /**
+     * Fails if an immovable entity has a basic variable pinned to null,
+     * even though that variable does not allow unassigned values.
+     * Only checked when the model has no list variable.
+     */
+    private void validateImmovableEntity(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
+        if (listVariableDescriptor != null) {
+            return;
+        }
+        if (entityDescriptor.isMovable(scoreDirector.getWorkingSolution(), entity)) {
+            return;
+        }
+        for (var variableDescriptor : entityDescriptor.getGenuineVariableDescriptorList()) {
+            var basicVariableDescriptor = (BasicVariableDescriptor<Solution_>) variableDescriptor;
+            if (basicVariableDescriptor.allowsUnassigned()) {
+                continue;
+            }
+            var value = basicVariableDescriptor.getValue(entity);
+            if (value == null) {
+                throw new IllegalStateException(
+                        "The entity (%s) has a variable (%s) pinned to null, even though unassigned values are not allowed."
+                                .formatted(entity, basicVariableDescriptor.getVariableName()));
+            }
+        }
+    }
+
+    /**
+     * Fails if an equal entity was already seen in the same group (see {@link #extractEntityDescriptor(Object)}),
+     * which usually means a broken {@code equals()} or {@code hashCode()}.
+     */
+    private void validateDuplicatedEntity(Map<Class<?>, Set<Object>> entityClassToEntitySetMap,
+            EntityDescriptor<Solution_> entityDescriptor, Object entity) {
+        var newEntity = entityClassToEntitySetMap.computeIfAbsent(entityDescriptor.getEntityClass(), k -> new HashSet<>())
+                .add(entity);
+        if (!newEntity) {
+            throw new IllegalStateException("""
+                    The entity (%s) is present more than once in the solution.
+                    Maybe check the implementation of equals() and hashCode() of the entity's class (%s)?"""
+                    .formatted(entity, entity.getClass()));
+        }
+    }
+
+    /**
+     * Checks the counts of the entity pass: the lists fit in the value range.
+     * Call it before {@link #computeInitScore(SolutionInitializationStatistics)},
+     * so that a list overflow fails with this clearer error instead of a positive init score.
+     */
+    void validateInitializationStatistics(SolutionInitializationStatistics initializationStatistics) {
+        validateListValuesFitInValueRange(initializationStatistics);
+    }
+
+    /**
+     * @return the negated number of unassigned list values and uninitialized basic variables
+     * @throws IllegalStateException if it is positive,
+     *         which only happens when the lists hold more values than the value range
+     */
+    static int computeInitScore(SolutionInitializationStatistics initializationStatistics) {
+        var initScore =
+                -(initializationStatistics.unassignedValueCount() + initializationStatistics.uninitializedVariableCount());
+        assertInitScoreZeroOrLess(initScore);
+        return initScore;
+    }
+
+    /**
+     * Fails when the lists hold more values than the value range of the list variable.
+     * Otherwise the init score would be positive,
+     * and its error would blame a custom move instead of the actual cause.
+     */
+    private void validateListValuesFitInValueRange(SolutionInitializationStatistics initializationStatistics) {
+        // The initialization statistics subtract the number of assigned elements, summed over all lists,
+        // from the size of the value range, which counts a duplicate value in a List provider twice.
+        // A negative count means the lists hold more values than the value range:
+        // a value is assigned more than once, or a value is outside of the value range.
+        var unassignedValueCount = initializationStatistics.unassignedValueCount();
+        if (unassignedValueCount >= 0) {
+            return;
+        }
+        // Since the problem is detected,
+        // we first check values outside the range if they were not previously validated
+        if (!assertValueRange) {
+            solutionDescriptor.visitAllEntities(Objects.requireNonNull(scoreDirector.getWorkingSolution()),
+                    this::validateValueRangeForEntity);
+        }
+        // Every assigned value is in the value range, so some value is assigned more than once.
+        var assignedValueCount = initializationStatistics.assignedListValueCount();
+        throw new IllegalStateException("""
+                The list variable (%s) has more assigned values (%d) than values in its value range (%d).
+                Maybe a value is assigned more than once?"""
+                .formatted(listVariableDescriptor, assignedValueCount,
+                        scoreDirector.getValueRangeManager()
+                                .countOnSolution(Objects.requireNonNull(listVariableDescriptor).getValueRangeDescriptor())));
+    }
+
+    // ************************************************************************
+    // Life-cycle events
+    // ************************************************************************
+
+    /**
+     * Fails if the working init score became positive.
+     */
+    void beforeVariableChanged(VariableDescriptor<Solution_> variableDescriptor, Object entity) {
+        assertWorkingInitScoreZeroOrLess();
+    }
+
+    /**
+     * In STEP_ASSERT and above, fails if a basic variable of the changed entity now holds a value outside of its value
+     * range, so that a move assigning such a value fails right away.
+     */
+    void afterVariableChanged(VariableDescriptor<Solution_> variableDescriptor, Object entity) {
+        if (isStepAssertOrMore) {
+            validateValueRangeForBasicVariables(entity);
+        }
+    }
+
+    /**
+     * Fails if the working init score became positive.
+     * An element of a list variable that allows unassigned values does not count towards the init score.
+     */
+    void afterListVariableElementAssigned(ListVariableDescriptor<Solution_> variableDescriptor, Object element) {
+        if (!variableDescriptor.allowsUnassignedValues()) {
+            assertWorkingInitScoreZeroOrLess();
+        }
+    }
+
+    /**
+     * Fails if the changed range of the list holds a pinned element.
+     * Generic moves respect pinning, but custom moves must take it into account as well;
+     * this fails fast when they don't. Always checked.
+     */
+    void beforeListVariableChanged(ListVariableDescriptor<Solution_> variableDescriptor, Object entity, int fromIndex,
+            int toIndex) {
+        if (variableDescriptor.isElementPinned(scoreDirector.getWorkingSolution(), entity, fromIndex)) {
+            throw new IllegalStateException(
+                    """
+                            Attempting to change list variable (%s) on an entity (%s) in range [%d, %d), which is partially or entirely pinned.
+                            This is most likely a bug in a move.
+                            Maybe you are using an improperly implemented custom move?"""
+                            .formatted(variableDescriptor, entity, fromIndex, toIndex));
+        }
+    }
+
+    /**
+     * In STEP_ASSERT and above, fails if the changed range of the list now holds a value outside of its value range.
+     * Only the changed range is checked, not the whole list.
+     */
+    void afterListVariableChanged(ListVariableDescriptor<Solution_> variableDescriptor, Object entity, int fromIndex,
+            int toIndex) {
+        if (isStepAssertOrMore) {
+            var valueList = variableDescriptor.getValue(entity).subList(fromIndex, toIndex);
+            validateValueRangeForListVariable(entity, valueList);
+        }
+    }
+
+    /**
+     * Fails if the working init score became positive.
+     */
+    void beforeEntityRemoved(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
+        assertWorkingInitScoreZeroOrLess();
+    }
+
+    private void assertWorkingInitScoreZeroOrLess() {
+        assertInitScoreZeroOrLess(scoreDirector.getWorkingInitScore());
+    }
+
+    /**
+     * Fails if the init score is positive, which no valid solution can reach:
+     * it counts unassigned values and uninitialized variables as negative.
+     */
+    private static void assertInitScoreZeroOrLess(int workingInitScore) {
+        if (workingInitScore > 0) {
+            throw new IllegalStateException("""
+                    workingInitScore > 0 (%d).
+                    Maybe a custom move is removing more entities than were ever added?
+                    """.formatted(workingInitScore));
+        }
+    }
+
+    // ************************************************************************
+    // Cloning
+    // ************************************************************************
+
+    /**
+     * In FULL_ASSERT and above, checks the contract of the solution cloner:
+     * the clone has the original's score, and shares no entity with it.
+     * The scores are passed in, so that the original's score is the one read before cloning.
+     */
+    void afterSolutionCloned(Solution_ originalSolution, @Nullable Score<?> originalScore, Solution_ cloneSolution,
+            @Nullable Score<?> cloneScore) {
+        if (!isAssertClonedSolution) {
+            return;
+        }
+        if (!Objects.equals(originalScore, cloneScore)) {
+            throw new CloningCorruptionException("""
+                    Cloning corruption: the original's score (%s) is different from the clone's score (%s).
+                    Check the %s.""".formatted(originalScore, cloneScore, SolutionCloner.class.getSimpleName()));
+        }
+        var originalEntityMap = new IdentityHashMap<>();
+        solutionDescriptor.visitAllEntities(originalSolution,
+                originalEntity -> originalEntityMap.put(originalEntity, null));
+        solutionDescriptor.visitAllEntities(cloneSolution, cloneEntity -> {
+            if (originalEntityMap.containsKey(cloneEntity)) {
+                throw new CloningCorruptionException("""
+                        Cloning corruption: the same entity (%s) is present in both the original and the clone.
+                        So when a planning variable in the original solution changes, the cloned solution will change too.
+                        Check the %s.""".formatted(cloneEntity, SolutionCloner.class.getSimpleName()));
+            }
+        });
+    }
+
+    // ************************************************************************
+    // Value ranges
+    // ************************************************************************
+
+    /**
+     * Fails if any basic or list variable of the entity holds a value outside of its value range.
+     * Does nothing for a shadow entity.
+     */
+    private void validateValueRangeForEntity(Object entity) {
+        validateValueRangeForBasicVariables(entity);
+        if (listVariableDescriptor != null) {
+            if (!listVariableDescriptor.getEntityDescriptor().matchesEntity(entity)) {
+                return;
+            }
+            var valueList = listVariableDescriptor.getValue(entity);
+            validateValueRangeForListVariable(entity, valueList);
+        }
+    }
+
+    /**
+     * Fails if a basic variable of the entity holds a value outside of its value range.
+     * An unassigned (null) value is not checked; a shadow entity is skipped.
+     */
+    private void validateValueRangeForBasicVariables(Object entity) {
+        var entityDescriptor = solutionDescriptor.findEntityDescriptor(entity.getClass());
+        if (entityDescriptor == null) {
+            // It may be called for a shadow entity
+            return;
+        }
+        var basicVariableDescriptorList = entityDescriptor.getBasicVariableDescriptorList();
+        if (basicVariableDescriptorList == null || basicVariableDescriptorList.isEmpty()) {
+            return;
+        }
+        for (var variableDescriptor : basicVariableDescriptorList) {
+            var value = variableDescriptor.getValue(entity);
+            if (value == null) {
+                continue;
+            }
+            var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
+            if (!valueRange.contains(value)) {
+                throw new IllegalStateException(
+                        "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
+                                .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
+            }
+        }
+    }
+
+    /**
+     * Fails if one of the given values of the entity's list variable is outside of its value range.
+     * Null values are not checked; a shadow entity, or an entity without a list variable, is skipped.
+     *
+     * @param valueList the whole list, or only the range of it that changed
+     */
+    private void validateValueRangeForListVariable(Object entity, List<@Nullable Object> valueList) {
+        var entityDescriptor = solutionDescriptor.findEntityDescriptor(entity.getClass());
+        if (entityDescriptor == null) {
+            // It may be called for a shadow entity
+            return;
+        }
+        var variableDescriptor = entityDescriptor.getListVariableDescriptor();
+        if (variableDescriptor == null) {
+            // The entity has no genuine list variable
+            return;
+        }
+        if (valueList.isEmpty()) {
+            return;
+        }
+        var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
+        for (var value : valueList) {
+            if (value == null) {
+                continue;
+            }
+            if (!valueRange.contains(value)) {
+                throw new IllegalStateException(
+                        "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
+                                .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
+            }
+        }
+    }
+
+    /**
+     * A value range from the solution is the same for every entity,
+     * so it is built once instead of once per entity, which would hash and compare it for every entity.
+     */
+    private <Value_> ValueRange<Value_> getValueRangeToValidate(AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor,
+            Object entity) {
+        var valueRangeManager = scoreDirector.getValueRangeManager();
+        return valueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>
+                ? valueRangeManager.getFromSolution(valueRangeDescriptor)
+                : valueRangeManager.getFromEntity(valueRangeDescriptor, entity);
+    }
+
+}

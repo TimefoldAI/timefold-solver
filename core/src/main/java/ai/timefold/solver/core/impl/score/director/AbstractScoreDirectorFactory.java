@@ -5,10 +5,7 @@ import java.util.Objects;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
-import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.score.definition.ScoreDefinition;
 import ai.timefold.solver.core.impl.score.trend.InitializingScoreTrend;
 
@@ -33,8 +30,6 @@ public abstract class AbstractScoreDirectorFactory<Solution_, Score_ extends Sco
     protected final SolutionDescriptor<Solution_> solutionDescriptor;
     protected final EnvironmentMode globalEnvironmentMode;
     @Nullable
-    protected final ListVariableDescriptor<Solution_> listVariableDescriptor;
-    @Nullable
     protected InitializingScoreTrend initializingScoreTrend;
     @Nullable
     protected ScoreDirectorFactory<Solution_, Score_> assertionScoreDirectorFactory = null;
@@ -42,7 +37,6 @@ public abstract class AbstractScoreDirectorFactory<Solution_, Score_ extends Sco
     protected AbstractScoreDirectorFactory(SolutionDescriptor<Solution_> solutionDescriptor,
             EnvironmentMode globalEnvironmentMode) {
         this.solutionDescriptor = Objects.requireNonNull(solutionDescriptor);
-        this.listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
         this.globalEnvironmentMode = globalEnvironmentMode;
     }
 
@@ -76,29 +70,6 @@ public abstract class AbstractScoreDirectorFactory<Solution_, Score_ extends Sco
 
     public void setAssertionScoreDirectorFactory(ScoreDirectorFactory<Solution_, Score_> assertionScoreDirectorFactory) {
         this.assertionScoreDirectorFactory = assertionScoreDirectorFactory;
-    }
-
-    public EntityDescriptor<Solution_> validateEntity(ScoreDirector<Solution_> scoreDirector, Object entity) {
-        if (listVariableDescriptor == null) { // Only basic variables.
-            var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
-            if (entityDescriptor.isMovable(scoreDirector.getWorkingSolution(), entity)) {
-                return entityDescriptor;
-            }
-            for (var variableDescriptor : entityDescriptor.getGenuineVariableDescriptorList()) {
-                var basicVariableDescriptor = (BasicVariableDescriptor<Solution_>) variableDescriptor;
-                if (basicVariableDescriptor.allowsUnassigned()) {
-                    continue;
-                }
-                var value = basicVariableDescriptor.getValue(entity);
-                if (value == null) {
-                    throw new IllegalStateException(
-                            "The entity (%s) has a variable (%s) pinned to null, even though unassigned values are not allowed."
-                                    .formatted(entity, basicVariableDescriptor.getVariableName()));
-                }
-            }
-            return entityDescriptor;
-        }
-        return listVariableDescriptor.getEntityDescriptor();
     }
 
 }

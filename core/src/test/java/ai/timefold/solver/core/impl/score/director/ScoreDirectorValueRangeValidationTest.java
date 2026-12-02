@@ -21,6 +21,8 @@ import ai.timefold.solver.core.testdomain.list.TestdataListSolution;
 import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
 import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
+import ai.timefold.solver.core.testdomain.pinned.TestdataPinnedEntity;
+import ai.timefold.solver.core.testdomain.pinned.TestdataPinnedSolution;
 import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarEntity;
 import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarSolution;
 import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarValue;
@@ -134,6 +136,21 @@ class ScoreDirectorValueRangeValidationTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("The value (x)")
                     .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void setWorkingSolutionFailsOnPinnedEntityWithNullValue(boolean valueRangeValidationEnabled) {
+        // The variable does not allow unassigned values, so a pinned entity must not hold null.
+        var solution = new TestdataPinnedSolution("s1");
+        solution.setValueList(new ArrayList<>(List.of(new TestdataValue("v1"))));
+        solution.setEntityList(new ArrayList<>(List.of(new TestdataPinnedEntity("e1", null, true))));
+        try (var scoreDirector =
+                buildScoreDirector(TestdataPinnedSolution.buildSolutionDescriptor(), false, valueRangeValidationEnabled)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The entity (e1) has a variable (value) pinned to null");
         }
     }
 
