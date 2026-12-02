@@ -22,8 +22,9 @@ import org.openrewrite.java.tree.J;
  * Migrates the types of the Timefold Solver maps modules ({@code timefold-solver-service-maps-*})
  * to their new package structure.
  * <ul>
- * <li>{@code LocationDeduplicator}, {@code UniqueLocationAccumulator}, {@code Waypoints}
- * and {@code MapServiceApiWiremockExtensions} became preview APIs in the respective {@code preview.api} packages,</li>
+ * <li>{@code LocationDeduplicator}, {@code UniqueLocationAccumulator}, {@code Waypoints},
+ * {@code MapServiceApiWiremockExtensions} and {@code TestDistanceCalculator} became preview APIs in the respective
+ * {@code preview.api} packages,</li>
  * <li>{@code WaypointsExtractor} and {@code WaypointsExtractorBase} became preview APIs
  * in {@code ai.timefold.solver.service.maps.preview.api.waypoints},</li>
  * <li>{@code LocationsAwareSolverModel} moved from the service integration module
@@ -91,7 +92,8 @@ public class MapsPackageMigrationRecipe extends AbstractRecipe {
                 new ChangePackage(INTEGRATION + "internal", MAPS + "internal", true),
                 // maps/service-test
                 new ChangeType(TEST + "api.MapServiceApiWiremockExtensions",
-                        TEST + "preview.api.MapServiceApiWiremockExtensions", true));
+                        TEST + "preview.api.MapServiceApiWiremockExtensions", true),
+                new ChangeType(TEST + "api.TestDistanceCalculator", TEST + "preview.api.TestDistanceCalculator", true));
     }
 
     /**
