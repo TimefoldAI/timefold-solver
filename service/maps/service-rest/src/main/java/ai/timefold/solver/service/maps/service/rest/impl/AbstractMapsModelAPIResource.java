@@ -22,8 +22,8 @@ import ai.timefold.solver.service.definition.api.metrics.ModelOutputMetrics;
 import ai.timefold.solver.service.definition.api.validation.ModelValidator;
 import ai.timefold.solver.service.definition.impl.solver.SolverWorkerFacade;
 import ai.timefold.solver.service.definition.impl.validation.ValidationIssueTypeCatalog;
+import ai.timefold.solver.service.maps.impl.WaypointsService;
 import ai.timefold.solver.service.maps.preview.api.Waypoints;
-import ai.timefold.solver.service.maps.service.integration.impl.WaypointsService;
 import ai.timefold.solver.service.rest.impl.AbstractModelAPIResource;
 
 import org.eclipse.microprofile.openapi.annotations.Operation;

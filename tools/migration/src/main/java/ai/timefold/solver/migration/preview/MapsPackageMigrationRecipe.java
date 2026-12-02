@@ -9,6 +9,7 @@ import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.ChangeMethodName;
+import org.openrewrite.java.ChangePackage;
 import org.openrewrite.java.ChangeType;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.java.JavaTemplate;
@@ -21,12 +22,16 @@ import org.openrewrite.java.tree.J;
  * Migrates the types of the Timefold Solver maps modules ({@code timefold-solver-service-maps-*})
  * to their new package structure.
  * <ul>
- * <li>{@code LocationDeduplicator}, {@code UniqueLocationAccumulator}, {@code Waypoints}, {@code WaypointsExtractor},
- * {@code WaypointsExtractorBase} and {@code MapServiceApiWiremockExtensions} became preview APIs
- * in the respective {@code preview.api} packages,</li>
+ * <li>{@code LocationDeduplicator}, {@code UniqueLocationAccumulator}, {@code Waypoints}
+ * and {@code MapServiceApiWiremockExtensions} became preview APIs in the respective {@code preview.api} packages,</li>
+ * <li>{@code WaypointsExtractor} and {@code WaypointsExtractorBase} became preview APIs
+ * in {@code ai.timefold.solver.service.maps.preview.api.waypoints},</li>
  * <li>{@code LocationsAwareSolverModel} moved from the service integration module
  * to {@code ai.timefold.solver.service.maps.api.model},</li>
- * <li>{@code TravelTimeMatrixEnricher} was replaced by the {@code TravelTimeAndDistanceMatrixEnricher} interface,</li>
+ * <li>{@code TravelTimeMatrixEnricher} was replaced by the {@code TravelTimeAndDistanceMatrixEnricher} interface
+ * in {@code ai.timefold.solver.service.maps.api},</li>
+ * <li>the {@code internal} types of the service integration module moved
+ * to {@code ai.timefold.solver.service.maps.internal},</li>
  * <li>{@code IndexableDistanceMatrix}, {@code MapService} and {@code TravelTimesByTimeframeWithMetadata}
  * are no longer a public API and moved to the respective {@code impl} packages,</li>
  * <li>{@code Location} became an interface; its constructor {@code new Location(latitude, longitude)}
@@ -70,18 +75,20 @@ public class MapsPackageMigrationRecipe extends AbstractRecipe {
                 new LocationConstructorToFactoryMethodRecipe(),
                 new ChangeMethodName(LOCATION + " getDrivingTimeTo(" + LOCATION + ")", "getTravelTimeTo", true, null),
                 // maps/service-client
-                new ChangeType(CLIENT + "api.TravelTimeMatrixEnricher", CLIENT + "api.TravelTimeAndDistanceMatrixEnricher",
+                new ChangeType(CLIENT + "api.TravelTimeMatrixEnricher", MAPS_API + "TravelTimeAndDistanceMatrixEnricher",
                         true),
                 new ChangeType(CLIENT + "api.MapService", CLIENT + "impl.MapService", true),
                 new ChangeType(CLIENT + "api.model.TravelTimesByTimeframeWithMetadata",
                         CLIENT + "impl.model.TravelTimesByTimeframeWithMetadata", true),
                 // maps/service-integration
-                new ChangeType(INTEGRATION + "api.WaypointsExtractor", INTEGRATION + "preview.api.waypoints.WaypointsExtractor",
-                        true),
+                new ChangeType(INTEGRATION + "api.WaypointsExtractor", MAPS_PREVIEW_API + "waypoints.WaypointsExtractor", true),
                 new ChangeType(INTEGRATION + "api.WaypointsExtractorBase",
-                        INTEGRATION + "preview.api.waypoints.WaypointsExtractorBase", true),
+                        MAPS_PREVIEW_API + "waypoints.WaypointsExtractorBase",
+                        true),
                 new ChangeType(INTEGRATION + "api.LocationsAwareSolverModel", MAPS_API + "model.LocationsAwareSolverModel",
                         true),
+                // Must come after the api types above.
+                new ChangePackage(INTEGRATION + "internal", MAPS + "internal", true),
                 // maps/service-test
                 new ChangeType(TEST + "api.MapServiceApiWiremockExtensions",
                         TEST + "preview.api.MapServiceApiWiremockExtensions", true));

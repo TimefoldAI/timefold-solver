@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import ai.timefold.solver.service.maps.api.model.TransportType;
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceOptions;
+import ai.timefold.solver.service.maps.internal.MapServiceOptions;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
