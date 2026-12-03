@@ -9,12 +9,10 @@ import ai.timefold.solver.service.maps.definition.impl.model.DefaultLocation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 
 @Schema(implementation = Double.class, minItems = 2, maxItems = 2, example = "[40.5044403760272, -76.37894009358867]",
         description = "Array of two elements: latitude and longitude, in that order.", type = SchemaType.ARRAY)
-@JsonFormat(shape = JsonFormat.Shape.ARRAY)
 @JsonDeserialize(as = DefaultLocation.class)
 public interface Location {
 
