@@ -24,6 +24,7 @@ import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.api.model.LocationsAwareSolverModel;
 import ai.timefold.solver.service.maps.api.model.TransportType;
 import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverterException;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;

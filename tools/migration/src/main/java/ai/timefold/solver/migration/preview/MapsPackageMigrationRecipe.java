@@ -31,7 +31,7 @@ import org.openrewrite.java.tree.J;
  * to {@code ai.timefold.solver.service.maps.api.model},</li>
  * <li>{@code TravelTimeMatrixEnricher} was replaced by the {@code TravelTimeAndDistanceMatrixEnricher} interface
  * in {@code ai.timefold.solver.service.maps.api},</li>
- * <li>the {@code internal} types of the service integration module moved
+ * <li>{@code DistanceMatrix} and the {@code internal} types of the service integration module moved
  * to {@code ai.timefold.solver.service.maps.internal},</li>
  * <li>{@code IndexableDistanceMatrix}, {@code MapService} and {@code TravelTimesByTimeframeWithMetadata}
  * are no longer a public API and moved to the respective {@code impl} packages,</li>
@@ -73,6 +73,7 @@ public class MapsPackageMigrationRecipe extends AbstractRecipe {
                 new ChangeType(MAPS_API + "UniqueLocationAccumulator", MAPS_PREVIEW_API + "UniqueLocationAccumulator", true),
                 new ChangeType(MAPS_API + "model.Waypoints", MAPS_PREVIEW_API + "Waypoints", true),
                 new ChangeType(MAPS_API + "IndexableDistanceMatrix", MAPS_IMPL + "IndexableDistanceMatrix", true),
+                new ChangeType(MAPS_API + "DistanceMatrix", MAPS + "internal.DistanceMatrix", true),
                 new LocationConstructorToFactoryMethodRecipe(),
                 new ChangeMethodName(LOCATION + " getDrivingTimeTo(" + LOCATION + ")", "getTravelTimeTo", true, null),
                 // maps/service-client

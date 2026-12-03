@@ -28,10 +28,10 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 import ai.timefold.solver.service.maps.internal.MapServiceOptions;
 import ai.timefold.solver.service.maps.internal.model.IllegalDistanceResponseException;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
