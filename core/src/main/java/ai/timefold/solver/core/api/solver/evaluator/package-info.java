@@ -1,6 +1,7 @@
 /**
- * Evaluates moves on a copy of a solution without running the solver:
- * {@link MoveEvaluator} for scores, {@link AnalyzableMoveEvaluator} for score analyses too.
- * Both are created by {@link ai.timefold.solver.core.api.solver.SolutionManager}.
+ * Evaluates moves on a copy of a solution without running the solver, with a {@link MoveEvaluator}
+ * created by {@link SolutionManager}, which gives scores and score analyses.
  */
 package ai.timefold.solver.core.api.solver.evaluator;
+
+import ai.timefold.solver.core.api.solver.SolutionManager;

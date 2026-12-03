@@ -8,6 +8,7 @@ import ai.timefold.solver.core.api.domain.solution.PlanningScore;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
+import ai.timefold.solver.core.api.score.calculator.AnalyzableIncrementalScoreCalculator;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.preview.api.domain.metamodel.PlanningSolutionMetaModel;
@@ -33,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * returning the working solution to the state it was in before the move.
  * Use this to compare several alternative moves against the same starting point.
  * To get more than the score, such as information from the working solution while the move is still applied,
- * use {@link #executeTemporaryMove(Move, Function)}, which exposes a {@code Context_}.</li>
+ * use {@link #executeTemporaryMove(Move, Function)}, which exposes a {@link MoveEvaluatorContext}.</li>
  * </ul>
  * <p>
  * If executing a permanent or a temporary move, its postprocessor, or a score calculation fails,
@@ -43,10 +44,24 @@ import org.jspecify.annotations.Nullable;
  * create a new evaluator from the original solution instead.
  * Calling {@link #close()} afterwards has no effect.
  * <p>
- * An evaluator created by {@link SolutionManager#moveEvaluator(Object)} only calculates scores;
- * it does not track constraint matches, which keeps it as fast as possible.
- * To also get the {@link ScoreAnalysis}, create an {@link AnalyzableMoveEvaluator} with
- * {@link SolutionManager#moveEvaluator(Object, ScoreAnalysisFetchPolicy)} instead.
+ * The evaluator also gives the {@link ScoreAnalysis}, with the fetch policy given to
+ * {@link SolutionManager#moveEvaluator(Object, ScoreAnalysisFetchPolicy)};
+ * {@link SolutionManager#moveEvaluator(Object)} uses {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
+ * If the score calculator does not support constraint matching, the evaluator is still created,
+ * but only calculates scores: {@link #getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()}
+ * throw when requested.
+ * The evaluator keeps the score analysis of its working solution, see {@link #getScoreAnalysis()},
+ * and gives the difference which a temporary move makes to it,
+ * see {@link MoveEvaluatorContext#getScoreAnalysisDiff()}.
+ * A permanent move makes the analysis stale; it is built again when next needed.
+ * So after a permanent move, the next temporary move pays for building it,
+ * even if its postprocessor does not request the difference.
+ * All analyses use the fetch policy given at creation.
+ * It is fixed for the lifetime of the evaluator, because analyses with different fetch policies cannot be compared.
+ * The score analysis requires a score calculator which supports constraint matching, such as Constraint Streams,
+ * or an Incremental score calculator which implements {@link AnalyzableIncrementalScoreCalculator}.
+ * Tracking constraint matches makes every score calculation slower; the more detail the fetch policy asks for,
+ * the slower.
  * <p>
  * The evaluator holds resources and must be {@link #close() closed} when no longer needed,
  * preferably using a try-with-resources block.
@@ -57,12 +72,9 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <Solution_> the solution type, the class with the {@link PlanningSolution} annotation
  * @param <Score_> the actual score type
- * @param <Context_> the context which the postprocessors of temporary moves receive;
- *        {@link MoveEvaluatorContext} for an evaluator which only calculates scores,
- *        {@link AnalyzableMoveEvaluatorContext} for an evaluator which allows fetch the score analysis.
  */
 @NullMarked
-public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>, Context_ extends MoveEvaluatorContext<Solution_, Score_>>
+public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>>
         extends Lookup, AutoCloseable {
 
     /**
@@ -96,6 +108,26 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>, Context_
      * @throws IllegalStateException if this evaluator is closed
      */
     Score_ calculateScore();
+
+    /**
+     * Returns the score analysis of the {@link #getWorkingSolution() working solution} in its current state,
+     * which reflects all moves executed so far,
+     * with the fetch policy given to {@link SolutionManager#moveEvaluator(Object, ScoreAnalysisFetchPolicy)},
+     * or {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT} for {@link SolutionManager#moveEvaluator(Object)}.
+     * <p>
+     * The analysis is kept until the next permanent move, after which it is built again when next needed.
+     * <p>
+     * Its constraint justifications and indictments reference planning entities and problem facts
+     * of the working solution, whose planning variables change with every permanent move;
+     * after such a move, they no longer show the state which the analysis describes.
+     *
+     * @return the score analysis of the working solution
+     * @throws IllegalStateException if this evaluator is closed,
+     *         if called from the postprocessor of a temporary move,
+     *         or if this evaluator only calculates scores, because its score calculator does not support
+     *         constraint matching
+     */
+    ScoreAnalysis<Score_> getScoreAnalysis();
 
     /**
      * As defined by {@link #executeMove(Move, boolean)} with {@code updateScore} set to true.
@@ -142,8 +174,8 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>, Context_
      * and then undoes the move.
      * When this method returns, the working solution is in the same state as before it was called.
      * <p>
-     * The postprocessor receives a {@code Context_}, through which it reads the state after the move:
-     * the working solution and its score, and from an {@link AnalyzableMoveEvaluatorContext},
+     * The postprocessor receives a {@link MoveEvaluatorContext}, through which it reads the state after the move:
+     * the working solution, its score, and, unless this evaluator only calculates scores,
      * the difference which the move makes to the score analysis.
      * These are only calculated when the postprocessor asks for them;
      * for example, a postprocessor which does not request the score does not pay for calculating it.
@@ -160,7 +192,7 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>, Context_
      * do not change when the move is undone, and so they may be returned.
      * The constraint justifications of the difference, however,
      * reference entities and facts of the working solution, whose planning variables revert;
-     * see {@link AnalyzableMoveEvaluatorContext#getScoreAnalysisDiff()}.</li>
+     * see {@link MoveEvaluatorContext#getScoreAnalysisDiff()}.</li>
      * </ul>
      * <p>
      * If the move makes the working solution structurally flawed,
@@ -182,7 +214,7 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>, Context_
      * @throws IllegalStateException if this evaluator is closed
      */
     <Result_> @Nullable Result_ executeTemporaryMove(Move<Solution_> move,
-            Function<? super Context_, @Nullable Result_> postprocessor);
+            Function<? super MoveEvaluatorContext<Solution_, Score_>, @Nullable Result_> postprocessor);
 
     /**
      * Translates an entity or fact instance, such as one from the solution given to

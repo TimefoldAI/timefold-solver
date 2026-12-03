@@ -15,7 +15,6 @@ import ai.timefold.solver.core.api.score.stream.ConstraintRef;
 import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
-import ai.timefold.solver.core.api.solver.evaluator.AnalyzableMoveEvaluator;
 import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
 import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
@@ -251,12 +250,14 @@ public interface TimefoldSolverEnterpriseService {
                     ScoreAnalysisFetchPolicy fetchPolicy);
 
     /**
-     * @param fetchPolicy null for an evaluator without score analysis,
-     *        otherwise the returned evaluator is an {@link AnalyzableMoveEvaluator} with this fetch policy
-     * @return a {@link MoveEvaluator} whose context is a {@link MoveEvaluatorContext} if the fetch policy is null,
-     *         and an {@link AnalyzableMoveEvaluator} otherwise
+     * @param fetchPolicy the fetch policy of every score analysis of the evaluator;
+     *        null for the default of {@code SolutionManager.moveEvaluator(solution)},
+     *        {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
+     *        If the score calculator does not support constraint matching, the evaluator only calculates scores,
+     *        and its {@link MoveEvaluator#getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()}
+     *        throw
      */
-    <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_, ?> buildMoveEvaluator(
+    <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_> buildMoveEvaluator(
             ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory, Solution_ solution,
             @Nullable ScoreAnalysisFetchPolicy fetchPolicy);
 

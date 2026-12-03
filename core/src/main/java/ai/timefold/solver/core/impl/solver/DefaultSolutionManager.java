@@ -17,9 +17,7 @@ import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.api.solver.SolutionUpdatePolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.api.solver.SolverManager;
-import ai.timefold.solver.core.api.solver.evaluator.AnalyzableMoveEvaluator;
 import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
-import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
 import ai.timefold.solver.core.config.solver.PreviewFeature;
 import ai.timefold.solver.core.enterprise.TimefoldSolverEnterpriseService;
@@ -185,20 +183,17 @@ public final class DefaultSolutionManager<Solution_, Score_ extends Score<Score_
     }
 
     @Override
-    @SuppressWarnings("unchecked") // Without a fetch policy, the service builds an evaluator with the plain context.
-    public MoveEvaluator<Solution_, Score_, MoveEvaluatorContext<Solution_, Score_>> moveEvaluator(Solution_ solution) {
-        return (MoveEvaluator<Solution_, Score_, MoveEvaluatorContext<Solution_, Score_>>) buildMoveEvaluator(solution,
-                null);
+    public MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution) {
+        return buildMoveEvaluator(solution, null);
     }
 
     @Override
-    public AnalyzableMoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution,
-            ScoreAnalysisFetchPolicy fetchPolicy) {
-        Objects.requireNonNull(fetchPolicy, "fetchPolicy"); // Null would build an evaluator without score analysis.
-        return (AnalyzableMoveEvaluator<Solution_, Score_>) buildMoveEvaluator(solution, fetchPolicy);
+    public MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution, ScoreAnalysisFetchPolicy fetchPolicy) {
+        Objects.requireNonNull(fetchPolicy, "fetchPolicy");
+        return buildMoveEvaluator(solution, fetchPolicy);
     }
 
-    private MoveEvaluator<Solution_, Score_, ?> buildMoveEvaluator(Solution_ solution,
+    private MoveEvaluator<Solution_, Score_> buildMoveEvaluator(Solution_ solution,
             @Nullable ScoreAnalysisFetchPolicy fetchPolicy) {
         var enterpriseService =
                 TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.MOVE_EVALUATOR);

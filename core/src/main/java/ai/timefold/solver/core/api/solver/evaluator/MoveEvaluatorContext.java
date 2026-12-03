@@ -5,6 +5,9 @@ import java.util.function.Function;
 import ai.timefold.solver.core.api.domain.solution.PlanningScore;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.score.Score;
+import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
+import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
+import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.preview.api.move.Move;
 
 import org.jspecify.annotations.NullMarked;
@@ -13,9 +16,10 @@ import org.jspecify.annotations.NullMarked;
  * Gives access to the state of the working solution while a temporary move is applied.
  * Passed to the postprocessor of {@link MoveEvaluator#executeTemporaryMove(Move, Function)}.
  * <p>
- * The score is only calculated when requested, so the postprocessor only pays for what it uses.
- * The context of an {@link AnalyzableMoveEvaluator} also gives the score analysis;
- * see {@link AnalyzableMoveEvaluatorContext}.
+ * The score, and the score analysis difference, are only calculated when requested,
+ * so the postprocessor only pays for what it uses.
+ * The score analysis difference requires a score calculator which supports constraint matching;
+ * see {@link #getScoreAnalysisDiff()}.
  * <p>
  * The context is only valid while the postprocessor runs;
  * the move is undone as soon as the postprocessor returns,
@@ -58,5 +62,34 @@ public interface MoveEvaluatorContext<Solution_, Score_ extends Score<Score_>> {
      * @throws IllegalStateException if called after the postprocessor returned
      */
     Score_ getScore();
+
+
+    /**
+     * Returns the difference which the move makes to the score analysis:
+     * the analysis of the working solution with the move applied,
+     * minus {@link MoveEvaluator#getScoreAnalysis() the analysis of the working solution before the move}.
+     * For example, if the score is -3 before the move and -5 after it, the difference has a score of -2.
+     * Constraints which the move does not affect are left out, as described by {@link ScoreAnalysis#constraintMap()}.
+     * Variable loops are left out too; {@link MoveEvaluator#getScoreAnalysis()} reports them.
+     * <p>
+     * The analyses use the fetch policy given to {@link SolutionManager#moveEvaluator(Object, ScoreAnalysisFetchPolicy)},
+     * or {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT} for {@link SolutionManager#moveEvaluator(Object)}.
+     * This is slower than {@link #getScore()}; how much slower depends on that fetch policy.
+     * The difference is calculated on the first call; later calls reuse it.
+     * <p>
+     * The score and match counts of the difference do not change when the move is undone,
+     * and so the difference may be returned from the postprocessor.
+     * However, its constraint justifications may reference planning entities and problem facts
+     * of the working solution, whose planning variables revert once the move is undone;
+     * after that, they no longer show the state which the difference describes.
+     * Extract what is needed from them inside the postprocessor.
+     *
+     * @return the score analysis after the move minus the score analysis before it
+     * @throws IllegalStateException if called after the postprocessor returned,
+     *         if the move made the working solution structurally flawed,
+     *         or if the evaluator only calculates scores, because its score calculator does not support
+     *         constraint matching
+     */
+    ScoreAnalysis<Score_> getScoreAnalysisDiff();
 
 }
