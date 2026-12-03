@@ -2,8 +2,8 @@ package ai.timefold.solver.service.maps.service.test.impl;
 
 import java.util.Map;
 
-import ai.timefold.solver.service.maps.internal.MapServiceOptions;
-import ai.timefold.solver.service.maps.internal.model.LocationSet;
+import ai.timefold.solver.service.maps.definition.internal.MapServiceOptions;
+import ai.timefold.solver.service.maps.definition.internal.model.LocationSet;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

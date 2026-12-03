@@ -7,11 +7,11 @@ import java.util.Optional;
 import jakarta.inject.Inject;
 
 import ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext;
-import ai.timefold.solver.service.maps.api.TravelTimeAndDistanceMatrixEnricher;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.api.model.LocationsAwareSolverModel;
-import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
-import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.definition.api.TravelTimeAndDistanceMatrixEnricher;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.LocationsAwareSolverModel;
+import ai.timefold.solver.service.maps.definition.api.model.travel.TravelDistance;
+import ai.timefold.solver.service.maps.definition.api.model.travel.TravelTime;
 import ai.timefold.solver.service.maps.service.client.util.RemoteMapServiceConfigurationProfile;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
 import ai.timefold.solver.service.maps.service.test.impl.DistanceGetUpdateResponseTransformer;

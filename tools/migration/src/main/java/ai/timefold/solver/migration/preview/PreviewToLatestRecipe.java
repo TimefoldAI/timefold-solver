@@ -28,7 +28,9 @@ public final class PreviewToLatestRecipe extends AbstractRecipe {
         return List.of(
                 new NeighborhoodsMigrationRecipe(),
                 new ServiceDefinitionPackageMigrationRecipe(),
-                new MapsPackageMigrationRecipe());
+                new MapsPackageMigrationRecipe(),
+                // Must come after MapsPackageMigrationRecipe.
+                new MapsDefinitionMigrationRecipe());
     }
 
 }

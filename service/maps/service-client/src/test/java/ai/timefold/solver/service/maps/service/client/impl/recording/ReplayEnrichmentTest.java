@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Optional;
 
 import ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
-import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.travel.TravelDistance;
+import ai.timefold.solver.service.maps.definition.api.model.travel.TravelTime;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceOptionsSupplier;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceProducer;

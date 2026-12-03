@@ -10,7 +10,7 @@ image::quickstart/vehicle-routing/vehicleRoutingClassDiagramPure.png[]
 == Location
 
 Every location in the model, whether a vehicle's home location or a visit's destination,
-is an `ai.timefold.solver.service.maps.api.model.Location`.
+is an `ai.timefold.solver.service.maps.definition.api.model.Location`.
 This class comes with the `timefold-solver-service-with-maps` dependency, so you do not create it yourself.
 
 A `Location` holds a latitude and a longitude.
@@ -48,7 +48,6 @@ package org.acme.vehiclerouting.domain;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import ai.timefold.solver.core.api.domain.common.PlanningId;
 import ai.timefold.solver.core.api.domain.entity.PlanningEntity;
@@ -167,7 +166,6 @@ package org.acme.vehiclerouting.domain;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
 
 import ai.timefold.solver.core.api.domain.common.PlanningId;
 import ai.timefold.solver.core.api.domain.entity.PlanningEntity;

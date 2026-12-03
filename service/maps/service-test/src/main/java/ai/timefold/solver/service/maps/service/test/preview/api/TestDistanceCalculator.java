@@ -11,11 +11,11 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.ToIntFunction;
 
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.api.model.TransportType;
-import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
-import ai.timefold.solver.service.maps.internal.DistanceMatrix;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.TransportType;
+import ai.timefold.solver.service.maps.definition.impl.model.DefaultLocation;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
 
 public final class TestDistanceCalculator {
 

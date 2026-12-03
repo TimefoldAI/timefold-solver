@@ -9,7 +9,7 @@ import io.quarkus.gizmo.Type.ParameterizedType;
 public interface ModelResourceTypeInfo {
 
     DotName WAYPOINT_SERVICE =
-            DotName.createSimple("ai.timefold.solver.service.maps.impl.WaypointsService");
+            DotName.createSimple("ai.timefold.solver.service.maps.definition.impl.WaypointsService");
 
     DotName SCORE_ANALYSIS_FACADE_BASE =
             DotName.createSimple("ai.timefold.solver.enterprise.service.definition.api.scoreanalysis.ScoreAnalysisFacadeBase");

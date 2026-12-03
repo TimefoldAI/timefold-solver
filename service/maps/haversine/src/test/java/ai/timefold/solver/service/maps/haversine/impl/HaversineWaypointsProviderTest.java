@@ -6,7 +6,7 @@ import java.util.List;
 
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
