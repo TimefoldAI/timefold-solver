@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
 
 import com.fasterxml.jackson.core.JsonProcessingException;

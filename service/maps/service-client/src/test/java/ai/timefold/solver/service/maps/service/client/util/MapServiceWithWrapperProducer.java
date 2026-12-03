@@ -9,9 +9,9 @@ import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceConverter;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverter;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceClient;
 import ai.timefold.solver.service.maps.service.client.impl.MapServiceClientImpl;

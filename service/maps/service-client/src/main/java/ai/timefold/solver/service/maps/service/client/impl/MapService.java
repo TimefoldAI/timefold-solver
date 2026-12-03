@@ -2,8 +2,8 @@ package ai.timefold.solver.service.maps.service.client.impl;
 
 import java.util.List;
 
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 
 public interface MapService {

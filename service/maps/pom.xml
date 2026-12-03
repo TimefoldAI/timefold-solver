@@ -17,7 +17,7 @@
   </description>
 
   <modules>
-    <module>api</module>
+    <module>definition</module>
     <module>service-client</module>
     <module>haversine</module>
     <module>service-test</module>

@@ -1,6 +1,6 @@
 package ai.timefold.solver.service.maps.haversine.impl;
 
-import ai.timefold.solver.service.maps.internal.provider.ProviderIdentifier;
+import ai.timefold.solver.service.maps.definition.internal.provider.ProviderIdentifier;
 
 public abstract class HaversineProviderIdentification implements ProviderIdentifier {
 
