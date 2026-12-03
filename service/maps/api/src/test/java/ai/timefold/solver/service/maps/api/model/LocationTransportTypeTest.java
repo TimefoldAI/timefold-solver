@@ -8,10 +8,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.function.ToIntFunction;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
 import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 
 import org.junit.jupiter.api.Test;
 

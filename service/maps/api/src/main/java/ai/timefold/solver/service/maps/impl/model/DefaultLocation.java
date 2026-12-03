@@ -6,12 +6,12 @@ import java.util.function.ToIntFunction;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.api.model.TransportType;
 import ai.timefold.solver.service.maps.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
 import ai.timefold.solver.service.maps.impl.IndexableDistanceMatrix;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;

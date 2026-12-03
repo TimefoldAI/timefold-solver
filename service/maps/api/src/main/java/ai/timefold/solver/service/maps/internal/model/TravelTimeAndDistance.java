@@ -2,7 +2,7 @@ package ai.timefold.solver.service.maps.internal.model;
 
 import java.util.Objects;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 
 public record TravelTimeAndDistance(DistanceMatrix travelTime, DistanceMatrix distance) {
 

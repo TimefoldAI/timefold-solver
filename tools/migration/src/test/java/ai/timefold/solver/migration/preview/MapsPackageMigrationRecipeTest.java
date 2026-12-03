@@ -35,6 +35,7 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                                 "package ai.timefold.solver.service.maps.api; public class LocationDeduplicator {}",
                                 "package ai.timefold.solver.service.maps.api; public class UniqueLocationAccumulator {}",
                                 "package ai.timefold.solver.service.maps.api; public interface IndexableDistanceMatrix {}",
+                                "package ai.timefold.solver.service.maps.api; public interface DistanceMatrix {}",
                                 "package ai.timefold.solver.service.maps.service.client.api; public class TravelTimeMatrixEnricher {}",
                                 "package ai.timefold.solver.service.maps.service.client.api; public interface MapService {}",
                                 "package ai.timefold.solver.service.maps.service.client.api.model; public record TravelTimesByTimeframeWithMetadata() {}",
@@ -118,20 +119,24 @@ class MapsPackageMigrationRecipeTest extends AbstractRecipeTest {
                 """
                         package timefold;
 
+                        import ai.timefold.solver.service.maps.api.DistanceMatrix;
                         import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
                         import ai.timefold.solver.service.maps.service.integration.internal.provider.WaypointsProvider;
 
                         public class Test {
+                                DistanceMatrix distanceMatrix;
                                 TravelTimeAndDistanceConverter converter;
                                 WaypointsProvider waypointsProvider;
                         }""",
                 """
                         package timefold;
 
+                        import ai.timefold.solver.service.maps.internal.DistanceMatrix;
                         import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverter;
                         import ai.timefold.solver.service.maps.internal.provider.WaypointsProvider;
 
                         public class Test {
+                                DistanceMatrix distanceMatrix;
                                 TravelTimeAndDistanceConverter converter;
                                 WaypointsProvider waypointsProvider;
                         }"""));

@@ -11,10 +11,10 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.ToIntFunction;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.api.model.TransportType;
 import ai.timefold.solver.service.maps.impl.model.DefaultLocation;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
 
 public final class TestDistanceCalculator {
@@ -147,7 +147,7 @@ public final class TestDistanceCalculator {
     public static void initDistanceMaps(List<Location> locations,
             BiFunction<Location, Location, Long> distanceProvider,
             BiFunction<Location, Location, Long> travelTimeProvider) {
-        TravelTimeAndDistance distanceMatrices = calculateBulkDistance(locations, locations,
+        var distanceMatrices = calculateBulkDistance(locations, locations,
                 distanceProvider, travelTimeProvider);
         locations.forEach(location -> {
             var defaultLocation = (DefaultLocation) location;
@@ -181,7 +181,7 @@ public final class TestDistanceCalculator {
         var timeframeCount = distanceProviders.size();
         var travelTimesByTimeframe = new DistanceMatrix[timeframeCount];
         var distancesByTimeframe = new DistanceMatrix[timeframeCount];
-        for (int idx = 0; idx < timeframeCount; idx++) {
+        for (var idx = 0; idx < timeframeCount; idx++) {
             var matrices = calculateBulkDistance(locations, locations,
                     distanceProviders.get(idx), travelTimeProviders.get(idx));
             travelTimesByTimeframe[idx] = matrices.travelTime();
@@ -223,12 +223,12 @@ public final class TestDistanceCalculator {
         locationSet.addAll(fromLocations);
         locationSet.addAll(toLocations);
 
-        DistanceMatrix distanceMatrix = DistanceMatrix.getInstance(locationSet.size());
-        DistanceMatrix travelTimeMatrix = DistanceMatrix.getInstance(locationSet.size());
-        TravelTimeAndDistance distanceMatrixCollection = new TravelTimeAndDistance(travelTimeMatrix, distanceMatrix);
+        var distanceMatrix = DistanceMatrix.getInstance(locationSet.size());
+        var travelTimeMatrix = DistanceMatrix.getInstance(locationSet.size());
+        var distanceMatrixCollection = new TravelTimeAndDistance(travelTimeMatrix, distanceMatrix);
 
-        for (Location fromLocation : fromLocations) {
-            for (Location toLocation : toLocations) {
+        for (var fromLocation : fromLocations) {
+            for (var toLocation : toLocations) {
                 updateDistanceMatrices(fromLocation, toLocation, distanceMatrixCollection, distanceProvider,
                         travelTimeProvider);
             }

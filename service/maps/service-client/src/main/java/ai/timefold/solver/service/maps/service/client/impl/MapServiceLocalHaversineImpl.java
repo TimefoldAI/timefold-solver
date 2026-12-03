@@ -8,10 +8,10 @@ import java.util.Set;
 
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.internal.provider.WaypointsProvider;

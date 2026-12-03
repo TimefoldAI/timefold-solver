@@ -1,7 +1,7 @@
 package ai.timefold.solver.service.maps.impl;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 
 /**
  * Represents a specific {@link DistanceMatrix} that supports using a {@link Location} index cache to enhance performance.
