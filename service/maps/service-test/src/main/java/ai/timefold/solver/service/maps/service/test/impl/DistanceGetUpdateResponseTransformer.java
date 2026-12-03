@@ -10,9 +10,9 @@ import java.io.SequenceInputStream;
 import java.util.Collections;
 import java.util.List;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;

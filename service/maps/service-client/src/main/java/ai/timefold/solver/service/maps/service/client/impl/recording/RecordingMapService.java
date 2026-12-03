@@ -7,9 +7,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 import ai.timefold.solver.service.definition.internal.platform.EnvironmentVars;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.internal.DistanceMatrix;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.Timeframe;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;

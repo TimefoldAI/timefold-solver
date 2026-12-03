@@ -11,13 +11,13 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.internal.DistanceMatrix;
-import ai.timefold.solver.service.maps.internal.model.IllegalDistanceResponseException;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverter;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverterException;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.model.IllegalDistanceResponseException;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceConverter;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceConverterException;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 

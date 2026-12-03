@@ -5,8 +5,8 @@ import java.util.List;
 
 import jakarta.enterprise.context.Dependent;
 
-import ai.timefold.solver.service.maps.preview.api.Waypoints;
-import ai.timefold.solver.service.maps.preview.api.waypoints.WaypointsExtractor;
+import ai.timefold.solver.service.maps.definition.preview.api.Waypoints;
+import ai.timefold.solver.service.maps.definition.preview.api.waypoints.WaypointsExtractor;
 
 @Dependent
 public class DummyWaypointsExtractor implements WaypointsExtractor<SampleModel> {

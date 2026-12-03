@@ -1,6 +1,6 @@
 package ai.timefold.solver.service.maps.service.test.impl;
 
-import ai.timefold.solver.service.maps.internal.model.LocationSetStatus;
+import ai.timefold.solver.service.maps.definition.internal.model.LocationSetStatus;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -8,8 +8,8 @@ import java.util.List;
 
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
 
 import org.junit.jupiter.api.Test;
 
