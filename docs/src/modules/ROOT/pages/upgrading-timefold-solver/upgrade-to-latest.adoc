@@ -266,6 +266,23 @@ which replaces the cascade.
 A method that updated several cascading update shadow variables becomes one supplier per shadow variable.
 ====
 
+'''
+
+icon:eye[set=far] Updating only shadow variables no longer validates value ranges
+[%collapsible%open]
+====
+`SolutionManager.update(solution, SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY)`
+and `SolutionManager.updateShadowVariables(solution)`
+no longer check that every assigned planning value is in its value range,
+so they no longer build the value ranges for that check.
+They compute the shadow variables from the assigned values as they are.
+Before, they failed on a value outside of its value range.
+They still fail when the lists of a planning list variable hold more values than its value range.
+
+To validate the solution, use `SolutionManager.update(solution)` or `SolutionManager.analyze(solution)`,
+which still fail on a value outside of its value range,
+whatever the `SolutionUpdatePolicy` of `analyze`.
+====
 
 [#previewFeatureUpgrade]
 == Changes to preview features

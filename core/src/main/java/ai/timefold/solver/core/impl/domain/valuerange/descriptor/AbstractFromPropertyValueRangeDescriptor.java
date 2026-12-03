@@ -3,8 +3,8 @@ package ai.timefold.solver.core.impl.domain.valuerange.descriptor;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.SortedSet;
 
@@ -92,21 +92,23 @@ public abstract sealed class AbstractFromPropertyValueRangeDescriptor<Solution_>
     }
 
     protected <Value_> ValueRange<Value_> readValueRange(Object bean, Object parameter) {
-        Object valueRangeObject;
+        return processValueRange(readRawValueRange(bean, parameter), bean);
+    }
+
+    /**
+     * @return the object returned by the {@link ValueRangeProvider} member, before any wrapping;
+     *         a {@link Collection}, an array or a {@link ValueRange}
+     */
+    protected Object readRawValueRange(Object bean, Object parameter) {
         if (memberAccessor.acceptsParameter()) {
-            valueRangeObject = memberAccessor.executeGetter(bean, parameter);
+            return memberAccessor.executeGetter(bean, parameter);
         } else {
-            valueRangeObject = memberAccessor.executeGetter(bean);
+            return memberAccessor.executeGetter(bean);
         }
-        return processValueRange(valueRangeObject, bean);
     }
 
     protected <Value_> ValueRange<Value_> processValueRange(Object valueRangeObject, Object bean) {
-        if (valueRangeObject == null) {
-            throw new IllegalStateException(
-                    "The @%s-annotated member (%s) called on bean (%s) must not return a null valueRangeObject (%s)."
-                            .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, valueRangeObject));
-        }
+        assertValueRangeObjectNotNull(valueRangeObject, bean);
         if (arrayWrapping) {
             List<Value_> list = transformArrayToList(valueRangeObject);
             assertNullNotPresent(list, bean);
@@ -114,21 +116,7 @@ public abstract sealed class AbstractFromPropertyValueRangeDescriptor<Solution_>
         } else if (collectionWrapping) {
             var collection = (Collection<Value_>) valueRangeObject;
             if (collection instanceof Set<Value_> set) {
-                if (!(collection instanceof SortedSet<Value_> || collection instanceof LinkedHashSet<Value_>)) {
-                    throw new IllegalStateException("""
-                            The @%s-annotated member (%s) called on bean (%s) returns a Set (%s) with undefined iteration order.
-                            Use SortedSet or LinkedHashSet to ensure solver reproducibility.
-                            """
-                            .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, set.getClass()));
-                } else if (containsNull(set)) {
-
-                    throw new IllegalStateException("""
-                            The @%s-annotated member (%s) called on bean (%s) returns a Set (%s) with a null element.
-                            Maybe remove that null element from the dataset \
-                            and use @%s(allowsUnassigned = true) or @%s(allowsUnassignedValues = true) instead."""
-                            .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, set,
-                                    PlanningVariable.class.getSimpleName(), PlanningListVariable.class.getSimpleName()));
-                }
+                assertSetIsValid(set, bean);
                 return buildValueRange(set);
             } else {
                 List<Value_> list = transformCollectionToList(collection);
@@ -141,14 +129,64 @@ public abstract sealed class AbstractFromPropertyValueRangeDescriptor<Solution_>
         }
     }
 
-    private <Value_> boolean containsNull(Set<Value_> set) {
+    protected long countValues(Object valueRangeObject, Object bean) {
+        assertValueRangeObjectNotNull(valueRangeObject, bean);
+        if (arrayWrapping) {
+            var array = (Object[]) valueRangeObject;
+            assertNullNotPresent(Arrays.asList(array), bean); // A view, not a copy.
+            return array.length;
+        } else if (collectionWrapping) {
+            var collection = (Collection<?>) valueRangeObject;
+            if (collection instanceof Set<?> set) {
+                assertSetIsValid(set, bean);
+            } else if (collection instanceof List<?> list) {
+                assertNullNotPresent(list, bean);
+            }
+            // Any other collection is copied into a list when built, so its checks wait for the build.
+            return collection.size();
+        } else {
+            var valueRange = (ValueRange<?>) valueRangeObject;
+            return valueRange.isEmpty() ? 0L : valueRange.getSize();
+        }
+    }
+
+    private void assertValueRangeObjectNotNull(Object valueRangeObject, Object bean) {
+        if (valueRangeObject == null) {
+            throw new IllegalStateException(
+                    "The @%s-annotated member (%s) called on bean (%s) must not return a null valueRangeObject (%s)."
+                            .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, valueRangeObject));
+        }
+    }
+
+    private void assertSetIsValid(Set<?> set, Object bean) {
+        if (!(set instanceof SequencedSet<?>)) {
+            throw new IllegalStateException("""
+                    The @%s-annotated member (%s) called on bean (%s) returns a Set (%s) with undefined iteration order.
+                    Use a SequencedSet, such as LinkedHashSet or TreeSet, to ensure solver reproducibility.
+                    """
+                    .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, set.getClass()));
+        } else if (containsNull(set)) {
+            throw new IllegalStateException("""
+                    The @%s-annotated member (%s) called on bean (%s) returns a Set (%s) with a null element.
+                    Maybe remove that null element from the dataset \
+                    and use @%s(allowsUnassigned = true) or @%s(allowsUnassignedValues = true) instead."""
+                    .formatted(ValueRangeProvider.class.getSimpleName(), memberAccessor, bean, set,
+                            PlanningVariable.class.getSimpleName(), PlanningListVariable.class.getSimpleName()));
+        }
+    }
+
+    private static boolean containsNull(Set<?> set) {
+        if (set instanceof SortedSet<?> sortedSet && sortedSet.comparator() == null) {
+            // Natural ordering cannot hold null, and its contains(null) throws.
+            return false;
+        }
         try {
             return set.contains(null);
         } catch (NullPointerException e) {
             // The Set contract states that implementations that do not allow null values must fail when null is read in some operations,
             // such as add and contains.
             // We ignore the NPE in such situations,
-            // as implementations like TreeSet with natural ordering will fail when reading null values.
+            // as some implementations fail when reading null values.
             return false;
         }
     }

@@ -2,17 +2,12 @@ package ai.timefold.solver.core.impl.score.director;
 
 import static java.util.Objects.requireNonNull;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
-import ai.timefold.solver.core.api.domain.solution.cloner.SolutionCloner;
 import ai.timefold.solver.core.api.domain.variable.ShadowVariable;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
@@ -25,7 +20,6 @@ import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescripto
 import ai.timefold.solver.core.impl.domain.variable.BasicVariableState;
 import ai.timefold.solver.core.impl.domain.variable.ListVariableState;
 import ai.timefold.solver.core.impl.domain.variable.VariableSupport;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.supply.SupplyManager;
@@ -36,7 +30,6 @@ import ai.timefold.solver.core.impl.neighborhood.NeighborhoodsBasedMoveRepositor
 import ai.timefold.solver.core.impl.phase.scope.SolverLifecyclePoint;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchPolicy;
 import ai.timefold.solver.core.impl.score.definition.ScoreDefinition;
-import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
 import ai.timefold.solver.core.impl.solver.exception.ScoreCorruptionException;
 import ai.timefold.solver.core.impl.solver.exception.UndoScoreCorruptionException;
 import ai.timefold.solver.core.impl.solver.exception.VariableCorruptionException;
@@ -90,6 +83,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
      * and operations which do not perform moves do not require them.
      */
     private final ValueRangeManager<Solution_> valueRangeManager;
+    private final SolutionValidator<Solution_> solutionValidator;
     private final MoveDirector<Solution_, Score_> moveDirector = new MoveDirector<>(this);
 
     private long workingEntityListRevision = 0L;
@@ -99,9 +93,6 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     protected @Nullable Solution_ workingSolution;
     private int workingInitScore = 0;
     private boolean lastVariableUpdateSuccessful = true;
-
-    private final boolean isStepAssertOrMore;
-    private final boolean isAssertClonedSolution;
 
     private @Nullable MoveRepository<Solution_> moveRepository;
 
@@ -139,10 +130,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                 ? new SolutionTracker<>(getSolutionDescriptor(), variableSupport)
                 : null;
         this.valueRangeManager = new ValueRangeManager<>(solutionDescriptor);
+        this.solutionValidator = new SolutionValidator<>(this, builder.assertValueRange, environmentMode);
         setAllChangesWillBeUndoneBeforeStepEnds(false); // Make sure the notifier is correctly initialized.
-        // Enable assertions
-        this.isAssertClonedSolution = environmentMode.isFullyAsserted();
-        this.isStepAssertOrMore = environmentMode.isStepAssertOrMore();
     }
 
     @Override
@@ -290,9 +279,10 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         var solutionDescriptor = getSolutionDescriptor();
 
         /*
-         * Both problem facts and entities need to be asserted,
-         * which requires iterating over all of them,
-         * possibly many thousands of objects.
+         * When lookup is enabled, problem facts and entities are registered for lookup.
+         * When value range validation is enabled,
+         * the values assigned to the entities are checked against the value ranges.
+         * Both require iterating over all of them, possibly many thousands of objects.
          * Providing the init score and genuine entity count requires another pass over the entities.
          * The following code does all of those operations in a single pass.
          * It will also run the optional entityAndFactVisitor from the calling code,
@@ -304,34 +294,22 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             entityAndFactVisitor = entityAndFactVisitor == null ? workingObjectLookupVisitor
                     : entityAndFactVisitor.andThen(workingObjectLookupVisitor);
         }
-        // One-time check of value ranges
-        // to ensure assigned planning values are included in the solution range or any entity value range
-        entityAndFactVisitor = entityAndFactVisitor == null ? this::assertValueRangeForEntity
-                : entityAndFactVisitor.andThen(this::assertValueRangeForEntity);
-        // This visits all the facts, applying the visitor if non-null.
-        solutionDescriptor.visitAllProblemFacts(workingSolution, entityAndFactVisitor);
-
-        // No two entities in the same solution may be equal.
-        var entityClassToEntitySetMap = new HashMap<Class<?>, Set<Object>>();
-        Consumer<Object> entityValidator = entity -> {
-            var entityDescriptor = scoreDirectorFactory.validateEntity(this, entity);
-            var newEntity = entityClassToEntitySetMap.computeIfAbsent(entityDescriptor.getEntityClass(), k -> new HashSet<>())
-                    .add(entity);
-            if (!newEntity) {
-                throw new IllegalStateException("""
-                        The entity (%s) is present more than once in the solution.
-                        Maybe check the implementation of equals() and hashCode() of the entity's class (%s)?"""
-                        .formatted(entity, entity.getClass()));
-            }
-        };
-        entityAndFactVisitor = entityAndFactVisitor.andThen(entityValidator);
+        if (entityAndFactVisitor != null) {
+            // This visits all the facts, applying the visitor.
+            solutionDescriptor.visitAllProblemFacts(workingSolution, entityAndFactVisitor);
+        } else {
+            // Nothing needs the facts, but a null fact collection is still a broken solution; fail fast.
+            solutionDescriptor.assertProblemFactCollectionsNotNull(workingSolution);
+        }
         setWorkingEntityListDirty(workingSolution);
+        // Validation reads the value ranges, so it only runs in the entity pass, after the reset.
+        var entityValidator = solutionValidator.createEntityValidator();
+        entityAndFactVisitor = entityAndFactVisitor == null ? entityValidator : entityAndFactVisitor.andThen(entityValidator);
 
         // This visits all the entities.
         var initializationStatistics = valueRangeManager.getInitializationStatistics(entityAndFactVisitor);
-        workingInitScore =
-                -(initializationStatistics.unassignedValueCount() + initializationStatistics.uninitializedVariableCount());
-        assertInitScoreZeroOrLess();
+        solutionValidator.validateInitializationStatistics(initializationStatistics);
+        workingInitScore = SolutionValidator.computeInitScore(initializationStatistics);
         workingGenuineEntityCount = initializationStatistics.genuineEntityCount();
 
         variableSupport.resetWorkingSolution();
@@ -442,15 +420,6 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
     }
 
-    private void assertInitScoreZeroOrLess() {
-        if (workingInitScore > 0) {
-            throw new IllegalStateException("""
-                    workingInitScore > 0 (%d).
-                    Maybe a custom move is removing more entities than were ever added?
-                    """.formatted(workingInitScore));
-        }
-    }
-
     @Override
     public void executeMove(Move<Solution_> move) {
         moveDirector.execute(move);
@@ -487,30 +456,24 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         valueRangeManager.reset(solution);
     }
 
+    /**
+     * A problem fact can be a value or change a value range: the value ranges must be rebuilt,
+     * and the init score recomputed, since the list variable can gain or lose values to assign.
+     * The init score must stay zero or less,
+     * so a problem change that removes an assigned value from the value range must unassign it first.
+     */
+    private void resetValueRangesAndInitScore() {
+        setWorkingEntityListDirty(null);
+        workingInitScore = SolutionValidator.computeInitScore(valueRangeManager.getInitializationStatistics());
+    }
+
     @Override
     public Solution_ cloneSolution(Solution_ originalSolution) {
         var solutionDescriptor = getSolutionDescriptor();
         var originalScore = solutionDescriptor.getScore(originalSolution);
         var cloneSolution = solutionDescriptor.getSolutionCloner().cloneSolution(originalSolution);
         var cloneScore = solutionDescriptor.getScore(cloneSolution);
-        if (isAssertClonedSolution) {
-            if (!Objects.equals(originalScore, cloneScore)) {
-                throw new CloningCorruptionException("""
-                        Cloning corruption: the original's score (%s) is different from the clone's score (%s).
-                        Check the %s.""".formatted(originalScore, cloneScore, SolutionCloner.class.getSimpleName()));
-            }
-            var originalEntityMap = new IdentityHashMap<>();
-            solutionDescriptor.visitAllEntities(originalSolution,
-                    originalEntity -> originalEntityMap.put(originalEntity, null));
-            solutionDescriptor.visitAllEntities(cloneSolution, cloneEntity -> {
-                if (originalEntityMap.containsKey(cloneEntity)) {
-                    throw new CloningCorruptionException("""
-                            Cloning corruption: the same entity (%s) is present in both the original and the clone.
-                            So when a planning variable in the original solution changes, the cloned solution will change too.
-                            Check the %s.""".formatted(cloneEntity, SolutionCloner.class.getSimpleName()));
-                }
-            });
-        }
+        solutionValidator.afterSolutionCloned(originalSolution, originalScore, cloneSolution, cloneScore);
         return cloneSolution;
     }
 
@@ -551,6 +514,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             case PART_THREAD -> {
                 var childThreadScoreDirector =
                         scoreDirectorFactory.createScoreDirectorBuilder(environmentMode).withLookUpEnabled(lookUpEnabled)
+                                // The solution partitioner builds the part solutions, so they need the same validation.
+                                .withAssertValueRange(solutionValidator.isAssertValueRange())
                                 .withConstraintMatchPolicy(constraintMatchPolicy)
                                 .withForceAllowInconsistentSolutions(!ignoreInconsistentSolutions)
                                 .buildDerived();
@@ -562,6 +527,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             case MOVE_THREAD -> {
                 var childThreadScoreDirector =
                         scoreDirectorFactory.createScoreDirectorBuilder(environmentMode).withLookUpEnabled(true)
+                                // The working solution is a clone of this one, whose value ranges are already validated.
+                                .withAssertValueRange(false)
                                 .withConstraintMatchPolicy(constraintMatchPolicy)
                                 .withForceAllowInconsistentSolutions(!ignoreInconsistentSolutions)
                                 .buildDerived();
@@ -615,7 +582,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (variableDescriptor.isGenuineAndUninitialized(entity)) {
             workingInitScore++;
         }
-        assertInitScoreZeroOrLess();
+        solutionValidator.beforeVariableChanged();
         variableSupport.beforeVariableChanged(variableDescriptor, entity);
     }
 
@@ -626,9 +593,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
         variableSupport.afterVariableChanged(variableDescriptor, entity);
         neighborhoodsElementUpdateNotifier.accept(entity);
-        if (isStepAssertOrMore) {
-            assertValueRangeForBasicVariables(entity);
-        }
+        solutionValidator.afterVariableChanged(entity);
     }
 
     @Override
@@ -639,8 +604,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     public void afterListVariableElementAssigned(ListVariableDescriptor<Solution_> variableDescriptor, Object element) {
         if (!variableDescriptor.allowsUnassignedValues()) { // Unassigned elements don't count towards the initScore here.
             workingInitScore++;
-            assertInitScoreZeroOrLess();
         }
+        solutionValidator.afterListVariableElementAssigned(variableDescriptor);
         neighborhoodsElementUpdateNotifier.accept(element);
     }
 
@@ -661,16 +626,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
     @Override
     public void beforeListVariableChanged(ListVariableDescriptor<Solution_> variableDescriptor, Object entity, int fromIndex,
             int toIndex) {
-        // Pinning is implemented in generic moves, but custom moves need to take it into account as well.
-        // This fail-fast exists to detect situations where pinned things are being moved, in case of user error.
-        if (variableDescriptor.isElementPinned(getWorkingSolution(), entity, fromIndex)) {
-            throw new IllegalStateException(
-                    """
-                            Attempting to change list variable (%s) on an entity (%s) in range [%d, %d), which is partially or entirely pinned.
-                            This is most likely a bug in a move.
-                            Maybe you are using an improperly implemented custom move?"""
-                            .formatted(variableDescriptor, entity, fromIndex, toIndex));
-        }
+        solutionValidator.beforeListVariableChanged(variableDescriptor, entity, fromIndex, toIndex);
         variableSupport.beforeListVariableChanged(variableDescriptor, entity, fromIndex, toIndex);
     }
 
@@ -679,15 +635,12 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             int toIndex) {
         variableSupport.afterListVariableChanged(variableDescriptor, entity, fromIndex, toIndex);
         neighborhoodsElementUpdateNotifier.accept(entity);
-        if (isStepAssertOrMore) {
-            var valueList = variableDescriptor.getValue(entity).subList(fromIndex, toIndex);
-            assertValueRangeForListVariable(entity, valueList);
-        }
+        solutionValidator.afterListVariableChanged(variableDescriptor, entity, fromIndex, toIndex);
     }
 
     public void beforeEntityRemoved(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
         workingInitScore += entityDescriptor.countUninitializedVariables(entity);
-        assertInitScoreZeroOrLess();
+        solutionValidator.beforeEntityRemoved();
     }
 
     public void afterEntityRemoved(EntityDescriptor<Solution_> entityDescriptor, Object entity) {
@@ -723,6 +676,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (lookUpEnabled) {
             lookUpManager.addWorkingObject(problemFact);
         }
+        resetValueRangesAndInitScore();
         variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
         // Notify the move repository of the change, allowing an update to move generating.
         if (moveRepository instanceof NeighborhoodsBasedMoveRepository<Solution_> neighborhoodsBasedMoveRepository) {
@@ -740,6 +694,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (isConstraintConfiguration(problemFactOrEntity)) {
             setWorkingSolution(workingSolution); // Nuke everything and recalculate, constraint weights have changed.
         } else {
+            resetValueRangesAndInitScore();
             variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
             neighborhoodsElementUpdateNotifier.accept(problemFactOrEntity);
         }
@@ -759,6 +714,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         if (lookUpEnabled) {
             lookUpManager.removeWorkingObject(problemFact);
         }
+        resetValueRangesAndInitScore();
         variableSupport.resetWorkingSolution(); // TODO do not nuke the shadow variable state
         // Notify the move repository of the change, allowing an update to move generating.
         if (moveRepository instanceof NeighborhoodsBasedMoveRepository<Solution_> neighborhoodsBasedMoveRepository) {
@@ -787,11 +743,12 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
      * @param solution never null
      */
     @Override
-    public void assertScoreFromScratch(Solution_ solution) {
+    public void assertScoreFromScratch(Solution_ solution, boolean assertValueRange) {
         // Get the score before uncorruptedScoreDirector.calculateScore() modifies it
         var score = getSolutionDescriptor().<Score_> getScore(solution);
         // Most score directors don't need derived status; CS will override this.
         try (var uncorruptedScoreDirector = scoreDirectorFactory.createScoreDirectorBuilder(environmentMode)
+                .withAssertValueRange(assertValueRange)
                 .withConstraintMatchPolicy(ConstraintMatchPolicy.ENABLED)
                 .buildDerived()) {
             uncorruptedScoreDirector.setWorkingSolution(solution);
@@ -858,6 +815,10 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
         // Most score directors don't need derived status; CS will override this.
         try (var uncorruptedScoreDirector = assertionScoreDirectorFactory.createScoreDirectorBuilder()
+                // Always validated: this also catches values outside of the value range
+                // assigned without notifying the score director,
+                // which the per-change checks of STEP_ASSERT and above cannot see.
+                .withAssertValueRange(true)
                 .withConstraintMatchPolicy(ConstraintMatchPolicy.ENABLED)
                 .withForceAllowInconsistentSolutions(!ignoreInconsistentSolutions)
                 .buildDerived()) {
@@ -945,81 +906,6 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
     }
 
-    private void assertValueRangeForEntity(Object entity) {
-        assertValueRangeForBasicVariables(entity);
-        var listVariableDescriptor = getSolutionDescriptor().getListVariableDescriptor();
-        if (listVariableDescriptor != null) {
-            if (!listVariableDescriptor.getEntityDescriptor().matchesEntity(entity)) {
-                return;
-            }
-            var valueList = listVariableDescriptor.getValue(entity);
-            assertValueRangeForListVariable(entity, valueList);
-        }
-    }
-
-    private void assertValueRangeForBasicVariables(Object entity) {
-        var entityDescriptor = getSolutionDescriptor().findEntityDescriptor(entity.getClass());
-        if (entityDescriptor == null) {
-            // It may be called for a shadow entity
-            return;
-        }
-        var basicVariableDescriptorList = entityDescriptor.getBasicVariableDescriptorList();
-        assertValueRangeForBasicVariables(this, basicVariableDescriptorList, entity);
-    }
-
-    private void assertValueRangeForListVariable(Object entity, List<Object> valueList) {
-        var entityDescriptor = getSolutionDescriptor().findEntityDescriptor(entity.getClass());
-        if (entityDescriptor == null) {
-            // It may be called for a shadow entity
-            return;
-        }
-        var listVariableDescriptor = entityDescriptor.getListVariableDescriptor();
-        if (listVariableDescriptor == null) {
-            // The entity has no genuine list variable
-            return;
-        }
-        assertValueRangeForListVariable(this, listVariableDescriptor, entity, valueList);
-    }
-
-    private static <Solution_> void assertValueRangeForBasicVariables(InnerScoreDirector<Solution_, ?> scoreDirector,
-            @Nullable List<BasicVariableDescriptor<Solution_>> basicVariableDescriptorList, Object entity) {
-        if (basicVariableDescriptorList == null || basicVariableDescriptorList.isEmpty()) {
-            return;
-        }
-        for (var variableDescriptor : basicVariableDescriptorList) {
-            var value = variableDescriptor.getValue(entity);
-            if (value == null) {
-                continue;
-            }
-            var valueRange =
-                    scoreDirector.getValueRangeManager().getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity);
-            if (!valueRange.contains(value)) {
-                throw new IllegalStateException(
-                        "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
-                                .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
-            }
-        }
-    }
-
-    private static <Solution_> void assertValueRangeForListVariable(InnerScoreDirector<Solution_, ?> scoreDirector,
-            ListVariableDescriptor<Solution_> variableDescriptor, Object entity, List<@Nullable Object> valueList) {
-        if (valueList.isEmpty()) {
-            return;
-        }
-        var valueRange =
-                scoreDirector.getValueRangeManager().getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity);
-        for (var value : valueList) {
-            if (value == null) {
-                continue;
-            }
-            if (!valueRange.contains(value)) {
-                throw new IllegalStateException(
-                        "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
-                                .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
-            }
-        }
-    }
-
     private boolean isConstraintConfiguration(Object problemFactOrEntity) {
         var solutionDescriptor = getSolutionDescriptor();
         var constraintWeightSupplier = solutionDescriptor.getConstraintWeightSupplier();
@@ -1042,6 +928,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
      * <ul>
      * <li>With {@link ConstraintMatchPolicy#DISABLED}.</li>
      * <li>With lookup disabled.</li>
+     * <li>With value range validation enabled.</li>
      * <li>Expecting shadow variables in their correct state.</li>
      * </ul>
      *
@@ -1058,6 +945,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
 
         protected ConstraintMatchPolicy constraintMatchPolicy = ConstraintMatchPolicy.DISABLED;
         protected boolean lookUpEnabled = false;
+        protected boolean assertValueRange = true;
         protected boolean expectShadowVariablesInCorrectState = true;
         protected boolean forceAllowInconsistentSolutions = false;
 
@@ -1075,6 +963,18 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         @SuppressWarnings("unchecked")
         public Builder_ withLookUpEnabled(boolean lookUpEnabled) {
             this.lookUpEnabled = lookUpEnabled;
+            return (Builder_) this;
+        }
+
+        /**
+         * Whether {@link AbstractScoreDirector#setWorkingSolution(Object)} checks
+         * that every assigned planning value is in its value range.
+         * Only disable it when the working solution was validated before,
+         * or when nothing reads those counts.
+         */
+        @SuppressWarnings("unchecked")
+        public Builder_ withAssertValueRange(boolean assertValueRange) {
+            this.assertValueRange = assertValueRange;
             return (Builder_) this;
         }
 

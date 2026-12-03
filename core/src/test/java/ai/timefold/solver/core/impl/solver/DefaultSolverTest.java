@@ -1849,7 +1849,7 @@ class DefaultSolverTest {
 
     @Test
     void solvePinnedMixedModel() {
-        // We don't enable the LS because we want to ensure the pinned entity remains uninitialized
+        // We don't enable the LS because we want to ensure the pinned entity remains unchanged
         var solverConfig = PlannerTestUtils.buildSolverConfig(
                 TestdataMixedSolution.class, TestdataMixedEntity.class, TestdataMixedValue.class,
                 TestdataMixedOtherValue.class)
@@ -1859,14 +1859,18 @@ class DefaultSolverTest {
                 .withEasyScoreCalculatorClass(TestdataMixedEasyScoreCalculator.class);
 
         var problem = TestdataMixedSolution.generateUninitializedSolution(3, 2, 2);
-        // Pin the first entity
-        problem.getEntityList().getFirst().setPinned(true);
-        problem.getEntityList().getFirst().setPinnedIndex(0);
+        // Pin the first entity; its basic variables do not allow unassigned values, so they must be assigned
+        var pinnedEntity = problem.getEntityList().getFirst();
+        pinnedEntity.setPinned(true);
+        pinnedEntity.setPinnedIndex(0);
+        pinnedEntity.setBasicValue(problem.getOtherValueList().get(1));
+        pinnedEntity.setSecondBasicValue(problem.getOtherValueList().get(1));
         var solution = PlannerTestUtils.solve(solverConfig, problem);
         // The first entity should remain unchanged
-        assertThat(solution.getEntityList().getFirst().getBasicValue()).isNull();
-        assertThat(solution.getEntityList().getFirst().getSecondBasicValue()).isNull();
-        assertThat(solution.getEntityList().getFirst().getValueList()).isEmpty();
+        var solvedPinnedEntity = solution.getEntityList().getFirst();
+        assertThat(solvedPinnedEntity.getBasicValue().getCode()).isEqualTo("Generated Other Value 1");
+        assertThat(solvedPinnedEntity.getSecondBasicValue().getCode()).isEqualTo("Generated Other Value 1");
+        assertThat(solvedPinnedEntity.getValueList()).isEmpty();
     }
 
     @Test

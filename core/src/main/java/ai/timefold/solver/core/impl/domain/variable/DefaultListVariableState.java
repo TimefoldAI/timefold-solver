@@ -77,7 +77,7 @@ final class DefaultListVariableState<Solution_> implements ListVariableState<Sol
 
         // Will run over all entities and unmark all present elements as unassigned.
         stateCarrier.initialize(scoreDirector, (int) scoreDirector.getValueRangeManager()
-                .countOnSolution(sourceVariableDescriptor.getValueRangeDescriptor(), workingSolution));
+                .countOnSolution(sourceVariableDescriptor.getValueRangeDescriptor()));
     }
 
     @Override

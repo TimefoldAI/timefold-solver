@@ -102,7 +102,8 @@ public class BestSolutionRecaller<Solution_> extends PhaseLifecycleListenerAdapt
                     stepScope.getScoreDirector().getWorkingInitScore(), true);
             updateBestSolutionAndFire(solverScope, phaseScope, innerScore, newBestSolution);
         } else if (assertBestScoreIsUnmodified) {
-            solverScope.assertScoreFromScratch(solverScope.getBestSolution());
+            // The best solution was validated as the working solution, and we don't need to revalidate the value ranges
+            solverScope.assertScoreFromScratch(solverScope.getBestSolution(), false);
         }
     }
 
@@ -126,7 +127,8 @@ public class BestSolutionRecaller<Solution_> extends PhaseLifecycleListenerAdapt
                             solverScope.getScoreDirector().getSolutionDescriptor().hasBothBasicAndListVariables()),
                     newBestSolution);
         } else if (assertBestScoreIsUnmodified) {
-            solverScope.assertScoreFromScratch(solverScope.getBestSolution());
+            // The best solution was validated as the working solution, and we don't need to revalidate the value ranges
+            solverScope.assertScoreFromScratch(solverScope.getBestSolution(), false);
         }
     }
 
