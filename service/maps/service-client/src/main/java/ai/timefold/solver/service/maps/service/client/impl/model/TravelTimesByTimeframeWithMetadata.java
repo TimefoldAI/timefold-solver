@@ -4,8 +4,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 
 /**
  * Return type for the per-timeframe travel time and distance fetch. Holds per-timeframe travel-time and distance

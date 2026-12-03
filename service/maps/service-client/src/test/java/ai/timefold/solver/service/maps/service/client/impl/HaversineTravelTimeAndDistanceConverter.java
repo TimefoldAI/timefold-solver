@@ -11,8 +11,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.internal.DistanceMatrix;
 import ai.timefold.solver.service.maps.internal.model.IllegalDistanceResponseException;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistance;
 import ai.timefold.solver.service.maps.internal.model.TravelTimeAndDistanceConverter;
