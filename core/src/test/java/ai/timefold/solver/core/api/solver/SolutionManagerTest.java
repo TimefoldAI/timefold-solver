@@ -2,6 +2,7 @@ package ai.timefold.solver.core.api.solver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.time.Duration;
@@ -13,13 +14,23 @@ import java.util.function.Function;
 import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException;
 import ai.timefold.solver.core.api.score.HardSoftScore;
 import ai.timefold.solver.core.api.score.Score;
+import ai.timefold.solver.core.api.score.SimpleScore;
 import ai.timefold.solver.core.api.score.analysis.EntityVariablePair;
+import ai.timefold.solver.core.api.score.stream.Constraint;
+import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
+import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.config.score.director.ScoreDirectorFactoryConfig;
 import ai.timefold.solver.core.config.solver.SolverConfig;
+import ai.timefold.solver.core.testdomain.TestdataEntity;
+import ai.timefold.solver.core.testdomain.TestdataSolution;
+import ai.timefold.solver.core.testdomain.TestdataValue;
+import ai.timefold.solver.core.testdomain.list.TestdataListEntity;
+import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListEntityWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListSolutionWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListValueWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListWithShadowHistoryConstraintProvider;
+import ai.timefold.solver.core.testdomain.list.valuerangeonly.TestdataListValueRangeOnlySolution;
 import ai.timefold.solver.core.testdomain.shadow.TestdataShadowedConstraintProviderClass;
 import ai.timefold.solver.core.testdomain.shadow.TestdataShadowedEntity;
 import ai.timefold.solver.core.testdomain.shadow.TestdataShadowedSolution;
@@ -58,6 +69,30 @@ public class SolutionManagerTest {
                     .withScoreDirectorFactory(
                             new ScoreDirectorFactoryConfig()
                                     .withConstraintProviderClass(TestdataListWithShadowHistoryConstraintProvider.class)));
+
+    // ************************************************************************
+    // Assertion methods
+    // ************************************************************************
+
+    private void assertShadowedListValueAllNull(SoftAssertions softly, TestdataListValueWithShadowHistory current) {
+        softly.assertThat(current.getIndex()).isNull();
+        softly.assertThat(current.getEntity()).isNull();
+        softly.assertThat(current.getPrevious()).isNull();
+        softly.assertThat(current.getNext()).isNull();
+    }
+
+    private void assertShadowedListValue(SoftAssertions softly, TestdataListValueWithShadowHistory current,
+            TestdataListEntityWithShadowHistory entity, int index, TestdataListValueWithShadowHistory previous,
+            TestdataListValueWithShadowHistory next) {
+        softly.assertThat(current.getIndex()).isEqualTo(index);
+        softly.assertThat(current.getEntity()).isEqualTo(entity);
+        softly.assertThat(current.getPrevious()).isEqualTo(previous);
+        softly.assertThat(current.getNext()).isEqualTo(next);
+    }
+
+    // ************************************************************************
+    // Update everything
+    // ************************************************************************
 
     @ParameterizedTest
     @EnumSource(SolutionManagerSource.class)
@@ -158,21 +193,9 @@ public class SolutionManagerTest {
                 });
     }
 
-    private void assertShadowedListValueAllNull(SoftAssertions softly, TestdataListValueWithShadowHistory current) {
-        softly.assertThat(current.getIndex()).isNull();
-        softly.assertThat(current.getEntity()).isNull();
-        softly.assertThat(current.getPrevious()).isNull();
-        softly.assertThat(current.getNext()).isNull();
-    }
-
-    private void assertShadowedListValue(SoftAssertions softly, TestdataListValueWithShadowHistory current,
-            TestdataListEntityWithShadowHistory entity, int index, TestdataListValueWithShadowHistory previous,
-            TestdataListValueWithShadowHistory next) {
-        softly.assertThat(current.getIndex()).isEqualTo(index);
-        softly.assertThat(current.getEntity()).isEqualTo(entity);
-        softly.assertThat(current.getPrevious()).isEqualTo(previous);
-        softly.assertThat(current.getNext()).isEqualTo(next);
-    }
+    // ************************************************************************
+    // Update shadow variables only
+    // ************************************************************************
 
     @ParameterizedTest
     @EnumSource(SolutionManagerSource.class)
@@ -192,6 +215,64 @@ public class SolutionManagerTest {
             softly.assertThat(solution.getScore()).isNull();
             softly.assertThat(solution.getEntityList().getFirst().getFirstShadow()).isNotNull();
         });
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateOnlyShadowVariablesClearsStaleShadowsOfUnassignedListValue(SolutionManagerSource solutionManagerSource) {
+        var a0 = new TestdataListValueWithShadowHistory("a0");
+        var a = new TestdataListEntityWithShadowHistory("a", a0);
+        var b = new TestdataListEntityWithShadowHistory("b");
+        var unassigned = new TestdataListValueWithShadowHistory("unassigned");
+        // Stale shadows, as if the value was removed from b's list without updating them.
+        unassigned.setEntity(b);
+        unassigned.setIndex(0);
+        unassigned.setPrevious(a0);
+        unassigned.setNext(a0);
+        var solution = new TestdataListSolutionWithShadowHistory();
+        solution.setEntityList(Arrays.asList(a, b));
+        solution.setValueList(Arrays.asList(a0, unassigned));
+
+        var solutionManager = solutionManagerSource.createSolutionManager(SOLVER_FACTORY_LIST);
+        solutionManager.update(solution, SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY);
+
+        assertSoftly(softly -> {
+            assertShadowedListValue(softly, a0, a, 0, null, null);
+            assertShadowedListValueAllNull(softly, unassigned);
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateClearsStaleShadowsOfUnassignedListValueOnlyInTheValueRange(SolutionManagerSource solutionManagerSource) {
+        // No entity collection holds the values: only the value range reaches the unassigned one.
+        var solverFactory = SolverFactory.<TestdataListValueRangeOnlySolution> create(new SolverConfig()
+                .withSolutionClass(TestdataListValueRangeOnlySolution.class)
+                .withEntityClasses(TestdataListEntity.class, TestdataListValue.class)
+                .withConstraintProviderClass(TestdataListEntityPenalizingConstraintProvider.class));
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        for (var solutionUpdatePolicy : List.of(SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY,
+                SolutionUpdatePolicy.UPDATE_ALL)) {
+            var v1 = new TestdataListValue("v1");
+            var v2 = new TestdataListValue("v2");
+            var e1 = new TestdataListEntity("e1", v1);
+            var e2 = new TestdataListEntity("e2");
+            v2.setEntity(e2); // Stale, v2 is in no list.
+            v2.setIndex(0);
+            var solution = new TestdataListValueRangeOnlySolution();
+            solution.setEntityList(List.of(e1, e2));
+            solution.setValueList(List.of(v1, v2));
+
+            solutionManager.update(solution, solutionUpdatePolicy);
+
+            assertSoftly(softly -> {
+                softly.assertThat(v1.getEntity()).as(solutionUpdatePolicy.name()).isEqualTo(e1);
+                softly.assertThat(v1.getIndex()).as(solutionUpdatePolicy.name()).isZero();
+                softly.assertThat(v2.getEntity()).as(solutionUpdatePolicy.name()).isNull();
+                softly.assertThat(v2.getIndex()).as(solutionUpdatePolicy.name()).isNull();
+            });
+        }
     }
 
     @ParameterizedTest
@@ -230,6 +311,56 @@ public class SolutionManagerTest {
                                     new EntityVariablePair(valueA2, "endTime")));
                 });
     }
+
+    @Test
+    void updateShadowVariableFailsIfReferencedEntitiesAreNotGiven() {
+        var e1 = new TestdataConcurrentEntity("e1");
+        var e2 = new TestdataConcurrentEntity("e2");
+
+        var a1 = new TestdataConcurrentValue("a1");
+        var a2 = new TestdataConcurrentValue("a2");
+        var b1 = new TestdataConcurrentValue("b1");
+        var b2 = new TestdataConcurrentValue("b2");
+
+        var groupA = List.of(a1, a2);
+        var groupB = List.of(b1, b2);
+
+        a1.setConcurrentValueGroup(groupA);
+        a2.setConcurrentValueGroup(groupA);
+
+        b1.setConcurrentValueGroup(groupB);
+        b2.setConcurrentValueGroup(groupB);
+
+        e1.setValues(List.of(a1, b1));
+        e2.setValues(List.of(b2, a2));
+
+        b1.setPreviousValue(a1);
+        a2.setPreviousValue(b2);
+
+        a1.setNextValue(b1);
+        b2.setNextValue(a2);
+
+        a1.setEntity(e1);
+        b1.setEntity(e1);
+        a2.setEntity(e2);
+        b2.setEntity(e2);
+
+        assertThatCode(() -> SolutionManager.updateShadowVariables(TestdataConcurrentSolution.class, a1, e1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContainingAll(
+                        "The entity's (%s) shadow variable (serviceStartTime) refers to a declarative shadow variable on a non-given entity (%s)"
+                                .formatted(a1,
+                                        a2),
+                        "The entity's (%s) shadow variable (serviceReadyTime) refers to a declarative shadow variable on a non-given entity (%s)"
+                                .formatted(a2,
+                                        b2),
+                        "The entity's (%s) shadow variable (serviceStartTime) refers to a declarative shadow variable on a non-given entity (%s)"
+                                .formatted(b2, b1));
+    }
+
+    // ************************************************************************
+    // Update score only
+    // ************************************************************************
 
     @ParameterizedTest
     @EnumSource(SolutionManagerSource.class)
@@ -309,52 +440,6 @@ public class SolutionManagerTest {
         assertThat(solution.getScore()).isEqualTo(HardSoftScore.ofHard(-4));
     }
 
-    @Test
-    void updateShadowVariableFailsIfReferencedEntitiesAreNotGiven() {
-        var e1 = new TestdataConcurrentEntity("e1");
-        var e2 = new TestdataConcurrentEntity("e2");
-
-        var a1 = new TestdataConcurrentValue("a1");
-        var a2 = new TestdataConcurrentValue("a2");
-        var b1 = new TestdataConcurrentValue("b1");
-        var b2 = new TestdataConcurrentValue("b2");
-
-        var groupA = List.of(a1, a2);
-        var groupB = List.of(b1, b2);
-
-        a1.setConcurrentValueGroup(groupA);
-        a2.setConcurrentValueGroup(groupA);
-
-        b1.setConcurrentValueGroup(groupB);
-        b2.setConcurrentValueGroup(groupB);
-
-        e1.setValues(List.of(a1, b1));
-        e2.setValues(List.of(b2, a2));
-
-        b1.setPreviousValue(a1);
-        a2.setPreviousValue(b2);
-
-        a1.setNextValue(b1);
-        b2.setNextValue(a2);
-
-        a1.setEntity(e1);
-        b1.setEntity(e1);
-        a2.setEntity(e2);
-        b2.setEntity(e2);
-
-        assertThatCode(() -> SolutionManager.updateShadowVariables(TestdataConcurrentSolution.class, a1, e1))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContainingAll(
-                        "The entity's (%s) shadow variable (serviceStartTime) refers to a declarative shadow variable on a non-given entity (%s)"
-                                .formatted(a1,
-                                        a2),
-                        "The entity's (%s) shadow variable (serviceReadyTime) refers to a declarative shadow variable on a non-given entity (%s)"
-                                .formatted(a2,
-                                        b2),
-                        "The entity's (%s) shadow variable (serviceStartTime) refers to a declarative shadow variable on a non-given entity (%s)"
-                                .formatted(b2, b1));
-    }
-
     @ParameterizedTest
     @EnumSource(SolutionManagerSource.class)
     void updateOnlyScoreFailsIfListVariableInconsistent(SolutionManagerSource solutionManagerSource) {
@@ -415,6 +500,92 @@ public class SolutionManagerTest {
                         " and one of its elements (e1 -> a1 -> b1)" +
                         " which has a shadow variable (entity)" +
                         " has an oldInverseEntity (e2) which is not that entity.");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateVisitsProblemFacts(SolutionManagerSource solutionManagerSource) {
+        var solverFactory = SolverFactory.<TestdataSolution> create(new SolverConfig()
+                .withSolutionClass(TestdataSolution.class)
+                .withEntityClasses(TestdataEntity.class)
+                .withConstraintProviderClass(TestdataValuePenalizingConstraintProvider.class));
+        var solution = TestdataSolution.generateSolution(3, 2);
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        // Without lookup, the problem facts must still reach the score director.
+        var score = solutionManager.update(solution, SolutionUpdatePolicy.UPDATE_SCORE_ONLY);
+        assertThat(score).isEqualTo(SimpleScore.of(-3));
+    }
+
+    // ************************************************************************
+    // Value range validation
+    // ************************************************************************
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateScoreFailsOnValueOutsideOfValueRange(SolutionManagerSource solutionManagerSource) {
+        var solverFactory = SolverFactory.<TestdataSolution> create(new SolverConfig()
+                .withSolutionClass(TestdataSolution.class)
+                .withEntityClasses(TestdataEntity.class)
+                .withConstraintProviderClass(TestdataValuePenalizingConstraintProvider.class));
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        // The score relies on the value ranges being validated.
+        for (var solutionUpdatePolicy : List.of(SolutionUpdatePolicy.UPDATE_SCORE_ONLY, SolutionUpdatePolicy.UPDATE_ALL)) {
+            var solution = TestdataSolution.generateSolution(3, 2);
+            solution.getEntityList().get(0).setValue(new TestdataValue("x"));
+            assertThatThrownBy(() -> solutionManager.update(solution, solutionUpdatePolicy))
+                    .as(solutionUpdatePolicy.name())
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (x)")
+                    .hasMessageContaining("outside of the related value range");
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateShadowVariablesOnlyDoesNotValidateValueRanges(SolutionManagerSource solutionManagerSource) {
+        var solverFactory = SolverFactory.<TestdataSolution> create(new SolverConfig()
+                .withSolutionClass(TestdataSolution.class)
+                .withEntityClasses(TestdataEntity.class)
+                .withConstraintProviderClass(TestdataValuePenalizingConstraintProvider.class));
+        var solution = TestdataSolution.generateSolution(3, 2);
+        solution.getEntityList().get(0).setValue(new TestdataValue("x"));
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        // Nothing reads the score or the unassigned count during a shadow variable update.
+        assertThatCode(() -> solutionManager.update(solution, SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY))
+                .doesNotThrowAnyException();
+    }
+
+    // ************************************************************************
+    // Nested classes
+    // ************************************************************************
+
+    public static final class TestdataValuePenalizingConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint[] defineConstraints(ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    constraintFactory.forEach(TestdataValue.class)
+                            .penalize(SimpleScore.ONE)
+                            .asConstraint("Penalize every value")
+            };
+        }
+
+    }
+
+    public static final class TestdataListEntityPenalizingConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint[] defineConstraints(ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    constraintFactory.forEach(TestdataListEntity.class)
+                            .penalize(SimpleScore.ONE)
+                            .asConstraint("Penalize every entity")
+            };
+        }
+
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })

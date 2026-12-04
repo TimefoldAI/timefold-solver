@@ -16,26 +16,26 @@ import java.util.function.Supplier;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.definition.api.ModelConfigOverrides;
-import ai.timefold.solver.service.definition.api.ModelConstraintJustification;
-import ai.timefold.solver.service.definition.api.ModelInput;
-import ai.timefold.solver.service.definition.api.ModelOutput;
-import ai.timefold.solver.service.definition.api.SolverInput;
-import ai.timefold.solver.service.definition.api.domain.Configuration;
-import ai.timefold.solver.service.definition.api.domain.Metadata;
-import ai.timefold.solver.service.definition.api.domain.ModelInputPatchRequest;
-import ai.timefold.solver.service.definition.api.domain.ModelRequest;
-import ai.timefold.solver.service.definition.api.domain.ModelResponse;
-import ai.timefold.solver.service.definition.api.log.LogInfo;
+import ai.timefold.solver.service.definition.api.dto.dataset.Configuration;
+import ai.timefold.solver.service.definition.api.dto.dataset.Metadata;
+import ai.timefold.solver.service.definition.api.dto.dataset.ModelConfigOverrides;
+import ai.timefold.solver.service.definition.api.dto.dataset.ModelInput;
+import ai.timefold.solver.service.definition.api.dto.dataset.ModelOutput;
+import ai.timefold.solver.service.definition.api.dto.dataset.ModelRequest;
+import ai.timefold.solver.service.definition.api.dto.dataset.ModelResponse;
+import ai.timefold.solver.service.definition.api.dto.log.LogInfo;
+import ai.timefold.solver.service.definition.api.dto.patch.ModelInputPatchRequest;
+import ai.timefold.solver.service.definition.api.dto.scoreanalysis.ModelConstraintJustification;
+import ai.timefold.solver.service.definition.api.dto.validation.LegacyValidationResult;
+import ai.timefold.solver.service.definition.api.dto.validation.ValidationResult;
+import ai.timefold.solver.service.definition.api.dto.validation.issue.Issue;
 import ai.timefold.solver.service.definition.api.metrics.ModelInputMetrics;
 import ai.timefold.solver.service.definition.api.metrics.ModelOutputMetrics;
-import ai.timefold.solver.service.definition.api.validation.Issue;
-import ai.timefold.solver.service.definition.api.validation.LegacyValidationResult;
-import ai.timefold.solver.service.definition.api.validation.ValidationBuilder;
-import ai.timefold.solver.service.definition.api.validation.dto.ValidationResult;
+import ai.timefold.solver.service.definition.api.validation.model.ValidationBuilder;
 import ai.timefold.solver.service.definition.impl.storage.CompressionUtils;
 import ai.timefold.solver.service.definition.impl.storage.StorageObjectMapperWrapper;
 import ai.timefold.solver.service.definition.impl.validation.JsonMappingError;
+import ai.timefold.solver.service.definition.internal.dataset.SolverInput;
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.ItemNotFoundException;
 import ai.timefold.solver.service.definition.internal.error.TimefoldRuntimeException;
@@ -682,15 +682,15 @@ public abstract non-sealed class AbstractStorageService<ModelInput_ extends Mode
         }
     }
 
-    public void storeExecutionArtifacts(String id, InputStream input) {
-        storeExecutionArtifacts(null, id, input);
+    public void storeExecutionArtifacts(String id, InputStream input, long length) {
+        storeExecutionArtifacts(null, id, input, length);
     }
 
-    public void storeExecutionArtifacts(StorageAddress storageAddress, String id, InputStream input) {
+    public void storeExecutionArtifacts(StorageAddress storageAddress, String id, InputStream input, long length) {
         acquireLock(id);
         try {
             SubModelKind kind = SubModelKind.EXECUTION_ARTIFACTS;
-            var content = new StorageContent(input, -1, Map.of());
+            var content = new StorageContent(input, length, Map.of());
             writeWithRetry(id, "store the submodel (" + kind + ")", content,
                     () -> storage.storeSubModel(storageAddress, id, kind, content));
         } finally {

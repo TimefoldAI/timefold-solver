@@ -77,7 +77,7 @@ final class DefaultListVariableState<Solution_> implements ListVariableState<Sol
 
         // Will run over all entities and unmark all present elements as unassigned.
         stateCarrier.initialize(scoreDirector, (int) scoreDirector.getValueRangeManager()
-                .countOnSolution(sourceVariableDescriptor.getValueRangeDescriptor(), workingSolution));
+                .countOnSolution(sourceVariableDescriptor.getValueRangeDescriptor()));
     }
 
     @Override
@@ -98,7 +98,10 @@ final class DefaultListVariableState<Solution_> implements ListVariableState<Sol
         // But only if the previous element shadow var is externalized; otherwise, there is nothing to update.
         var lastChangeIndex = previousExternalized ? Math.min(toIndex + 1, elementCount) : toIndex;
         for (var index = firstChangeIndex; index < elementCount; index++) {
-            var positionsDiffer = stateCarrier.changeElement(entity, assignedElements, index);
+            var checkPrevious = index >= fromIndex && index <= toIndex;
+            var checkNext = index >= fromIndex - 1 && index < toIndex;
+            // Outside [fromIndex, toIndex), the list kept its order, so only the elements at its two ends got a new neighbour.
+            var positionsDiffer = stateCarrier.changeElement(entity, assignedElements, index, checkPrevious, checkNext);
             if (!positionsDiffer && index >= lastChangeIndex) {
                 // Position is unchanged and we are past the part of the list that changed.
                 // We can terminate the loop prematurely.

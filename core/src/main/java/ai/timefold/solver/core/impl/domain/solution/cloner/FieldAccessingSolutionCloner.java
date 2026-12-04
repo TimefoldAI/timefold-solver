@@ -19,6 +19,7 @@ import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.Map;
 import java.util.Queue;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
@@ -234,12 +235,11 @@ public final class FieldAccessingSolutionCloner<Solution_> implements SolutionCl
             if (originalCollection instanceof SortedSet<E> set) {
                 var setComparator = set.comparator();
                 return new TreeSet<>(setComparator);
-            } else if (!(originalCollection instanceof LinkedHashSet)) {
-                // Set is explicitly not ordered, so we can use a HashSet.
-                // Can be replaced by checking for SequencedSet, but that is Java 21+.
-                return HashSet.newHashSet(size);
-            } else { // Default to a LinkedHashSet to respect order.
+            } else if (originalCollection instanceof SequencedSet) {
+                // Respect the iteration order, which value ranges require for reproducibility.
                 return LinkedHashSet.newLinkedHashSet(size);
+            } else { // Set is explicitly not ordered, so we can use a HashSet.
+                return HashSet.newHashSet(size);
             }
         } else if (originalCollection instanceof Deque) {
             return new ArrayDeque<>(size);

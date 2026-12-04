@@ -40,11 +40,11 @@ public abstract class AbstractPhaseFactory<Solution_, PhaseConfig_ extends Phase
     }
 
     protected PhaseTermination<Solution_> buildPhaseTermination(HeuristicConfigPolicy<Solution_> configPolicy,
-            SolverTermination<Solution_> solverTermination) {
+            SolverTermination<Solution_> solverTermination, int phaseIndex) {
         var terminationConfig_ = Objects.requireNonNullElseGet(phaseConfig.getTerminationConfig(), TerminationConfig::new);
         var phaseTermination = PhaseTermination.bridge(solverTermination);
         var resultingTermination = TerminationFactory.<Solution_> create(terminationConfig_)
-                .buildTermination(configPolicy, phaseTermination);
+                .buildTermination(configPolicy, phaseTermination, phaseIndex);
         var inapplicableTerminationList =
                 resultingTermination instanceof UniversalTermination<Solution_> universalTermination
                         ? universalTermination.getPhaseTerminationsInapplicableTo(getPhaseScopeClass())
@@ -52,24 +52,13 @@ public abstract class AbstractPhaseFactory<Solution_, PhaseConfig_ extends Phase
         var phaseName = this.getClass().getSimpleName()
                 .replace("PhaseFactory", "")
                 .replace("Default", "");
-        if (solverTermination != resultingTermination) {
-            // Only fail if the user put the inapplicable termination on the phase, not on the solver.
-            // On the solver level, inapplicable phase terminations are skipped.
-            // Otherwise you would only be able to configure a global phase-level termination on the solver
-            // if it was applicable to all phases.
-            if (!inapplicableTerminationList.isEmpty()) {
-                throw new IllegalStateException(
-                        """
-                                The phase (%s) configured with terminations (%s) includes some terminations which are not applicable to it (%s).
-                                Maybe remove these terminations from the phase's configuration."""
-                                .formatted(phaseName, phaseTermination, inapplicableTerminationList));
-            }
-        } else if (!inapplicableTerminationList.isEmpty()) {
-            logger.trace("""
-                    The solver-level termination ({}) includes phase-level terminations ({}) \
-                    which are not applicable to the phase ({}).
-                    These phase-level terminations will not take effect in this phase.""",
-                    solverTermination, inapplicableTerminationList, phaseName);
+        // Inapplicable solver-level terminations stay behind the bridge, which never counts them as met in this phase.
+        if (!inapplicableTerminationList.isEmpty()) {
+            throw new IllegalStateException(
+                    """
+                            The phase (%s) configured with terminations (%s) includes some terminations which are not applicable to it (%s).
+                            Maybe remove these terminations from the phase's configuration."""
+                            .formatted(phaseName, phaseTermination, inapplicableTerminationList));
         }
         return resultingTermination;
     }

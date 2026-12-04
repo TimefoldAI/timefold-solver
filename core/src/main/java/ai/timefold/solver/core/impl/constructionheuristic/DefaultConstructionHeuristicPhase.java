@@ -1,9 +1,9 @@
 package ai.timefold.solver.core.impl.constructionheuristic;
 
-import java.util.function.IntFunction;
+import java.util.Objects;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
-import ai.timefold.solver.core.api.solver.event.EventProducerId;
+import ai.timefold.solver.core.api.solver.phase.PhaseType;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
 import ai.timefold.solver.core.impl.constructionheuristic.decider.ConstructionHeuristicDecider;
 import ai.timefold.solver.core.impl.constructionheuristic.placer.EntityPlacer;
@@ -11,7 +11,6 @@ import ai.timefold.solver.core.impl.constructionheuristic.scope.ConstructionHeur
 import ai.timefold.solver.core.impl.constructionheuristic.scope.ConstructionHeuristicStepScope;
 import ai.timefold.solver.core.impl.neighborhood.PlacerBasedMoveRepository;
 import ai.timefold.solver.core.impl.phase.AbstractPossiblyInitializingPhase;
-import ai.timefold.solver.core.impl.phase.PhaseType;
 import ai.timefold.solver.core.impl.solver.scope.SolverScope;
 import ai.timefold.solver.core.impl.solver.termination.PhaseTermination;
 
@@ -51,11 +50,6 @@ public class DefaultConstructionHeuristicPhase<Solution_>
         return PhaseType.CONSTRUCTION_HEURISTIC;
     }
 
-    @Override
-    public IntFunction<EventProducerId> getEventProducerIdSupplier() {
-        return EventProducerId::constructionHeuristic;
-    }
-
     // ************************************************************************
     // Worker methods
     // ************************************************************************
@@ -70,15 +64,12 @@ public class DefaultConstructionHeuristicPhase<Solution_>
             // In case of list variable with support for unassigned values, the placer will iterate indefinitely.
             // (When it exhausts all values, it will start over from the beginning.)
             // To prevent that, we need to limit the number of steps to the number of unassigned values.
-            // The use of ValueRangeManager is safe
-            // because it comes from the same score director as the working solution,
-            // and therefore is guaranteed to match.
-            // We compute fresh initialization statistics as opposed to possibly relying on a cached one,
-            // as otherwise Ruin&Recreate doesn't work correctly with its nested CH phase.
+            // The list variable state tracks that number as the values change,
+            // so it is also up to date in the nested CH of Ruin&Recreate, after the ruin.
             var scoreDirector = phaseScope.getScoreDirector();
-            var valueRangeManager = scoreDirector.getValueRangeManager();
-            maxStepCount = valueRangeManager.computeInitializationStatistics(scoreDirector.getWorkingSolution(), null)
-                    .notInAnyListValueCount();
+            var listVariableDescriptor =
+                    Objects.requireNonNull(scoreDirector.getSolutionDescriptor().getListVariableDescriptor());
+            maxStepCount = scoreDirector.getListVariableState(listVariableDescriptor).getUnassignedCount();
         }
 
         TerminationStatus earlyTerminationStatus = null;

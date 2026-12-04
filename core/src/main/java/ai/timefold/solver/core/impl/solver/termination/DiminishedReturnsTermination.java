@@ -1,6 +1,7 @@
 package ai.timefold.solver.core.impl.solver.termination;
 
 import ai.timefold.solver.core.api.score.Score;
+import ai.timefold.solver.core.api.solver.termination.TerminationType;
 import ai.timefold.solver.core.impl.constructionheuristic.scope.ConstructionHeuristicPhaseScope;
 import ai.timefold.solver.core.impl.phase.custom.scope.CustomPhaseScope;
 import ai.timefold.solver.core.impl.phase.scope.AbstractPhaseScope;
@@ -159,13 +160,28 @@ final class DiminishedReturnsTermination<Solution_, Score_ extends Score<Score_>
 
     @Override
     public double calculatePhaseTimeGradient(AbstractPhaseScope<Solution_> phaseScope) {
-        return -1.0;
+        return calculateTimeGradient(System.nanoTime());
+    }
+
+    /**
+     * Assumes that one sliding window is left after the time since the grace period started,
+     * which a change of a harder level restarts.
+     */
+    double calculateTimeGradient(long currentTime) {
+        if (!isGracePeriodStarted) {
+            return 0.0;
+        }
+        var timeSinceGracePeriodStartNanos = currentTime - gracePeriodStartTimeNanos;
+        if (timeSinceGracePeriodStartNanos <= 0L) {
+            return 0.0;
+        }
+        return timeSinceGracePeriodStartNanos / (double) (timeSinceGracePeriodStartNanos + slidingWindowNanos);
     }
 
     @Override
     public Termination<Solution_> createChildThreadTermination(SolverScope<Solution_> solverScope,
             ChildThreadType childThreadType) {
-        return new DiminishedReturnsTermination<>(slidingWindowNanos, minimumImprovementRatio);
+        return new DiminishedReturnsTermination<>(slidingWindowNanos / NANOS_PER_MILLISECOND, minimumImprovementRatio);
     }
 
     @Override
@@ -189,7 +205,14 @@ final class DiminishedReturnsTermination<Solution_, Score_ extends Score<Score_>
 
     @Override
     public void stepEnded(AbstractStepScope<Solution_> stepScope) {
-        step(System.nanoTime(), stepScope.getPhaseScope().getBestScore());
+        var phaseScope = stepScope.getPhaseScope();
+        var currentTime = System.nanoTime();
+        var bestScore = phaseScope.<Score_> getBestScore();
+        step(currentTime, bestScore);
+        if (isApplicableTo(phaseScope.getClass())) {
+            // Restarts the grace period on time, also when a composite such as AND skips isPhaseTerminated().
+            isTerminated(currentTime, bestScore);
+        }
     }
 
     @SuppressWarnings("rawtypes")
@@ -203,8 +226,17 @@ final class DiminishedReturnsTermination<Solution_, Score_ extends Score<Score_>
         return isGracePeriodStarted;
     }
 
+    boolean isGracePeriodActive() {
+        return isGracePeriodActive;
+    }
+
     long getGracePeriodStartTimeNanos() {
         return gracePeriodStartTimeNanos;
+    }
+
+    @Override
+    TerminationType getTerminationType() {
+        return TerminationType.DIMINISHED_RETURNS;
     }
 
     @Override

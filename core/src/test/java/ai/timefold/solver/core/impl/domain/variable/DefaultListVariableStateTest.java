@@ -3,8 +3,11 @@ package ai.timefold.solver.core.impl.domain.variable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -32,11 +35,74 @@ import ai.timefold.solver.core.testdomain.list.pinned.index.TestdataPinnedWithIn
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
+import ai.timefold.solver.core.testdomain.list.valuerangeonly.TestdataListValueRangeOnlySolution;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 class DefaultListVariableStateTest {
+
+    // ************************************************************************
+    // Helper methods
+    // ************************************************************************
+
+    /**
+     * Replicates {@code VariableSupport.linkShadowVariables()}'s wiring by hand: finds whichever of the four list shadow
+     * variable descriptors are declared on the value class and externalizes them.
+     * A value class with all four externalizes fully ({@code requiresPositionMap} becomes {@code false});
+     * one with fewer stays partially externalized ({@code requiresPositionMap} stays {@code true}).
+     */
+    private static <Solution_> void externalizeDeclaredShadowVariables(DefaultListVariableState<Solution_> state,
+            ListVariableDescriptor<Solution_> listVariableDescriptor) {
+        var valueEntityDescriptor = listVariableDescriptor.getEntityDescriptor().getSolutionDescriptor()
+                .findEntityDescriptor(listVariableDescriptor.getElementType());
+        for (var shadow : valueEntityDescriptor.getShadowVariableDescriptors()) {
+            switch (shadow) {
+                case IndexShadowVariableDescriptor<Solution_> d -> state.externalize(d);
+                case PreviousElementShadowVariableDescriptor<Solution_> d -> state.externalize(d);
+                case NextElementShadowVariableDescriptor<Solution_> d -> state.externalize(d);
+                default -> {
+                    // Not a list shadow variable this test cares about.
+                }
+            }
+        }
+        var inverseDescriptor = listVariableDescriptor.getInverseRelationShadowVariableDescriptor();
+        if (inverseDescriptor != null) {
+            state.externalize(inverseDescriptor);
+        }
+    }
+
+    /**
+     * Builds a mock score director over the given solution and hands it to the supply,
+     * matching what the solver does before any element state is queried.
+     */
+    private static <Solution_> InnerScoreDirector<Solution_, ?> resetOn(DefaultListVariableState<Solution_> state,
+            ListVariableDescriptor<Solution_> variableDescriptor, Solution_ solution) {
+        return resetOn(state, variableDescriptor, solution, false);
+    }
+
+    /**
+     * As {@link #resetOn(DefaultListVariableState, ListVariableDescriptor, Object)},
+     * but with control over {@link InnerScoreDirector#expectShadowVariablesInCorrectState()} -
+     * true simulates a problem-change reset (shadows asserted already correct),
+     * false simulates a fresh solve start (shadows rebuilt from scratch).
+     */
+    private static <Solution_> InnerScoreDirector<Solution_, ?> resetOn(DefaultListVariableState<Solution_> state,
+            ListVariableDescriptor<Solution_> variableDescriptor, Solution_ solution,
+            boolean expectShadowVariablesInCorrectState) {
+        var scoreDirector = (InnerScoreDirector<Solution_, ?>) mock(InnerScoreDirector.class);
+        var valueRangeManager =
+                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
+        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
+        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        when(scoreDirector.expectShadowVariablesInCorrectState()).thenReturn(expectShadowVariablesInCorrectState);
+        state.resetWorkingSolution(scoreDirector);
+        return scoreDirector;
+    }
+
+    // ************************************************************************
+    // Initialization
+    // ************************************************************************
 
     @Test
     void initializeRoundTrip() {
@@ -123,6 +189,113 @@ class DefaultListVariableStateTest {
         assertThatThrownBy(() -> state.afterListElementUnassigned(scoreDirector, v1))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    // ************************************************************************
+    // Reset
+    // ************************************************************************
+
+    @Test
+    void resetClearsStaleShadowVariablesOfUnassignedElements() {
+        // TestdataListValue has the inverse relation and index shadows only, so the position map is kept.
+        var variableDescriptor = TestdataListEntity.buildVariableDescriptorForValueList();
+        var notifier = (Consumer<Object>) mock(Consumer.class);
+        var state = new DefaultListVariableState<>(variableDescriptor, notifier);
+        externalizeDeclaredShadowVariables(state, variableDescriptor);
+
+        var v1 = new TestdataListValue("1");
+        var v2 = new TestdataListValue("2");
+        var e1 = new TestdataListEntity("e1", v1);
+        var e2 = new TestdataListEntity("e2");
+        v2.setEntity(e2); // Stale, v2 is in no list.
+        v2.setIndex(0);
+
+        var solution = new TestdataListSolution();
+        solution.setEntityList(new ArrayList<>(List.of(e1, e2)));
+        solution.setValueList(List.of(v1, v2));
+        var scoreDirector = resetOn(state, variableDescriptor, solution);
+
+        assertSoftly(softly -> {
+            softly.assertThat(v1.getEntity()).isEqualTo(e1);
+            softly.assertThat(v1.getIndex()).isZero();
+            softly.assertThat(v2.getEntity()).isNull();
+            softly.assertThat(v2.getIndex()).isNull();
+            softly.assertThat(state.getUnassignedCount()).isEqualTo(1);
+        });
+        // The reset unassigns v2 once: each of its two shadow variables (inverse, index) changes and notifies once.
+        verify(scoreDirector, times(2)).beforeVariableChanged(any(), eq(v2));
+        verify(scoreDirector, times(2)).afterVariableChanged(any(), eq(v2));
+    }
+
+    @Test
+    void resetClearsStaleShadowVariablesOfUnassignedElementsWhenAllFourVariablesAreExternalized() {
+        // With all four shadow variables externalized, the reset keeps no position map.
+        var variableDescriptor = TestdataAllowsUnassignedValuesListEntity.buildVariableDescriptorForValueList();
+        var notifier = (Consumer<Object>) mock(Consumer.class);
+        var state = new DefaultListVariableState<>(variableDescriptor, notifier);
+        externalizeDeclaredShadowVariables(state, variableDescriptor);
+
+        var v1 = new TestdataAllowsUnassignedValuesListValue("1");
+        var v2 = new TestdataAllowsUnassignedValuesListValue("2");
+        var v3 = new TestdataAllowsUnassignedValuesListValue("3");
+        var e1 = new TestdataAllowsUnassignedValuesListEntity("e1", v1);
+        var e2 = new TestdataAllowsUnassignedValuesListEntity("e2");
+        v2.setEntity(e2); // Stale, v2 and v3 are in no list.
+        v2.setIndex(0);
+        v2.setNext(v3);
+        v3.setEntity(e2);
+        v3.setIndex(1);
+        v3.setPrevious(v2);
+
+        var solution = new TestdataAllowsUnassignedValuesListSolution();
+        solution.setEntityList(new ArrayList<>(List.of(e1, e2)));
+        solution.setValueList(List.of(v1, v2, v3));
+        resetOn(state, variableDescriptor, solution);
+
+        assertSoftly(softly -> {
+            softly.assertThat(v1.getEntity()).isEqualTo(e1);
+            softly.assertThat(v1.getIndex()).isZero();
+            for (var unassigned : List.of(v2, v3)) {
+                softly.assertThat(unassigned.getEntity()).isNull();
+                softly.assertThat(unassigned.getIndex()).isNull();
+                softly.assertThat(unassigned.getPrevious()).isNull();
+                softly.assertThat(unassigned.getNext()).isNull();
+            }
+            softly.assertThat(state.getUnassignedCount()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void resetClearsStaleShadowVariablesOfElementsOnlyInTheValueRange() {
+        // No entity collection holds the values, so only the value range can reach the unassigned ones.
+        var variableDescriptor = TestdataListValueRangeOnlySolution.buildVariableDescriptorForValueList();
+        var notifier = (Consumer<Object>) mock(Consumer.class);
+        var state = new DefaultListVariableState<>(variableDescriptor, notifier);
+        externalizeDeclaredShadowVariables(state, variableDescriptor);
+
+        var v1 = new TestdataListValue("1");
+        var v2 = new TestdataListValue("2");
+        var e1 = new TestdataListEntity("e1", v1);
+        var e2 = new TestdataListEntity("e2");
+        v2.setEntity(e2); // Stale, v2 is in no list.
+        v2.setIndex(0);
+
+        var solution = new TestdataListValueRangeOnlySolution();
+        solution.setEntityList(new ArrayList<>(List.of(e1, e2)));
+        solution.setValueList(List.of(v1, v2));
+        resetOn(state, variableDescriptor, solution);
+
+        assertSoftly(softly -> {
+            softly.assertThat(v1.getEntity()).isEqualTo(e1);
+            softly.assertThat(v1.getIndex()).isZero();
+            softly.assertThat(v2.getEntity()).isNull();
+            softly.assertThat(v2.getIndex()).isNull();
+            softly.assertThat(state.getUnassignedCount()).isEqualTo(1);
+        });
+    }
+
+    // ************************************************************************
+    // Inverse singleton
+    // ************************************************************************
 
     @Test
     void getInverseSingletonAgreesWithGetElementPosition() {
@@ -230,31 +403,9 @@ class DefaultListVariableStateTest {
         });
     }
 
-    /**
-     * Replicates {@code VariableSupport.linkShadowVariables()}'s wiring by hand: finds whichever of the four list shadow
-     * variable descriptors are declared on the value class and externalizes them.
-     * A value class with all four externalizes fully ({@code requiresPositionMap} becomes {@code false});
-     * one with fewer stays partially externalized ({@code requiresPositionMap} stays {@code true}).
-     */
-    private static <Solution_> void externalizeDeclaredShadowVariables(DefaultListVariableState<Solution_> state,
-            ListVariableDescriptor<Solution_> listVariableDescriptor) {
-        var valueEntityDescriptor = listVariableDescriptor.getEntityDescriptor().getSolutionDescriptor()
-                .findEntityDescriptor(listVariableDescriptor.getElementType());
-        for (var shadow : valueEntityDescriptor.getShadowVariableDescriptors()) {
-            switch (shadow) {
-                case IndexShadowVariableDescriptor<Solution_> d -> state.externalize(d);
-                case PreviousElementShadowVariableDescriptor<Solution_> d -> state.externalize(d);
-                case NextElementShadowVariableDescriptor<Solution_> d -> state.externalize(d);
-                default -> {
-                    // Not a list shadow variable this test cares about.
-                }
-            }
-        }
-        var inverseDescriptor = listVariableDescriptor.getInverseRelationShadowVariableDescriptor();
-        if (inverseDescriptor != null) {
-            state.externalize(inverseDescriptor);
-        }
-    }
+    // ************************************************************************
+    // Notifier
+    // ************************************************************************
 
     @Test
     void changeElementDoesNotRenotifyUnchangedElementWhenAllFourVariablesAreExternalized() {
@@ -371,33 +522,9 @@ class DefaultListVariableStateTest {
         verify(notifier).accept(v3);
     }
 
-    /**
-     * Builds a mock score director over the given solution and hands it to the supply,
-     * matching what the solver does before any element state is queried.
-     */
-    private static <Solution_> InnerScoreDirector<Solution_, ?> resetOn(DefaultListVariableState<Solution_> state,
-            ListVariableDescriptor<Solution_> variableDescriptor, Solution_ solution) {
-        return resetOn(state, variableDescriptor, solution, false);
-    }
-
-    /**
-     * As {@link #resetOn(DefaultListVariableState, ListVariableDescriptor, Object)},
-     * but with control over {@link InnerScoreDirector#expectShadowVariablesInCorrectState()} -
-     * true simulates a problem-change reset (shadows asserted already correct),
-     * false simulates a fresh solve start (shadows rebuilt from scratch).
-     */
-    private static <Solution_> InnerScoreDirector<Solution_, ?> resetOn(DefaultListVariableState<Solution_> state,
-            ListVariableDescriptor<Solution_> variableDescriptor, Solution_ solution,
-            boolean expectShadowVariablesInCorrectState) {
-        var scoreDirector = (InnerScoreDirector<Solution_, ?>) mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
-        when(scoreDirector.expectShadowVariablesInCorrectState()).thenReturn(expectShadowVariablesInCorrectState);
-        state.resetWorkingSolution(scoreDirector);
-        return scoreDirector;
-    }
+    // ************************************************************************
+    // Pinning
+    // ************************************************************************
 
     @Test
     void isPinnedFollowsThePinIndexBoundary() {

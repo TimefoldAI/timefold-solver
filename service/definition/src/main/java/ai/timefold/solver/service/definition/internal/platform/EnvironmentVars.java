@@ -31,12 +31,18 @@ public class EnvironmentVars {
      * Directory the solver worker collects execution-profile diagnostic artifacts into; its contents are zipped and
      * uploaded when the run finishes.
      */
-    public static final String ENV_TIMEFOLD_EXECUTION_PROFILE_DIR = "AI_TIMEFOLD_EXECUTION_PROFILE_DIR";
+    public static final String ENV_TIMEFOLD_EXECUTION_PROFILE_DIR = "TIMEFOLD_PLATFORM_EXECUTION_PROFILE_DIR";
 
     /**
      * Default value for {@link #ENV_TIMEFOLD_EXECUTION_PROFILE_DIR} when the variable is not set.
      */
     public static final String DEFAULT_EXECUTION_PROFILE_DIR = "/tmp/timefold-execution-artifacts";
+
+    /**
+     * Config property that switches on the maps client's distance matrix recorder. As an environment variable, it is
+     * the upper-cased property name with every non-alphanumeric character replaced by an underscore.
+     */
+    public static final String PROPERTY_MAP_SERVICE_RECORDING_ENABLED = "timefold.platform.map-service.recording.enabled";
 
     /**
      * Plan name that is being used to run the job
