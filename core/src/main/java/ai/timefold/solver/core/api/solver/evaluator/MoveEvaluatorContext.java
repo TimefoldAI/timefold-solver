@@ -63,7 +63,6 @@ public interface MoveEvaluatorContext<Solution_, Score_ extends Score<Score_>> {
      */
     Score_ getScore();
 
-
     /**
      * Returns the difference which the move makes to the score analysis:
      * the analysis of the working solution with the move applied,
