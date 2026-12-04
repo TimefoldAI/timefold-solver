@@ -22,7 +22,8 @@ public interface NearbyDistanceMeter<Moved_, Neighbor_> {
      * <p>
      * Distances can be asymmetrical: the distance from the moved item to the neighbor
      * often differs from the distance back.
-     * The solver asks for the other direction itself, where a move needs it.
+     * The solver asks for the other direction itself, where a move needs it,
+     * with the neighbor as the moved item.
      * <p>
      * The distance must not depend on the working solution.
      *

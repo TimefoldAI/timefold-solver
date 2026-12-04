@@ -8,8 +8,7 @@ package ai.timefold.solver.core.impl.heuristic.selector.common.nearby;
  * 3 transport types × 3 time slots give 9 matrices,
  * numbered for example {@code type * 3 + slot}.
  * Keep the number of matrices as small as possible.
- * Selection time grows with the number of matrices,
- * and the work and memory to build the lists of swap candidates grow with its square.
+ * Selection time and memory grow quickly with the number of matrices.
  * Add a property only when it changes which items are near each other,
  * not only how long the trips take.
  * <p>
