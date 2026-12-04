@@ -312,6 +312,9 @@ Specifically:
 - `ModelConvertor` and `ModelConvertorBase` moved to `ai.timefold.solver.service.definition.api.conversion`.
 - Demo data types moved to the preview API in `ai.timefold.solver.service.definition.preview.api.demo`.
 - `UserModel` was removed without a replacement.
+- `AbstractSimpleModel` was removed without a replacement.
+Implement `ModelInput`, `SolverModel` and `ModelOutput` directly,
+and declare the `@PlanningScore` field with its getter and setter in your `SolverModel` class.
 ====
 
 icon:info-circle[role=yellow,set=fas] Timefold Solver 2.9.0 moves phase-level `neighborhoodProviderClass` into the `neighborhoods` element
