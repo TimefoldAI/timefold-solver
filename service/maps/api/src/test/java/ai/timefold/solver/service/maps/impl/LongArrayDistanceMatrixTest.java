@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.function.DoubleFunction;
 
@@ -324,6 +325,46 @@ public class LongArrayDistanceMatrixTest {
                 .hasMessageContaining("expectedLocationCount (" + locationCount
                         + ") is too large; maximum expectedLocationCount is "
                         + LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + ".");
+    }
+
+    @Test
+    void bulkWriterKeepsTheMatrixUnchangedWhenItRejectsTheLocations() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        Location a = new Location(0.0, 1.0);
+        distanceMatrix.put(a, a, 5L);
+        // The origins fit, but the origins and the destinations together do not.
+        List<Location> origins = new ArrayList<>(LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT);
+        origins.add(a);
+        for (int i = 1; i < LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT; i++) {
+            origins.add(new Location(i * 0.001, 0.0));
+        }
+        List<Location> destinations = List.of(a, new Location(0.0, 0.5));
+
+        assertThatCode(() -> distanceMatrix.bulkWriter(origins, destinations))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("expectedLocationCount (" + (LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + 1)
+                        + ") is too large; maximum expectedLocationCount is "
+                        + LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + ".");
+        assertThat(distanceMatrix.getLocationToId()).containsOnlyKeys(a);
+        assertThat(distanceMatrix.getNumberOfOriginLocations()).isEqualTo(1);
+        assertThat(distanceMatrix.getNumberOfDestinationLocations()).isEqualTo(1);
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(List.of(a), List.of(a));
+        writer.put(0, 0, 7L);
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(7L);
+    }
+
+    @Test
+    void bulkWriterAcceptsALinkedList() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        List<Location> locations = new LinkedList<>(List.of(new Location(0.0, 1.0), new Location(1.0, 0.0)));
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(locations, locations);
+        writer.put(0, 1, 3L);
+        writer.put(1, 0, 4L);
+
+        assertThat(distanceMatrix.get(locations.get(0), locations.get(1))).isEqualTo(3L);
+        assertThat(distanceMatrix.get(locations.get(1), locations.get(0))).isEqualTo(4L);
     }
 
     @Test
