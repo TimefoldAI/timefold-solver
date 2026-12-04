@@ -3,7 +3,9 @@ package ai.timefold.solver.service.maps.impl;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import ai.timefold.solver.service.maps.api.IndexableDistanceMatrix;
@@ -137,16 +139,14 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         short toLocationShortId = getShortId(toLocation);
 
         // conversion to unsigned int makes short sufficient for addressing MAXIMUM_LOCATION_COUNT locations
-        int fromLocationId = Short.toUnsignedInt(fromLocationShortId);
-        int toLocationId = Short.toUnsignedInt(toLocationShortId);
-        int offset = 0;
+        return getBucketIndex(Short.toUnsignedInt(fromLocationShortId), Short.toUnsignedInt(toLocationShortId));
+    }
+
+    private static int getBucketIndex(int fromLocationId, int toLocationId) {
         if (fromLocationId > toLocationId) {
-            offset = 1;
-            int temp = fromLocationId;
-            fromLocationId = toLocationId;
-            toLocationId = temp;
+            return 2 * getIndex(toLocationId, fromLocationId) + 1;
         }
-        return 2 * getIndex(fromLocationId, toLocationId) + offset;
+        return 2 * getIndex(fromLocationId, toLocationId);
     }
 
     private short getShortId(Location location) {
@@ -211,6 +211,56 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         distanceBuckets[index] = distance;
     }
 
+    /**
+     * Returns a writer that puts distances by the position of the locations in the given lists.
+     * It looks up the locations only in this call, not once per distance, so it is faster than
+     * {@link #put(Location, Location, long)} when it fills many distances, for example a full matrix.
+     * The given locations count as origins and destinations from this call on.
+     *
+     * @param origins The from-locations. The origin index of {@link BulkWriter#put(int, int, long)} is a position in
+     *        this list.
+     * @param destinations The to-locations. The destination index of {@link BulkWriter#put(int, int, long)} is a
+     *        position in this list.
+     * @throws IllegalArgumentException If the matrix would have more than {@link #MAXIMUM_LOCATION_COUNT} locations.
+     *         The matrix does not change.
+     */
+    public BulkWriter bulkWriter(List<Location> origins, List<Location> destinations) {
+        Objects.requireNonNull(origins, "origins");
+        Objects.requireNonNull(destinations, "destinations");
+        assertValidSize(locationToId.size() + countNewLocations(origins, destinations));
+        var originIds = registerLocations(origins, originLocationsID);
+        var destinationIds = registerLocations(destinations, destLocationsID);
+        int locationCount = Short.toUnsignedInt(idGenerator);
+        int arraySize = locationCount + 1;
+        if (arraySize * arraySize > distanceBuckets.length) {
+            resize(locationCount);
+        }
+        return new BulkWriter(originIds, destinationIds);
+    }
+
+    private int countNewLocations(List<Location> origins, List<Location> destinations) {
+        var newLocations = new HashSet<Location>();
+        for (var locations : List.of(origins, destinations)) {
+            for (var location : locations) {
+                if (location.getIndex(this) == EMPTY_INDEX && !locationToId.containsKey(location)) {
+                    newLocations.add(location);
+                }
+            }
+        }
+        return newLocations.size();
+    }
+
+    private int[] registerLocations(List<Location> locations, Set<Short> registeredIds) {
+        var ids = new int[locations.size()];
+        int i = 0;
+        for (var location : locations) {
+            short id = getShortId(location);
+            registeredIds.add(id);
+            ids[i++] = Short.toUnsignedInt(id);
+        }
+        return ids;
+    }
+
     @Override
     public int getNumberOfOriginLocations() {
         return originLocationsID.size();
@@ -233,5 +283,26 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
 
     public Map<Location, Short> getLocationToId() {
         return locationToId;
+    }
+
+    /**
+     * Puts distances by the position of the locations in the lists given to {@link #bulkWriter(List, List)}.
+     */
+    public final class BulkWriter {
+        private final int[] originIds;
+        private final int[] destinationIds;
+
+        private BulkWriter(int[] originIds, int[] destinationIds) {
+            this.originIds = originIds;
+            this.destinationIds = destinationIds;
+        }
+
+        /**
+         * Records the distance from the origin at originIndex to the destination at destinationIndex,
+         * replacing the prior recorded distance if there was one.
+         */
+        public void put(int originIndex, int destinationIndex, long distance) {
+            distanceBuckets[getBucketIndex(originIds[originIndex], destinationIds[destinationIndex])] = distance;
+        }
     }
 }

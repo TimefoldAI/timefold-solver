@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.ArrayList;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.function.DoubleFunction;
 
@@ -209,6 +210,161 @@ public class LongArrayDistanceMatrixTest {
             }
             firstIndex++;
         }
+    }
+
+    @Test
+    void bulkWriterPutsByPositionInTheLocationLists() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(4);
+        List<Location> locations = List.of(new Location(0.0, 1.0), new Location(1.0, 0.0),
+                new Location(0.25, 0.75), new Location(0.75, 0.5));
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(locations, locations);
+        for (int from = 0; from < locations.size(); from++) {
+            for (int to = 0; to < locations.size(); to++) {
+                writer.put(from, to, 10L * from + to);
+            }
+        }
+
+        for (int from = 0; from < locations.size(); from++) {
+            for (int to = 0; to < locations.size(); to++) {
+                assertThat(distanceMatrix.get(locations.get(from), locations.get(to)))
+                        .withFailMessage("Incorrect get value for index (" + from + ", " + to + ")")
+                        .isEqualTo(10L * from + to);
+            }
+        }
+        assertThat(distanceMatrix.getNumberOfOriginLocations()).isEqualTo(4);
+        assertThat(distanceMatrix.getNumberOfDestinationLocations()).isEqualTo(4);
+    }
+
+    @Test
+    void bulkWriterWritesABlockAndKeepsTheOtherDistances() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(4);
+        Location a = new Location(0.0, 1.0);
+        Location b = new Location(1.0, 0.0);
+        Location c = new Location(0.25, 0.75);
+        Location d = new Location(0.75, 0.5);
+        for (Location from : List.of(a, b, c, d)) {
+            for (Location to : List.of(a, b, c, d)) {
+                distanceMatrix.put(from, to, 1L);
+            }
+        }
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(List.of(c, d), List.of(a, b, c));
+        writer.put(0, 0, 20L);
+        writer.put(1, 2, 32L);
+
+        assertThat(distanceMatrix.get(c, a)).isEqualTo(20L);
+        assertThat(distanceMatrix.get(d, c)).isEqualTo(32L);
+        assertThat(distanceMatrix.get(a, c)).isEqualTo(1L);
+        assertThat(distanceMatrix.get(c, d)).isEqualTo(1L);
+        assertThat(distanceMatrix.get(d, a)).isEqualTo(1L);
+    }
+
+    @Test
+    void bulkWriterResizesForNewLocations() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        List<Location> locations = new ArrayList<>(1000);
+        for (int i = 0; i < 1000; i++) {
+            locations.add(new Location(i * 0.01, i * 0.02));
+        }
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(locations, locations);
+        for (int from = 0; from < locations.size(); from++) {
+            for (int to = 0; to < locations.size(); to++) {
+                writer.put(from, to, 1000L * from + to);
+            }
+        }
+
+        for (int from = 0; from < locations.size(); from++) {
+            for (int to = 0; to < locations.size(); to++) {
+                assertThat(distanceMatrix.get(locations.get(from), locations.get(to)))
+                        .withFailMessage("Incorrect get value for index (" + from + ", " + to + ")")
+                        .isEqualTo(1000L * from + to);
+            }
+        }
+    }
+
+    @Test
+    void bulkWriterFindsTheLocationsThatPutRegistered() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
+        distanceMatrix.put(new Location(0.0, 1.0), new Location(1.0, 0.0), 7L);
+        Location a = new Location(0.0, 1.0);
+        Location b = new Location(1.0, 0.0);
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(List.of(b, a), List.of(a));
+        writer.put(0, 0, 9L);
+
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
+        assertThat(distanceMatrix.get(b, a)).isEqualTo(9L);
+        assertThat(distanceMatrix.getNumberOfOriginLocations()).isEqualTo(2);
+        assertThat(distanceMatrix.getNumberOfDestinationLocations()).isEqualTo(2);
+    }
+
+    @Test
+    void bulkWriterRejectsNullLocationLists() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        assertThatCode(() -> distanceMatrix.bulkWriter(null, List.of()))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("origins");
+        assertThatCode(() -> distanceMatrix.bulkWriter(List.of(), null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("destinations");
+    }
+
+    @Test
+    void bulkWriterRejectsMoreLocationsThanTheMaximum() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        int locationCount = LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + 1;
+        List<Location> locations = new ArrayList<>(locationCount);
+        for (int i = 0; i < locationCount; i++) {
+            locations.add(new Location(i * 0.001, 0.0));
+        }
+
+        assertThatCode(() -> distanceMatrix.bulkWriter(locations, List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("expectedLocationCount (" + locationCount
+                        + ") is too large; maximum expectedLocationCount is "
+                        + LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + ".");
+    }
+
+    @Test
+    void bulkWriterKeepsTheMatrixUnchangedWhenItRejectsTheLocations() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        Location a = new Location(0.0, 1.0);
+        distanceMatrix.put(a, a, 5L);
+        // The origins fit, but the origins and the destinations together do not.
+        List<Location> origins = new ArrayList<>(LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT);
+        origins.add(a);
+        for (int i = 1; i < LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT; i++) {
+            origins.add(new Location(i * 0.001, 0.0));
+        }
+        List<Location> destinations = List.of(a, new Location(0.0, 0.5));
+
+        assertThatCode(() -> distanceMatrix.bulkWriter(origins, destinations))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("expectedLocationCount (" + (LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + 1)
+                        + ") is too large; maximum expectedLocationCount is "
+                        + LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + ".");
+        assertThat(distanceMatrix.getLocationToId()).containsOnlyKeys(a);
+        assertThat(distanceMatrix.getNumberOfOriginLocations()).isEqualTo(1);
+        assertThat(distanceMatrix.getNumberOfDestinationLocations()).isEqualTo(1);
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(List.of(a), List.of(a));
+        writer.put(0, 0, 7L);
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(7L);
+    }
+
+    @Test
+    void bulkWriterAcceptsALinkedList() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        List<Location> locations = new LinkedList<>(List.of(new Location(0.0, 1.0), new Location(1.0, 0.0)));
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(locations, locations);
+        writer.put(0, 1, 3L);
+        writer.put(1, 0, 4L);
+
+        assertThat(distanceMatrix.get(locations.get(0), locations.get(1))).isEqualTo(3L);
+        assertThat(distanceMatrix.get(locations.get(1), locations.get(0))).isEqualTo(4L);
     }
 
     @Test
