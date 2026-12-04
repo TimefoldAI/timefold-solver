@@ -11,7 +11,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 @NullMarked
-public record VariableUpdaterInfo<Solution_>(
+public record DefaultVariableUpdater<Solution_>(
         VariableMetaModel<Solution_, ?, ?> id,
         int groupId,
         DeclarativeShadowVariableDescriptor<Solution_> variableDescriptor,
@@ -20,7 +20,7 @@ public record VariableUpdaterInfo<Solution_>(
         BiFunction<@Nullable Solution_, Object, Object> calculator,
         Object @Nullable [] groupEntities) implements VariableUpdater<Solution_> {
 
-    public VariableUpdaterInfo(VariableMetaModel<Solution_, ?, ?> id,
+    public DefaultVariableUpdater(VariableMetaModel<Solution_, ?, ?> id,
             int groupId,
             DeclarativeShadowVariableDescriptor<Solution_> variableDescriptor,
             EntityConsistencyState<Solution_, Object> entityConsistencyState,
@@ -33,7 +33,7 @@ public record VariableUpdaterInfo<Solution_>(
                 null);
     }
 
-    public VariableUpdaterInfo(DeclarativeShadowVariableDescriptor<Solution_> variableDescriptor,
+    public DefaultVariableUpdater(DeclarativeShadowVariableDescriptor<Solution_> variableDescriptor,
             DefaultShadowVariableSessionFactory.GraphDescriptor<Solution_> graphDescriptor,
             int groupId) {
         this(variableDescriptor.getVariableMetaModel(),
@@ -45,8 +45,8 @@ public record VariableUpdaterInfo<Solution_>(
                 variableDescriptor.getCalculator());
     }
 
-    public VariableUpdaterInfo<Solution_> withGroupEntities(Object[] groupEntities) {
-        return new VariableUpdaterInfo<>(id, groupId, variableDescriptor, entityConsistencyState, memberAccessor,
+    public DefaultVariableUpdater<Solution_> withGroupEntities(Object[] groupEntities) {
+        return new DefaultVariableUpdater<>(id, groupId, variableDescriptor, entityConsistencyState, memberAccessor,
                 calculator, groupEntities);
     }
 
@@ -86,7 +86,7 @@ public record VariableUpdaterInfo<Solution_>(
 
     @Override
     public boolean equals(Object o) {
-        if (!(o instanceof VariableUpdaterInfo<?> that))
+        if (!(o instanceof DefaultVariableUpdater<?> that))
             return false;
         return groupId == that.groupId && Objects.equals(id, that.id);
     }

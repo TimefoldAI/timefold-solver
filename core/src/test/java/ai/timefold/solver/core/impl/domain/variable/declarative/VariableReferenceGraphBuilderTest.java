@@ -22,13 +22,13 @@ class VariableReferenceGraphBuilderTest {
 
     private int nextGroupId = 0;
 
-    private <Solution_> VariableUpdaterInfo<Solution_> updaterOf(SolutionDescriptor<Solution_> solutionDescriptor,
+    private <Solution_> DefaultVariableUpdater<Solution_> updaterOf(SolutionDescriptor<Solution_> solutionDescriptor,
             String variableName) {
         var descriptor = solutionDescriptor.getDeclarativeShadowVariableDescriptors().stream()
                 .filter(variable -> variable.getVariableName().equals(variableName))
                 .findFirst()
                 .orElseThrow();
-        return new VariableUpdaterInfo<>(
+        return new DefaultVariableUpdater<>(
                 descriptor.getVariableMetaModel(),
                 nextGroupId++,
                 descriptor,
@@ -38,12 +38,12 @@ class VariableReferenceGraphBuilderTest {
                 descriptor.getCalculator());
     }
 
-    private VariableUpdaterInfo<TestdataDependencySolution> sharedUpdaterOf(String variableName, Object... entities) {
+    private DefaultVariableUpdater<TestdataDependencySolution> sharedUpdaterOf(String variableName, Object... entities) {
         var descriptor = SOLUTION_DESCRIPTOR.getDeclarativeShadowVariableDescriptors().stream()
                 .filter(variable -> variable.getVariableName().equals(variableName))
                 .findFirst()
                 .orElseThrow();
-        return new VariableUpdaterInfo<>(
+        return new DefaultVariableUpdater<>(
                 descriptor.getVariableMetaModel(),
                 nextGroupId++,
                 descriptor,

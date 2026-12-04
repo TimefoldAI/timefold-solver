@@ -441,14 +441,14 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         // One shared updater per non-null alignment key, created by the first
         // member entity in iteration order; all members update through it.
         var alignmentKeyToSharedUpdater =
-                new HashMap<DeclarativeShadowVariableDescriptor<Solution_>, Map<Object, VariableUpdaterInfo<Solution_>>>();
+                new HashMap<DeclarativeShadowVariableDescriptor<Solution_>, Map<Object, DefaultVariableUpdater<Solution_>>>();
         var shadowToAlignmentKeyToAlignedEntities =
                 new HashMap<DeclarativeShadowVariableDescriptor<Solution_>, AlignedEntitiesCache>();
         for (var entity : graphDescriptor.entities()) {
             for (var declarativeShadowVariableDescriptor : declarativeShadowVariableDescriptors) {
                 var entityClass = declarativeShadowVariableDescriptor.getEntityDescriptor().getEntityClass();
                 if (entityClass.isInstance(entity)) {
-                    var updater = new VariableUpdaterInfo<>(
+                    var updater = new DefaultVariableUpdater<>(
                             declarativeShadowVariableDescriptor,
                             graphDescriptor,
                             nextGroupId);

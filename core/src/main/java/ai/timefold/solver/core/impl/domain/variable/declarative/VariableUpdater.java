@@ -9,13 +9,13 @@ import org.jspecify.annotations.Nullable;
  * Updates the shadow variables of a {@link GraphNode} when the node is processed
  * by {@link AffectedEntitiesUpdater}.
  * <p>
- * A node usually carries one {@link VariableUpdaterInfo} per declarative shadow variable,
+ * A node usually carries one {@link DefaultVariableUpdater} per declarative shadow variable,
  * which recomputes a single value for a single entity (or an aligned group of entities).
  * A {@link ListChainUpdater} instead updates a whole planning list variable's
  * elements, whose values differ per element and whose set changes during solving.
  */
 @NullMarked
-public sealed interface VariableUpdater<Solution_> permits VariableUpdaterInfo, ListChainUpdater {
+public sealed interface VariableUpdater<Solution_> permits DefaultVariableUpdater, ListChainUpdater {
 
     /**
      * Identifies the node in {@link AbstractVariableReferenceGraph} lookups

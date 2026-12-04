@@ -37,7 +37,7 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
     // A previous element parent orders the chain as the list; a next element parent reverses it.
     private final boolean isChainInListOrder;
     private final EntityConsistencyState<Solution_, Object> listEntityConsistencyState;
-    private final VariableUpdaterInfo<Solution_>[] elementUpdaters;
+    private final DefaultVariableUpdater<Solution_>[] elementUpdaters;
     // The list entity's declarative variables its elements read through their inverse.
     private final VariableDescriptor<Solution_>[] preChainVariableDescriptors;
     private final boolean canTerminateEarly;
@@ -63,10 +63,10 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
         this.canTerminateEarly = canTerminateEarly;
         this.listEntityToChainStateMap = new IdentityHashMap<>();
 
-        this.elementUpdaters = new VariableUpdaterInfo[sortedElementDescriptorList.size()];
+        this.elementUpdaters = new DefaultVariableUpdater[sortedElementDescriptorList.size()];
         var updaterId = 0;
         for (var descriptor : sortedElementDescriptorList) {
-            elementUpdaters[updaterId] = new VariableUpdaterInfo<>(
+            elementUpdaters[updaterId] = new DefaultVariableUpdater<>(
                     descriptor.getVariableMetaModel(), updaterId, descriptor, elementConsistencyState,
                     descriptor.getMemberAccessor(), descriptor.getCalculator());
             updaterId++;
