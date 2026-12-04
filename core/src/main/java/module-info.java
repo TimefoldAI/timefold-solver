@@ -117,6 +117,7 @@ module ai.timefold.solver.core {
             to ai.timefold.solver.jackson, ai.timefold.solver.jaxb, ai.timefold.solver.benchmark,
             ai.timefold.solver.quarkus, ai.timefold.solver.quarkus.jackson,
             ai.timefold.solver.enterprise.core;
+    exports ai.timefold.solver.core.impl.domain.variable.violation to ai.timefold.solver.enterprise.core;
     exports ai.timefold.solver.core.impl.heuristic.move
             to ai.timefold.solver.benchmark, ai.timefold.solver.enterprise.core;
     exports ai.timefold.solver.core.impl.heuristic.selector to ai.timefold.solver.jackson, ai.timefold.solver.benchmark,

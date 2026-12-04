@@ -7,11 +7,13 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.ConstraintRef;
+import ai.timefold.solver.core.api.solver.RecommendationContext;
 import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
@@ -57,6 +59,7 @@ import ai.timefold.solver.core.impl.solver.termination.SolverTermination;
 import ai.timefold.solver.core.impl.util.SolverVersionUtils;
 import ai.timefold.solver.core.preview.api.domain.metamodel.PlanningSolutionMetaModel;
 import ai.timefold.solver.core.preview.api.domain.solution.diff.PlanningSolutionDiff;
+import ai.timefold.solver.core.preview.api.move.Move;
 
 import org.jspecify.annotations.Nullable;
 
@@ -260,6 +263,20 @@ public interface TimefoldSolverEnterpriseService {
     <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_> buildMoveEvaluator(
             ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory, Solution_ solution,
             @Nullable ScoreAnalysisFetchPolicy fetchPolicy);
+
+    /**
+     * Implements {@code SolutionManager.recommendAssignment(moves, solution, propositionFunction, fetchPolicy)}:
+     * evaluates each move directly on the solution, without cloning it or rebasing the moves,
+     * and returns the recommendations sorted.
+     * When it returns, the planning variables, shadow variables and score of the solution are as they were before.
+     *
+     * @throws InconsistentSolutionException if the solution is structurally flawed
+     */
+    <Solution_, Score_ extends Score<Score_>, Proposition_> List<RecommendedAssignment<Proposition_, Score_>>
+            recommendAssignment(ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory,
+                    Iterable<? extends Move<Solution_>> moves, Solution_ solution,
+                    Function<RecommendationContext<Solution_, Score_>, @Nullable Proposition_> propositionFunction,
+                    ScoreAnalysisFetchPolicy fetchPolicy);
 
     enum Feature {
         MULTITHREADED_SOLVING("Multi-threaded solving", "remove moveThreadCount from solver configuration"),

@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Represents the result of the Assignment Recommendation API,
- * see {@link SolutionManager#recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)}.
+ * see {@link SolutionManager#recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)}
+ * and {@link SolutionManager#recommendAssignment(Iterable, Object, Function, ScoreAnalysisFetchPolicy)}.
  *
  * <p>
  * In order to be fully serializable to JSON, propositions must be fully serializable to JSON.
@@ -42,8 +43,7 @@ public interface RecommendedAssignment<Proposition_, Score_ extends Score<Score_
      * Difference between the original score and the score of the solution with the recommendation applied.
      *
      * <p>
-     * If {@link SolutionManager#recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)} was called with
-     * {@link ScoreAnalysisFetchPolicy#FETCH_ALL},
+     * If the recommendation method was called with {@link ScoreAnalysisFetchPolicy#FETCH_ALL},
      * the analysis will include {@link MatchAnalysis constraint matches}
      * inside its {@link ConstraintAnalysis constraint analysis};
      * otherwise it will not.
