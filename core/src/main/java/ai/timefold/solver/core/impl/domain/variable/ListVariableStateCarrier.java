@@ -189,24 +189,34 @@ final class ListVariableStateCarrier<Solution_> {
         }
     }
 
-    public boolean changeElement(Object entity, List<Object> elements, int index) {
+    /**
+     * @param checkPrevious false if the previous element cannot have changed
+     * @param checkNext false if the next element cannot have changed
+     * @return true if the position of the element changed
+     */
+    public boolean changeElement(Object entity, List<Object> elements, int index, boolean checkPrevious,
+            boolean checkNext) {
         var element = elements.get(index);
         var difference = processElementPosition(entity, element, index);
         var elementUpdateSent = false;
         if (difference.indexChanged && externalizedIndexProcessor != null) {
-            elementUpdateSent = externalizedIndexProcessor.changeElement(scoreDirector, element, index);
+            // On the same entity, the stored index is the shadow value, so it is set without reading it again.
+            // A new entity may keep its index, so that case still compares.
+            elementUpdateSent =
+                    difference.entityChanged ? externalizedIndexProcessor.changeElement(scoreDirector, element, index)
+                            : externalizedIndexProcessor.setIndex(scoreDirector, element, index);
         }
         if (difference.entityChanged && externalizedInverseProcessor != null) {
-            elementUpdateSent = externalizedInverseProcessor.changeElement(scoreDirector, entity, element) || elementUpdateSent;
+            elementUpdateSent = externalizedInverseProcessor.setInverse(scoreDirector, entity, element) || elementUpdateSent;
         }
         // Next and previous still might have changed,
         // even if the index and entity did not.
         // Those are based on what happened elsewhere in the list.
-        if (externalizedPreviousElementProcessor != null) {
+        if (checkPrevious && externalizedPreviousElementProcessor != null) {
             elementUpdateSent = externalizedPreviousElementProcessor.setElement(scoreDirector, elements, element, index)
                     || elementUpdateSent;
         }
-        if (externalizedNextElementProcessor != null) {
+        if (checkNext && externalizedNextElementProcessor != null) {
             elementUpdateSent =
                     externalizedNextElementProcessor.setElement(scoreDirector, elements, element, index) || elementUpdateSent;
         }

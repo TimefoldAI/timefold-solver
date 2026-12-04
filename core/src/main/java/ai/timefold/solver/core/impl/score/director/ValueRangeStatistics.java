@@ -11,7 +11,6 @@ import ai.timefold.solver.core.impl.domain.solution.descriptor.ProblemScaleTrack
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
 import ai.timefold.solver.core.impl.util.MathUtils;
 import ai.timefold.solver.core.impl.util.MutableInt;
 import ai.timefold.solver.core.impl.util.MutableLong;
@@ -28,13 +27,14 @@ final class ValueRangeStatistics<Solution_> {
     private @Nullable SolutionInitializationStatistics cachedInitializationStatistics = null;
     private @Nullable ProblemSizeStatistics cachedProblemSizeStatistics = null;
 
-    // Negative if not calculated, non-negative if cached
     private long cachedApproximateValueCount = -1L;
     // Indexed by global variable ordinal; value ranges from the solution only.
     private long @Nullable [] solutionValueCountArray;
     // Indexed by entity ordinal, then by position in the entity's genuine variable list; value ranges from the entity only.
-    private long @Nullable [][] entityValueCountArray;
-    private long @Nullable [] cachedEntityCountByEntityOrdinal;
+    private long @Nullable [][] entityValueCountMatrix;
+    // Indexed by entity ordinal; genuine entities only, including the pinned ones.
+    private long @Nullable [] cachedEntityCountArray;
+    // Negative if the problem size statistics are not calculated, non-negative if cached.
     private double cachedProblemScale = -1.0;
 
     ValueRangeStatistics(ValueRangeManager<Solution_> valueRangeManager, SolutionDescriptor<Solution_> solutionDescriptor,
@@ -45,12 +45,8 @@ final class ValueRangeStatistics<Solution_> {
                 "Impossible state: initialization statistics requested before the working solution is known.");
     }
 
-    Solution_ getSolution() {
-        return solution;
-    }
-
-    SolutionInitializationStatistics computeInitializationStatistics(@Nullable Consumer<Object> finisher, boolean useCache) {
-        if (useCache && cachedInitializationStatistics != null) {
+    SolutionInitializationStatistics computeInitializationStatistics(@Nullable Consumer<Object> finisher) {
+        if (cachedInitializationStatistics != null) {
             return cachedInitializationStatistics;
         }
         /*
@@ -58,41 +54,69 @@ final class ValueRangeStatistics<Solution_> {
          * so we calculate them all in a single pass over the entities.
          * This is an important performance improvement,
          * as there are potentially thousands of entities.
+         * The problem size statistics are only computed when requested,
+         * as they require the size of every entity's value range.
          */
         var uninitializedEntityCount = new MutableInt();
         var uninitializedVariableCount = new MutableInt();
-        var unassignedValueCount = new MutableInt();
-        var notInAnyListValueCount = new MutableInt();
+        var assignedListValueCount = new MutableInt();
         var genuineEntityCount = new MutableInt();
         var shadowEntityCount = new MutableInt();
-        var approximateValueCount = new MutableLong();
+        var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
+        solutionDescriptor.visitAllEntities(solution, entity -> {
+            var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
+            if (entityDescriptor.isGenuine()) {
+                genuineEntityCount.increment();
+                var uninitializedVariableCountForEntity = entityDescriptor.countUninitializedVariables(entity);
+                if (uninitializedVariableCountForEntity > 0) {
+                    uninitializedEntityCount.increment();
+                    uninitializedVariableCount.add(uninitializedVariableCountForEntity);
+                }
+            } else {
+                shadowEntityCount.increment();
+            }
+            if (finisher != null) {
+                finisher.accept(entity);
+            }
+            if (entityDescriptor.hasAnyListVariables()
+                    && Objects.requireNonNull(listVariableDescriptor).getEntityDescriptor().matchesEntity(entity)) {
+                assignedListValueCount.add(listVariableDescriptor.getListSize(entity));
+            }
+            // Duplicates are not detected when the list variable allows unassigned values.
+        });
+        var unassignedValueCount = 0;
+        if (listVariableDescriptor != null && !listVariableDescriptor.allowsUnassignedValues()) {
+            // Every possibly unassigned element in the list variable, minus the assigned elements.
+            unassignedValueCount = (int) valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor())
+                    - assignedListValueCount.intValue();
+        }
+        var statistics = new SolutionInitializationStatistics(genuineEntityCount.intValue(), shadowEntityCount.intValue(),
+                uninitializedEntityCount.intValue(), uninitializedVariableCount.intValue(), unassignedValueCount,
+                assignedListValueCount.intValue());
+        this.cachedInitializationStatistics = statistics;
+        return statistics;
+    }
+
+    private void computeProblemSizeStatistics() {
+        var approximateValueCount = new MutableLong(0L);
         var maxValueRangeSize = new MutableLong(0L);
 
         var entityDescriptorCount = solutionDescriptor.getEntityDescriptors().size();
-        this.cachedEntityCountByEntityOrdinal = new long[entityDescriptorCount];
-        this.solutionValueCountArray = new long[solutionDescriptor.getVariableDescriptorCount()];
-
-        var entityDescriptorList = solutionDescriptor.getEntityDescriptors();
-        this.entityValueCountArray = new long[entityDescriptorCount][];
-        for (var entityDescriptor : entityDescriptorList) {
-            entityValueCountArray[entityDescriptor.getOrdinal()] =
+        var entityCountArray = new long[entityDescriptorCount];
+        var valueCountArray = new long[solutionDescriptor.getVariableDescriptorCount()];
+        var entityVariableCountMatrix = new long[entityDescriptorCount][];
+        for (var entityDescriptor : solutionDescriptor.getEntityDescriptors()) {
+            entityVariableCountMatrix[entityDescriptor.getOrdinal()] =
                     new long[entityDescriptor.getGenuineVariableDescriptorList().size()];
         }
 
         var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
         if (listVariableDescriptor != null) {
-            var countOnSolution =
-                    (int) valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor(), solution);
-            notInAnyListValueCount.add(countOnSolution);
+            var countOnSolution = valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor());
             maxValueRangeSize.setValue(countOnSolution);
             if (listVariableDescriptor.canExtractValueRangeFromSolution()) {
                 approximateValueCount.add(countOnSolution);
-                solutionValueCountArray[listVariableDescriptor.getGlobalOrdinal()] += countOnSolution;
-            }
-            if (!listVariableDescriptor.allowsUnassignedValues()) {
-                // We count every possibly unassigned element in every list variable.
-                // And later we subtract the assigned elements.
-                unassignedValueCount.add(countOnSolution);
+                valueCountArray[listVariableDescriptor.getGlobalOrdinal()] += countOnSolution;
             }
         }
 
@@ -100,9 +124,9 @@ final class ValueRangeStatistics<Solution_> {
             for (var genuineVariable : entityDescriptor.getDeclaredGenuineVariableDescriptors()) {
                 if (genuineVariable instanceof BasicVariableDescriptor<Solution_> basicVariable
                         && basicVariable.canExtractValueRangeFromSolution()) {
-                    var countOnSolution = valueRangeManager.countOnSolution(basicVariable.getValueRangeDescriptor(), solution);
+                    var countOnSolution = valueRangeManager.countOnSolution(basicVariable.getValueRangeDescriptor());
                     approximateValueCount.add(countOnSolution);
-                    solutionValueCountArray[basicVariable.getGlobalOrdinal()] += countOnSolution;
+                    valueCountArray[basicVariable.getGlobalOrdinal()] += countOnSolution;
                     if (maxValueRangeSize.longValue() < countOnSolution) {
                         maxValueRangeSize.setValue(countOnSolution);
                     }
@@ -117,50 +141,40 @@ final class ValueRangeStatistics<Solution_> {
             var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
             if (entityDescriptor.isGenuine()) {
                 // This count include immovable entities; problem scale ignores immovable entities
-                genuineEntityCount.increment();
-                cachedEntityCountByEntityOrdinal[entityDescriptor.getOrdinal()]++;
-                var uninitializedVariableCountForEntity = entityDescriptor.countUninitializedVariables(entity);
-                if (uninitializedVariableCountForEntity > 0) {
-                    uninitializedEntityCount.increment();
-                    uninitializedVariableCount.add(uninitializedVariableCountForEntity);
-                }
-                processProblemScale(valueRangeManager, entityDescriptor, entity, problemScaleTracker);
-            } else {
-                shadowEntityCount.increment();
+                entityCountArray[entityDescriptor.getOrdinal()]++;
             }
-            if (finisher != null) {
-                finisher.accept(entity);
-            }
-
             var genuineVariableList = entityDescriptor.getGenuineVariableDescriptorList();
-            var entityValueCountRow = entityValueCountArray[entityDescriptor.getOrdinal()];
+            var entityValueCountRow = entityVariableCountMatrix[entityDescriptor.getOrdinal()];
             for (var i = 0; i < genuineVariableList.size(); i++) {
                 var genuineVariable = genuineVariableList.get(i);
-                if (!genuineVariable.canExtractValueRangeFromSolution()) {
-                    var rangeValueCount = valueRangeManager.countOnEntity(genuineVariable.getValueRangeDescriptor(), entity);
+                var valueRangeDescriptor = genuineVariable.getValueRangeDescriptor();
+                // The list variable's problem scale comes from the tracker's list statistics, not from here.
+                var addsProblemScale = genuineVariable instanceof BasicVariableDescriptor<Solution_>
+                        && entityDescriptor.isMovable(solution, entity);
+                if (genuineVariable.canExtractValueRangeFromSolution()) {
+                    if (addsProblemScale) {
+                        // Counted once before this loop; this reads the cached value range.
+                        problemScaleTracker.addBasicProblemScale(valueRangeManager.countOnSolution(valueRangeDescriptor));
+                    }
+                } else {
+                    // Counted once per entity, for both the value count and the problem scale.
+                    // The problem scale builds the reachable values from every entity's value range,
+                    // so a list variable builds and caches the value range instead to be reused later.
+                    var rangeValueCount = genuineVariable instanceof ListVariableDescriptor<Solution_>
+                            ? valueRangeManager.getFromEntity(valueRangeDescriptor, entity).getSize()
+                            : valueRangeManager.countOnEntity(valueRangeDescriptor, entity);
                     approximateValueCount.add(rangeValueCount);
                     entityValueCountRow[i] += rangeValueCount;
+                    if (addsProblemScale) {
+                        problemScaleTracker.addBasicProblemScale(rangeValueCount);
+                    }
                 }
             }
-            if (!entityDescriptor.hasAnyListVariables()) {
-                return;
-            }
-            var listVariableEntityDescriptor = Objects.requireNonNull(listVariableDescriptor).getEntityDescriptor();
-            var countOnEntity = listVariableDescriptor.getListSize(entity);
-            notInAnyListValueCount.subtract(countOnEntity);
-            if (!listVariableDescriptor.allowsUnassignedValues() && listVariableEntityDescriptor.matchesEntity(entity)) {
-                unassignedValueCount.subtract(countOnEntity);
-            }
-            // TODO maybe detect duplicates and elements that are outside the value range
         });
-        var statistics = new SolutionInitializationStatistics(genuineEntityCount.intValue(),
-                shadowEntityCount.intValue(),
-                uninitializedEntityCount.intValue(), uninitializedVariableCount.intValue(), unassignedValueCount.intValue(),
-                notInAnyListValueCount.intValue());
-        if (cachedInitializationStatistics == null) {
-            this.cachedInitializationStatistics = statistics;
-        }
-        cachedApproximateValueCount = approximateValueCount.longValue();
+        this.cachedEntityCountArray = entityCountArray;
+        this.solutionValueCountArray = valueCountArray;
+        this.entityValueCountMatrix = entityVariableCountMatrix;
+        this.cachedApproximateValueCount = approximateValueCount.longValue();
         var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog();
         var scale = (problemScaleLogAsLong / (double) MathUtils.LOG_PRECISION) / MathUtils.getLogInBase(logBase, 10d);
         if (Double.isNaN(scale) || Double.isInfinite(scale)) {
@@ -168,13 +182,16 @@ final class ValueRangeStatistics<Solution_> {
         } else {
             cachedProblemScale = scale;
         }
-        return statistics;
+    }
+
+    private void ensureProblemSizeStatisticsInitialized() {
+        if (cachedProblemScale < 0) {
+            computeProblemSizeStatistics();
+        }
     }
 
     public ProblemSizeStatistics getProblemSizeStatistics() {
-        if (cachedProblemScale < 0) {
-            computeInitializationStatistics(null, false);
-        }
+        ensureProblemSizeStatisticsInitialized();
         if (cachedProblemSizeStatistics == null) {
             var result = getEntityAndValueCounts();
             cachedProblemSizeStatistics = new ProblemSizeStatistics(
@@ -195,9 +212,10 @@ final class ValueRangeStatistics<Solution_> {
     private EntityAndValueCounts getEntityAndValueCounts() {
         var entityClassToEntityCount = new LinkedHashMap<Class<?>, Long>();
         var entityClassToVariableToValueCount = new LinkedHashMap<Class<?>, SequencedMap<String, Long>>();
+        var entityCountArray = Objects.requireNonNull(cachedEntityCountArray);
         for (var entityDescriptor : solutionDescriptor.getGenuineEntityDescriptors()) {
             entityClassToEntityCount.put(entityDescriptor.getEntityClass(),
-                    cachedEntityCountByEntityOrdinal[entityDescriptor.getOrdinal()]);
+                    entityCountArray[entityDescriptor.getOrdinal()]);
             entityClassToVariableToValueCount.put(entityDescriptor.getEntityClass(),
                     getVariableToValueCount(entityDescriptor));
         }
@@ -206,7 +224,7 @@ final class ValueRangeStatistics<Solution_> {
 
     private LinkedHashMap<String, Long> getVariableToValueCount(EntityDescriptor<Solution_> entityDescriptor) {
         var valueCountArray = Objects.requireNonNull(solutionValueCountArray);
-        var entityValueCountRow = Objects.requireNonNull(entityValueCountArray)[entityDescriptor.getOrdinal()];
+        var entityValueCountRow = Objects.requireNonNull(entityValueCountMatrix)[entityDescriptor.getOrdinal()];
         var variableToValueCount = new LinkedHashMap<String, Long>();
         var genuineVariableList = entityDescriptor.getGenuineVariableDescriptorList();
         for (var i = 0; i < genuineVariableList.size(); i++) {
@@ -220,9 +238,7 @@ final class ValueRangeStatistics<Solution_> {
     }
 
     long getApproximateValueCount() {
-        if (cachedApproximateValueCount == -1) {
-            computeInitializationStatistics(null, false);
-        }
+        ensureProblemSizeStatisticsInitialized();
         return cachedApproximateValueCount;
     }
 
@@ -240,31 +256,8 @@ final class ValueRangeStatistics<Solution_> {
      *         Returns {@code 0} if the calculation results in NaN or infinity.
      */
     double getProblemScale() {
-        if (cachedProblemScale < 0) {
-            computeInitializationStatistics(null, false);
-        }
+        ensureProblemSizeStatisticsInitialized();
         return cachedProblemScale;
-    }
-
-    private void processProblemScale(ValueRangeManager<Solution_> valueRangeManager,
-            EntityDescriptor<Solution_> entityDescriptor, Object entity, ProblemScaleTracker<Solution_> tracker) {
-        for (var variableDescriptor : entityDescriptor.getGenuineVariableDescriptorList()) {
-            var valueCount = variableDescriptor.canExtractValueRangeFromSolution()
-                    ? valueRangeManager.countOnSolution(variableDescriptor.getValueRangeDescriptor(), solution)
-                    : valueRangeManager.countOnEntity(variableDescriptor.getValueRangeDescriptor(), entity);
-            switch (variableDescriptor) {
-                case BasicVariableDescriptor<Solution_> ignored -> {
-                    if (entityDescriptor.isMovable(solution, entity)) {
-                        tracker.addBasicProblemScale(valueCount);
-                    }
-                }
-                case ListVariableDescriptor<Solution_> ignored -> {
-                    // Intentionally empty, we don't need to process it here
-                }
-                default -> throw new IllegalStateException("Unhandled subclass of %s encountered (%s)."
-                        .formatted(VariableDescriptor.class.getSimpleName(), variableDescriptor.getClass().getSimpleName()));
-            }
-        }
     }
 
 }

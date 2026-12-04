@@ -44,6 +44,9 @@ public enum SolutionUpdatePolicy {
      * Does not update score;
      * the solution will keep the current score, even if it is stale or null.
      * To avoid this, use {@link #UPDATE_ALL} instead.
+     * Does not check that the assigned planning values are in their value ranges;
+     * {@link #UPDATE_ALL} and {@link #UPDATE_SCORE_ONLY} do.
+     * It still fails when the lists of a planning list variable hold more values than its value range.
      */
     UPDATE_SHADOW_VARIABLES_ONLY(false, true),
     /**

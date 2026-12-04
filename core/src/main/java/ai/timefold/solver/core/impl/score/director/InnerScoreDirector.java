@@ -268,9 +268,12 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
      * it would be equal to the score of that parameter.
      *
      * @param solution never null
+     * @param assertValueRange true to also check that every assigned planning value is in its value range;
+     *        false only when the solution was validated already,
+     *        such as the best solution, which is a clone of a validated working solution
      * @see InnerScoreDirector#assertWorkingScoreFromScratch(InnerScore, Object)
      */
-    void assertScoreFromScratch(Solution_ solution);
+    void assertScoreFromScratch(Solution_ solution, boolean assertValueRange);
 
     /**
      * Do not waste performance by propagating changes to step (or higher) mechanisms.
@@ -316,6 +319,10 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
      * in a fresh {@link ScoreDirector} (with no incremental calculation residue),
      * it is equal to the parameter {@link Score workingScore}.
      * <p>
+     * It also checks that every assigned planning value is in its value range, in every {@link EnvironmentMode},
+     * including values assigned without notifying the score director,
+     * which the per-change checks of {@link EnvironmentMode#STEP_ASSERT} and above cannot see.
+     * <p>
      * Furthermore, if the assert fails, a score corruption analysis might be included in the exception message.
      *
      * @param workingScore never null
@@ -328,6 +335,8 @@ public interface InnerScoreDirector<Solution_, Score_ extends Score<Score_>>
      * Asserts that if the {@link Score} is calculated for the current {@link PlanningSolution working solution}
      * in a fresh {@link ScoreDirector} (with no incremental calculation residue),
      * it is equal to the parameter {@link Score predictedScore}.
+     * <p>
+     * Like {@link #assertWorkingScoreFromScratch(InnerScore, Object)}, it also checks the value ranges.
      * <p>
      * Furthermore, if the assert fails, a score corruption analysis might be included in the exception message.
      *

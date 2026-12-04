@@ -93,6 +93,15 @@ We kindly ask Kotlin users to translate the changes accordingly.
 These changes are most likely to require you to change your code in a non-mechanical way,
 and they can only be automated partially, if at all.
 
+icon:eye[set=far] Nearby selection also measures the trip back
+[%collapsible%open]
+====
+xref:optimization-algorithms/move-selector-reference.adoc#nearbySelection[Nearby selection] now also measures the trip back, from the neighbor to the moved item, where a move creates that trip.
+This changes the ranking of moves only if your `NearbyDistanceMeter` is asymmetric.
+For the trip back, the solver calls your meter with the neighbor as the moved item, so the neighbor must be an instance of the moved type.
+The same random seed can give different results than in earlier versions.
+====
+
 icon:eye[set=far] Deprecation of `@ShadowVariableInconsistent`
 [%collapsible%open]
 ====
@@ -196,6 +205,93 @@ To keep that behavior, remove the terminations which can only end a phase:
 See xref:optimization-algorithms/overview.adoc#phaseOnlyTerminationsOnTheSolver[terminations that can only end a phase].
 ====
 
+'''
+
+icon:eye[set=far] Deprecation of `@CascadingUpdateShadowVariable`
+[%collapsible%open]
+====
+`@CascadingUpdateShadowVariable` is deprecated in favor of xref:domain-modeling/modeling-planning-problems.adoc#customShadowVariable[declarative shadow variables].
+The cascading updates run before the declarative shadow variables are updated,
+so a model that combines both can read stale values and corrupt the score.
+Do not combine them, and replace each cascading update shadow variable with a declarative one,
+whose supplier reads the previous element through a xref:domain-modeling/modeling-planning-problems.adoc#shadowSourcesPaths[`@ShadowSources` path].
+
+Before in `Visit.java`:
+
+[source,java,options="nowrap"]
+----
+public class Visit {
+    @InverseRelationShadowVariable(sourceVariableName = "visits")
+    private Vehicle vehicle;
+
+    @PreviousElementShadowVariable(sourceVariableName = "visits")
+    private Visit previous;
+
+    @CascadingUpdateShadowVariable(targetMethodName = "updateArrivalTime")
+    private LocalDateTime arrivalTime;
+
+    public void updateArrivalTime() {
+        if (vehicle == null) {
+            arrivalTime = null;
+        } else if (previous == null) {
+            arrivalTime = vehicle.getDepartureTime().plus(vehicle.travelTimeTo(this));
+        } else {
+            arrivalTime = previous.getDepartureTime().plus(previous.travelTimeTo(this));
+        }
+    }
+}
+----
+
+After in `Visit.java`:
+
+[source,java,options="nowrap"]
+----
+public class Visit {
+    @InverseRelationShadowVariable(sourceVariableName = "visits")
+    private Vehicle vehicle;
+
+    @PreviousElementShadowVariable(sourceVariableName = "visits")
+    private Visit previous;
+
+    @ShadowVariable(supplierName = "arrivalTimeSupplier")
+    private LocalDateTime arrivalTime;
+
+    @ShadowSources({ "vehicle", "previous.arrivalTime" })
+    public LocalDateTime arrivalTimeSupplier() {
+        if (vehicle == null) {
+            return null;
+        } else if (previous == null) {
+            return vehicle.getDepartureTime().plus(vehicle.travelTimeTo(this));
+        } else {
+            return previous.getDepartureTime().plus(previous.travelTimeTo(this));
+        }
+    }
+}
+----
+
+The supplier returns the value instead of setting the field,
+and Timefold Solver calls it again for the next visit whenever `arrivalTime` changes,
+which replaces the cascade.
+A method that updated several cascading update shadow variables becomes one supplier per shadow variable.
+====
+
+'''
+
+icon:eye[set=far] Updating only shadow variables no longer validates value ranges
+[%collapsible%open]
+====
+`SolutionManager.update(solution, SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY)`
+and `SolutionManager.updateShadowVariables(solution)`
+no longer check that every assigned planning value is in its value range,
+so they no longer build the value ranges for that check.
+They compute the shadow variables from the assigned values as they are.
+Before, they failed on a value outside of its value range.
+They still fail when the lists of a planning list variable hold more values than its value range.
+
+To validate the solution, use `SolutionManager.update(solution)` or `SolutionManager.analyze(solution)`,
+which still fail on a value outside of its value range,
+whatever the `SolutionUpdatePolicy` of `analyze`.
+====
 
 [#previewFeatureUpgrade]
 == Changes to preview features

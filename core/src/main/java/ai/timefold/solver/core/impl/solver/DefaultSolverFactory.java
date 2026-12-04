@@ -19,6 +19,7 @@ import ai.timefold.solver.core.api.solver.SolverConfigOverride;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.api.solver.SolverManager;
 import ai.timefold.solver.core.config.constructionheuristic.ConstructionHeuristicPhaseConfig;
+import ai.timefold.solver.core.config.constructionheuristic.ConstructionHeuristicType;
 import ai.timefold.solver.core.config.constructionheuristic.placer.QueuedEntityPlacerConfig;
 import ai.timefold.solver.core.config.localsearch.LocalSearchPhaseConfig;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
@@ -172,6 +173,7 @@ public final class DefaultSolverFactory<Solution_> implements SolverFactory<Solu
         }
         var scoreDirector = scoreDirectorFactory.createScoreDirectorBuilder(globalEnvironmentMode)
                 .withLookUpEnabled(true) // Custom phases and problem changes may rely on lookups.
+                .withAssertValueRange(true) // The solver must not start from inconsistent unassigned counts.
                 .withConstraintMatchPolicy(decideConstraintMatchPolicy(solverScope, globalEnvironmentMode))
                 .build();
         solverScope.setScoreDirector(scoreDirector);
@@ -307,9 +309,13 @@ public final class DefaultSolverFactory<Solution_> implements SolverFactory<Solu
                     EntityDescriptor<Solution_> entityDescriptor) {
         var constructionHeuristicPhaseConfig = new ConstructionHeuristicPhaseConfig();
         var listVariableDescriptor = entityDescriptor.getListVariableDescriptor();
+        // The phase sorts only the placers it builds; this placer is built here, so it needs the phase's value sorting.
+        var phaseConfigPolicy = configPolicy.cloneBuilder()
+                .withValueSorterManner(ConstructionHeuristicType.ALLOCATE_ENTITY_FROM_QUEUE.getDefaultValueSorterManner())
+                .build();
         constructionHeuristicPhaseConfig
                 .setEntityPlacerConfig(DefaultConstructionHeuristicPhaseFactory
-                        .buildListVariableQueuedValuePlacerConfig(configPolicy, listVariableDescriptor));
+                        .buildListVariableQueuedValuePlacerConfig(phaseConfigPolicy, listVariableDescriptor));
         return constructionHeuristicPhaseConfig;
     }
 

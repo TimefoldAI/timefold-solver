@@ -123,8 +123,7 @@ public final class IterableFromEntityPropertyValueSelector<Solution_> extends Ab
 
     @Override
     public long getSize() {
-        return innerScoreDirector.getValueRangeManager().countOnSolution(valueRangeDescriptor,
-                innerScoreDirector.getWorkingSolution());
+        return innerScoreDirector.getValueRangeManager().countOnSolution(valueRangeDescriptor);
     }
 
     @Override

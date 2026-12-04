@@ -37,7 +37,7 @@ final class ExternalizedListInverseVariableProcessor<Solution_> {
         return setInverse(scoreDirector, inverseEntity, element);
     }
 
-    private boolean setInverse(InnerScoreDirector<Solution_, ?> scoreDirector, Object entity, Object element) {
+    boolean setInverse(InnerScoreDirector<Solution_, ?> scoreDirector, Object entity, Object element) {
         scoreDirector.beforeVariableChanged(shadowVariableDescriptor, element);
         shadowVariableDescriptor.setValue(element, entity);
         scoreDirector.afterVariableChanged(shadowVariableDescriptor, element);
