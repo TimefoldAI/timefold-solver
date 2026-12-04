@@ -1,7 +1,5 @@
 package ai.timefold.solver.service.quarkus.deployment;
 
-import static ai.timefold.solver.service.quarkus.deployment.util.ProcessorUtils.excludeType;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -13,7 +11,6 @@ import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.stream.ConstraintMetaModel;
 import ai.timefold.solver.quarkus.deployment.api.ConstraintMetaModelBuildItem;
-import ai.timefold.solver.service.definition.api.AbstractSimpleModel;
 import ai.timefold.solver.service.definition.api.SolverModel;
 import ai.timefold.solver.service.definition.api.dto.dataset.ModelConfigOverrides;
 import ai.timefold.solver.service.definition.api.dto.dataset.ModelInput;
@@ -69,8 +66,6 @@ class TimefoldModelsProcessor {
 
     private static final DotName ABSTRACT_ISSUE = DotName.createSimple(AbstractIssue.class.getName());
 
-    private static final DotName ABSTRACT_SIMPLE_MODEL = DotName.createSimple(AbstractSimpleModel.class.getName());
-
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
@@ -82,11 +77,28 @@ class TimefoldModelsProcessor {
             BuildProducer<ModelComponentsBuildItem> modelComponentsProducer) {
 
         ClassInfo solverModel = ProcessorUtils.findRequiredLastInHierarchyType(SOLVER_MODEL,
-                excludeType(combinedIndex.getIndex()::getAllKnownImplementations, ABSTRACT_SIMPLE_MODEL));
-        ClassInfo modelInput = ProcessorUtils.findRequiredLastInHierarchyType(MODEL_INPUT,
-                excludeType(combinedIndex.getIndex()::getAllKnownImplementations, ABSTRACT_SIMPLE_MODEL));
-        ClassInfo modelOutput = ProcessorUtils.findRequiredLastInHierarchyType(MODEL_OUTPUT,
-                excludeType(combinedIndex.getIndex()::getAllKnownImplementations, ABSTRACT_SIMPLE_MODEL));
+                combinedIndex.getIndex()::getAllKnownImplementations);
+        var modelInputDetected = ProcessorUtils.findLastInHierarchyType(MODEL_INPUT,
+                combinedIndex.getIndex()::getAllKnownImplementations);
+        var modelOutputDetected = ProcessorUtils.findLastInHierarchyType(MODEL_OUTPUT,
+                combinedIndex.getIndex()::getAllKnownImplementations);
+
+        ClassInfo modelInput;
+        ClassInfo modelOutput;
+        if (modelInputDetected.isEmpty() && modelOutputDetected.isEmpty()) { // Assume the solver model is also the input and output
+            modelInput = solverModel;
+            modelOutput = solverModel;
+        } else {
+            if (modelInputDetected.isEmpty()) {
+                new IllegalStateException("Unable to find implementor of " + MODEL_INPUT);
+            }
+            if (modelOutputDetected.isEmpty()) {
+                new IllegalStateException("Unable to find implementor of " + MODEL_OUTPUT);
+            }
+            modelInput = modelInputDetected.get();
+            modelOutput = modelOutputDetected.get();
+        }
+
         ClassInfo modelConfig = ProcessorUtils.findLastInHierarchyType(MODEL_CONFIG_OVERRIDES, combinedIndex.getIndex());
         ClassInfo modelInputMetrics = ProcessorUtils.findLastInHierarchyType(MODEL_INPUT_METRICS, combinedIndex.getIndex());
         ClassInfo modelOutputMetrics = ProcessorUtils.findLastInHierarchyType(MODEL_OUTPUT_METRICS, combinedIndex.getIndex());
@@ -191,21 +203,17 @@ class TimefoldModelsProcessor {
     }
 
     private Optional<Type> lookupScoreClass(CombinedIndexBuildItem combinedIndex) {
-        Collection<AnnotationInstance> planningSolutions = combinedIndex.getIndex().getAnnotations(PlanningSolution.class)
-                .stream().filter(planningSolution -> !planningSolution.target().asClass().name()
-                        .equals(ABSTRACT_SIMPLE_MODEL))
-                .toList();
+        Collection<AnnotationInstance> planningSolutions = combinedIndex.getIndex().getAnnotations(PlanningSolution.class);
 
         if (planningSolutions.isEmpty()) {
-            // if no planning solutions found, use AbstractSimpleModel's score
-            return abstractSimpleModelScoreType(combinedIndex);
+            return Optional.empty();
         }
         if (planningSolutions.size() == 1) {
             // look up for planning score class used within planning solution
             ClassInfo planningSolution = planningSolutions.iterator().next().target().asClass();
             return detectScoreClass(combinedIndex, planningSolution);
         } else {
-            // more than 1 planning solutions found other than AbstractSimpleModel
+            // more than 1 planning solutions found
             List<Type> planningScoreTypes =
                     planningSolutions.stream().map(planningSolution -> detectScoreClass(combinedIndex,
                             planningSolution.target().asClass())).filter(Optional::isPresent).map(Optional::get)
@@ -221,11 +229,6 @@ class TimefoldModelsProcessor {
 
             return planningScoreTypes.stream().findFirst();
         }
-    }
-
-    private Optional<Type> abstractSimpleModelScoreType(CombinedIndexBuildItem combinedIndex) {
-        ClassInfo simpleModelClass = combinedIndex.getIndex().getClassByName(ABSTRACT_SIMPLE_MODEL);
-        return detectScoreClass(combinedIndex, simpleModelClass);
     }
 
     private Optional<Type> detectScoreClass(CombinedIndexBuildItem combinedIndex, ClassInfo planningSolution) {

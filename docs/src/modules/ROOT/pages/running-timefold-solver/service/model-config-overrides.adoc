@@ -139,7 +139,7 @@ provided no overrides at all — `modelConfig.overrides()` may be `null`.
 [IMPORTANT]
 ====
 This requires a custom `ModelConvertor`.
-If your `SolverModel` also serves as `ModelInput` and `ModelOutput`, for example because you extend `AbstractSimpleModel`, the framework uses a trivial `ModelConvertor` by default, which ignores `modelConfig` entirely.
+If your `SolverModel` also serves as `ModelInput` and `ModelOutput`, by implementing all these interfaces, the framework uses a trivial `ModelConvertor` by default, which ignores `modelConfig` entirely.
 With only the trivial convertor in place, constraint weight overrides submitted in a request are silently dropped: the request succeeds, but the override never reaches the solver.
 Provide your own `ModelConvertor` implementation, as shown below, to actually apply them.
 ====
