@@ -15,9 +15,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,7 +30,7 @@ public class HaversineDistanceResponseTransformer implements ResponseDefinitionT
 
     public static String TRANSFORMER_NAME = "haversine-distance-response-transformer";
     public static final String RESOLVED_MAP_LOCATION = "us-georgia";
-    private static final List<Location> locationsOutOfMap = List.of(new Location(-90, -90));
+    private static final List<Location> locationsOutOfMap = List.of(Location.of(-90, -90));
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HaversineTravelTimeAndDistanceMatrixProvider provider =
             new HaversineTravelTimeAndDistanceMatrixProvider(objectMapper);
@@ -140,7 +140,7 @@ public class HaversineDistanceResponseTransformer implements ResponseDefinitionT
 
             double[][] locations = objectMapper.readValue(s, double[][].class);
             for (double[] location : locations) {
-                locationList.add(new Location(location[0], location[1]));
+                locationList.add(Location.of(location[0], location[1]));
             }
 
             return locationList;

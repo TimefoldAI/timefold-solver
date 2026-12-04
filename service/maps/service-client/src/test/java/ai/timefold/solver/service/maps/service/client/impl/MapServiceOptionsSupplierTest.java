@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Optional;
 
-import ai.timefold.solver.service.maps.api.model.TransportType;
+import ai.timefold.solver.service.maps.definition.api.model.TransportType;
 
 import org.junit.jupiter.api.Test;
 
