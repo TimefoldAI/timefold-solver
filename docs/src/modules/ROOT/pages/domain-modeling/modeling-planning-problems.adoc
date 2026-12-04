@@ -2675,58 +2675,6 @@ class Timetable : SolverModel<HardSoftScore> {
 ----
 ====
 
-[TIP]
-====
-If you don't need to control the score type, extend `AbstractSimpleModel` instead.
-It implements `SolverModel<HardMediumSoftScore>` and includes the `@PlanningScore` field,
-so you only need to define your problem facts and planning entities:
-
-[tabs]
-=====
-Java::
-+
-[source,java,options="nowrap"]
-----
-@PlanningSolution
-public class Timetable extends AbstractSimpleModel {
-
-    @ProblemFactCollectionProperty
-    @ValueRangeProvider
-    private List<Timeslot> timeslots;
-
-    @ProblemFactCollectionProperty
-    private List<Room> rooms;
-
-    @PlanningEntityCollectionProperty
-    private List<Lesson> lessons;
-
-    // Getters, Setters, Constructors
-}
-----
-
-Kotlin::
-+
-[source,kotlin,options="nowrap"]
-----
-@PlanningSolution
-class Timetable : AbstractSimpleModel() {
-
-    @ProblemFactCollectionProperty
-    @ValueRangeProvider
-    val timeslots: List<Timeslot> = emptyList()
-
-    @ProblemFactCollectionProperty
-    val rooms: List<Room> = emptyList()
-
-    @PlanningEntityCollectionProperty
-    val lessons: List<Lesson> = emptyList()
-
-    // other Getters/Setters/Constructors
-}
-----
-=====
-====
-
 [NOTE]
 ====
 When xref:running-timefold-solver/library/library-integration.adoc[using Timefold Solver as a library], the `SolverModel` interface is not available.

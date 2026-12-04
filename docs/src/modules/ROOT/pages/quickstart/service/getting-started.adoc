@@ -83,10 +83,16 @@ A `Timetable` wraps all `Timeslot`, `Room`, and `Lesson` instances of a single d
 Furthermore, because it contains all lessons, each with a specific planning variable state,
 it is known as a _planning solution_.
 
-Extending `AbstractSimpleModel`:
+The `Timetable` class implements `SolverModel<HardMediumSoftScore>`.
+This makes it the model the solver works on, scored with a `HardMediumSoftScore`.
+The same class is also the input and the output of the xref:running-timefold-solver/service/rest-api.adoc[REST API].
 
-- Configures this class to be (de-)serialized as part of the `ModelInput` and `ModelOutput` of the xref:running-timefold-solver/service/rest-api.adoc[REST API].
-- Implements the `SolverModel` interface using the default `HardMediumSoftScore`.
+[TIP]
+====
+If the input or the output of the REST API must differ from the solver model,
+create a class that implements `ModelInput` and a class that implements `ModelOutput`,
+and a `ModelConvertor` to convert between them and the solver model.
+====
 
 [NOTE]
 It's ok if you are not familiar with these terms yet. We'll get to them later.
@@ -104,17 +110,19 @@ package org.acme.schooltimetabling.domain;
 
 import java.util.List;
 
-import ai.timefold.solver.service.definition.api.AbstractSimpleModel;
+import ai.timefold.solver.core.api.domain.solution.ConstraintWeightOverrides;
 import ai.timefold.solver.core.api.domain.solution.PlanningEntityCollectionProperty;
 import ai.timefold.solver.core.api.domain.solution.PlanningScore;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.solution.ProblemFactCollectionProperty;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRangeProvider;
 import ai.timefold.solver.core.api.score.HardMediumSoftScore;
-import ai.timefold.solver.core.api.domain.solution.ConstraintWeightOverrides;
+import ai.timefold.solver.service.definition.api.SolverModel;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @PlanningSolution
-public class Timetable extends AbstractSimpleModel {
+public class Timetable implements SolverModel<HardMediumSoftScore> {
 
     @ValueRangeProvider
     @ProblemFactCollectionProperty
@@ -124,6 +132,11 @@ public class Timetable extends AbstractSimpleModel {
     private List<Room> rooms;
     @PlanningEntityCollectionProperty
     private List<Lesson> lessons;
+
+    @JsonIgnore
+    @PlanningScore
+    private HardMediumSoftScore score;
+
     public Timetable() {
     }
 
@@ -146,12 +159,12 @@ public class Timetable extends AbstractSimpleModel {
     }
 
     @Override
-    public ConstraintWeightOverrides<HardMediumSoftScore> getConstraintWeightOverrides() {
-        return ConstraintWeightOverrides.none();
+    public HardMediumSoftScore getScore() {
+        return score;
     }
 
-    public void setConstraintWeightOverrides(ConstraintWeightOverrides<HardMediumSoftScore> constraintWeightOverrides) {
-        // Left empty for now; see constraint weights documentation
+    public void setScore(HardMediumSoftScore score) {
+        this.score = score;
     }
 }
 ----
@@ -168,14 +181,16 @@ package org.acme.schooltimetabling.domain
 
 import ai.timefold.solver.core.api.domain.solution.ConstraintWeightOverrides
 import ai.timefold.solver.core.api.domain.solution.PlanningEntityCollectionProperty
+import ai.timefold.solver.core.api.domain.solution.PlanningScore
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution
 import ai.timefold.solver.core.api.domain.solution.ProblemFactCollectionProperty
 import ai.timefold.solver.core.api.domain.valuerange.ValueRangeProvider
 import ai.timefold.solver.core.api.score.HardMediumSoftScore
-import ai.timefold.solver.service.definition.api.AbstractSimpleModel
+import ai.timefold.solver.service.definition.api.SolverModel
+import com.fasterxml.jackson.annotation.JsonIgnore
 
 @PlanningSolution
-class Timetable : AbstractSimpleModel() {
+class Timetable : SolverModel<HardMediumSoftScore> {
 
     @ValueRangeProvider
     @ProblemFactCollectionProperty
@@ -188,6 +203,8 @@ class Timetable : AbstractSimpleModel() {
     @PlanningEntityCollectionProperty
     var lessons: List<Lesson> = emptyList()
 
+    private var _score: HardMediumSoftScore? = null
+
     constructor()
 
     constructor(timeslots: List<Timeslot>, rooms: List<Room>, lessons: List<Lesson>) {
@@ -196,11 +213,12 @@ class Timetable : AbstractSimpleModel() {
         this.lessons = lessons
     }
 
-    override fun getConstraintWeightOverrides(): ConstraintWeightOverrides<HardMediumSoftScore> =
-        ConstraintWeightOverrides.none()
+    @JsonIgnore
+    @PlanningScore
+    override fun getScore(): HardMediumSoftScore? = _score
 
-    fun setConstraintWeightOverrides(constraintWeightOverrides: ConstraintWeightOverrides<HardMediumSoftScore>) {
-        // Left empty for now; see constraint weights documentation
+    fun setScore(score: HardMediumSoftScore?) {
+        _score = score
     }
 }
 ----
@@ -227,10 +245,9 @@ These fields are problem properties.
 However, this class is also the output of the solution:
 
 * The `lessons` field for which each `Lesson` instance has non-null `timeslot` and `room` fields after solving.
-
-NOTE: The `getConstraintWeightOverrides()` method is required by the `SolverModel` interface (implemented by `AbstractSimpleModel`), and `setConstraintWeightOverrides()` is optional.
-For now `getConstraintWeightOverrides()` is left as a stub — `none()` means no constraint weights can be overridden per request.
-Configuring this properly is covered in the xref:running-timefold-solver/service/model-config-overrides.adoc#serviceWeightOverrides[constraint weights] section and is not part of this guide.
+* The `score` property, annotated with `@PlanningScore`, which the solver fills in with the quality of the solution.
+It's required by the `SolverModel` interface.
+The `@JsonIgnore` annotation keeps it out of the REST API payloads.
 
 include::../shared/school-timetabling/_school-timetabling-solution-value-range-providers.adoc[leveloffset=+1]
 
@@ -269,8 +286,8 @@ They are used to identify your service, validate the JSON schema of requests, an
 
 The standard way to interact with the optimization service is through a REST API.
 
-Using the service module, most of the REST Endpoints will be automatically generated thanks to the use of the `ModelInput`, `ModelOutput` and `SolverModel` interfaces.
-You didn't have to implement those interfaces in this guide, because they were already implemented for you in the `AbstractSimpleModel`.
+Using the service module, most of the REST Endpoints will be automatically generated from the `SolverModel` interface.
+The `Timetable` class you created earlier implements it.
 
 To configure the REST API, you need to provide an interface which extends the `ModelRest` interface.
 
