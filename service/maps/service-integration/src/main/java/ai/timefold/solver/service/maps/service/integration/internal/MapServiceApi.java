@@ -15,16 +15,21 @@ import ai.timefold.solver.service.maps.api.model.Location;
 
 public interface MapServiceApi {
 
+    /**
+     * The client can read OSRM table responses in flatbuffers, so the maps service can return them instead of JSON.
+     */
+    String APPLICATION_FLATBUFFERS = "application/x-flatbuffers";
+
     @POST
     @Path("/v1/distances")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
+    @Produces({ APPLICATION_FLATBUFFERS, MediaType.APPLICATION_JSON })
     Response getTravelTimeAndDistance(List<Location> locations, @QueryParam("options") String options);
 
     @GET
     @Path("/v1/distances")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
+    @Produces({ APPLICATION_FLATBUFFERS, MediaType.APPLICATION_JSON })
     Response getTravelTimeAndDistanceUpdates(@QueryParam("options") String options, @QueryParam("matrix-hash") String hash);
 
     @POST
