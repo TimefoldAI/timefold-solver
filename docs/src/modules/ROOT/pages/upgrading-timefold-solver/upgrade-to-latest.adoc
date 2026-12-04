@@ -97,6 +97,7 @@ icon:eye[set=far] Nearby selection also measures the trip back
 [%collapsible%open]
 ====
 xref:optimization-algorithms/move-selector-reference.adoc#nearbySelection[Nearby selection] now also measures the trip back, from the neighbor to the moved item, where a move creates that trip.
+A list change or sub-list change to a neighbor value now measures only the trip back, because the move puts the moved item right after the neighbor.
 This changes the ranking of moves only if your `NearbyDistanceMeter` is asymmetric.
 For the trip back, the solver calls your meter with the neighbor as the moved item, so the neighbor must be an instance of the moved type.
 The same random seed can give different results than in earlier versions.
