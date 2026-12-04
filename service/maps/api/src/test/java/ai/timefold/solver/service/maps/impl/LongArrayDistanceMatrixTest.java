@@ -311,6 +311,22 @@ public class LongArrayDistanceMatrixTest {
     }
 
     @Test
+    void bulkWriterRejectsMoreLocationsThanTheMaximum() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        int locationCount = LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + 1;
+        List<Location> locations = new ArrayList<>(locationCount);
+        for (int i = 0; i < locationCount; i++) {
+            locations.add(new Location(i * 0.001, 0.0));
+        }
+
+        assertThatCode(() -> distanceMatrix.bulkWriter(locations, List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("expectedLocationCount (" + locationCount
+                        + ") is too large; maximum expectedLocationCount is "
+                        + LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + ".");
+    }
+
+    @Test
     void tooLargeExpectedSizeFailFast() {
         assertThatCode(() -> new LongArrayDistanceMatrix(LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + 1))
                 .isInstanceOf(IllegalArgumentException.class)

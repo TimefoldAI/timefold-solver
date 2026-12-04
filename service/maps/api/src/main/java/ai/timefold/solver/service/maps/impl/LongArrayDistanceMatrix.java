@@ -239,6 +239,7 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         var ids = new int[locations.size()];
         for (int i = 0; i < ids.length; i++) {
             short id = getShortId(locations.get(i));
+            assertValidSize(locationToId.size());
             registeredIds.add(id);
             ids[i] = Short.toUnsignedInt(id);
         }
