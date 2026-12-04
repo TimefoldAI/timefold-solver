@@ -34,6 +34,7 @@
   </developers>
 
   <properties>
+    <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <revision>999-SNAPSHOT</revision>
     <timefold.solver.enterprise>false</timefold.solver.enterprise>
