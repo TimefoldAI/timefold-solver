@@ -99,7 +99,7 @@ icon:eye[set=far] Nearby selection also measures the trip back
 xref:optimization-algorithms/move-selector-reference.adoc#nearbySelection[Nearby selection] now also measures the trip back, from the neighbor to the moved item, where a move creates that trip.
 This changes the ranking of moves only if your `NearbyDistanceMeter` is asymmetric.
 For the trip back, the solver calls your meter with the neighbor as the moved item, so the neighbor must be an instance of the moved type.
-The same random seed can give different results.
+The same random seed can give different results than in earlier versions.
 ====
 
 icon:eye[set=far] Deprecation of `@ShadowVariableInconsistent`

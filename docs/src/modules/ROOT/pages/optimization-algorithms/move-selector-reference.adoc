@@ -829,7 +829,7 @@ public interface NearbyDistanceMeter<Moved_, Neighbor_> {
 ====
 
 In a nutshell, when nearby selection is applied,
-the `Moved_` and `Neighbor_` types are determined by the relevant selectors within the `nearbySelection` configuration.
+the relevant selectors within the `nearbySelection` configuration determine the `Moved_` and `Neighbor_` types.
 For a <<basicVariableNearbySelection, basic variable>>, `Moved_`
 is defined by the planning entity (for example `Lesson`) of the nearby definition,
 while `Neighbor_` can be either a planning value or a planning entity.
@@ -840,7 +840,8 @@ but `Neighbor_` can be either a planning value or a planning entity.
 Distances can be asymmetric: on one-way streets, the trip from A to B can take longer than the trip back.
 Return only the distance from `moved` to `neighbor`.
 Where a move also needs the trip back, the solver calls the meter with the neighbor as the moved item.
-In those calls, the neighbor must be an instance of `Moved_`, else solving fails.
+In those calls, the neighbor must be an instance of `Moved_`.
+Otherwise, solving fails.
 
 As an example, consider the Vehicle Routing Problem and a list variable to store the customer list for each vehicle.
 The distance meter must be able to handle both `Customer` and `Vehicle` as the `Neighbor_` argument:
@@ -1058,7 +1059,7 @@ public interface MatrixAwareNearbyDistanceMeter<Solution_, Moved_, Neighbor_>
 `getDistanceMatrixIndex()` returns the matrix that an item is on in the current solution.
 The three-argument `getNearbyDistance()` measures the distance in one matrix.
 The solver calls only the three-argument `getNearbyDistance()`.
-You do not need to implement the two-argument `getNearbyDistance()`.
+You don't need to implement the two-argument `getNearbyDistance()`.
 By default, the two-argument method returns the distance in matrix `0`.
 
 Unlike a plain `NearbyDistanceMeter`, a `MatrixAwareNearbyDistanceMeter` can hold state, which `initializeDistanceMatrices()` creates.
@@ -1112,7 +1113,7 @@ The solver can keep distances, and can compute them again when it needs them.
 * *Create the state of the meter in `initializeDistanceMatrices()`.*
 The solver calls `initializeDistanceMatrices()` each time solving starts, before any other method of the meter.
 Solving starts again after each xref:responding-to-change/real-time-planning.adoc#problemChange[problem change].
-Rebuild the state on each call, and do not add to the state of the previous call.
+Rebuild the state on each call, and don't add to the state of the previous call.
 The solution can be uninitialized, because solving starts before the construction heuristic.
 Only read the solution.
 Its data can change after the call.
