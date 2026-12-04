@@ -107,8 +107,14 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
 
     private boolean walkWholeChain(List<Object> elementList, ChangedVariableNotifier<Solution_> changedVariableNotifier) {
         var anyElementChanged = false;
-        for (var position = 0; position < elementList.size(); position++) {
-            anyElementChanged |= updateElement(elementAt(elementList, position), changedVariableNotifier);
+        if (isChainInListOrder) {
+            for (var index = 0; index < elementList.size(); index++) {
+                anyElementChanged |= updateElement(elementList.get(index), changedVariableNotifier);
+            }
+        } else {
+            for (var index = elementList.size() - 1; index >= 0; index--) {
+                anyElementChanged |= updateElement(elementList.get(index), changedVariableNotifier);
+            }
         }
         return anyElementChanged;
     }
@@ -118,23 +124,39 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
         var changedElementIndexes = chainState.changedElementIndexes;
         var changedElementCount = chainState.changedElementCount;
         Arrays.sort(changedElementIndexes, 0, changedElementCount);
-        var chainLength = elementList.size();
         var anyElementChanged = false;
-        // The changed elements up to it have been walked after their predecessors,
-        // so walking them again changes nothing.
-        var lastWalkedPosition = -1;
-        for (var i = 0; i < changedElementCount; i++) {
-            var position = isChainInListOrder ? changedElementIndexes[i]
-                    : chainLength - 1 - changedElementIndexes[changedElementCount - 1 - i];
-            if (position <= lastWalkedPosition) {
-                continue;
+        // A changed element already walked has been walked after its parent, so walking it again changes nothing.
+        if (isChainInListOrder) {
+            // Forward, from the first changed element.
+            var chainLength = elementList.size();
+            var lastWalkedIndex = -1;
+            for (var i = 0; i < changedElementCount; i++) {
+                var index = changedElementIndexes[i];
+                if (index <= lastWalkedIndex) {
+                    continue;
+                }
+                var isElementChanged = true;
+                for (; index < chainLength && (isElementChanged || !canTerminateEarly); index++) {
+                    isElementChanged = updateElement(elementList.get(index), changedVariableNotifier);
+                    anyElementChanged |= isElementChanged;
+                }
+                lastWalkedIndex = index - 1;
             }
-            var isElementChanged = true;
-            for (; position < chainLength && (isElementChanged || !canTerminateEarly); position++) {
-                isElementChanged = updateElement(elementAt(elementList, position), changedVariableNotifier);
-                anyElementChanged |= isElementChanged;
+        } else {
+            // Backward, from the last changed element.
+            var firstWalkedIndex = elementList.size();
+            for (var i = changedElementCount - 1; i >= 0; i--) {
+                var index = changedElementIndexes[i];
+                if (index >= firstWalkedIndex) {
+                    continue;
+                }
+                var isElementChanged = true;
+                for (; index >= 0 && (isElementChanged || !canTerminateEarly); index--) {
+                    isElementChanged = updateElement(elementList.get(index), changedVariableNotifier);
+                    anyElementChanged |= isElementChanged;
+                }
+                firstWalkedIndex = index + 1;
             }
-            lastWalkedPosition = position - 1;
         }
         return anyElementChanged;
     }
@@ -145,10 +167,6 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
             isElementChanged |= updater.updateIfChanged(element, changedVariableNotifier);
         }
         return isElementChanged;
-    }
-
-    private Object elementAt(List<Object> elementList, int position) {
-        return elementList.get(isChainInListOrder ? position : elementList.size() - 1 - position);
     }
 
     /**

@@ -1,5 +1,6 @@
 package ai.timefold.solver.core.impl.domain.variable.declarative;
 
+import static ai.timefold.solver.core.impl.domain.variable.declarative.DeclarativeShadowVariableAssertions.assertMatchesArbitraryGraph;
 import static ai.timefold.solver.core.impl.domain.variable.declarative.DeclarativeShadowVariableAssertions.assertRandomListMovesMatchArbitraryGraph;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -10,6 +11,8 @@ import java.util.List;
 import java.util.function.Function;
 
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import ai.timefold.solver.core.preview.api.move.builtin.Moves;
+import ai.timefold.solver.core.preview.api.move.test.MoveTester;
 import ai.timefold.solver.core.testdomain.shadow.concurrent.TestdataConcurrentEntity;
 import ai.timefold.solver.core.testdomain.shadow.concurrent.TestdataConcurrentSolution;
 import ai.timefold.solver.core.testdomain.shadow.concurrent.TestdataConcurrentValue;
@@ -142,6 +145,30 @@ class GraphStructureDifferentialTest {
                 solutionDescriptor.getMetaModel().genuineEntity(TestdataMultiEntityChainNextVehicle.class)
                         .listVariable("visits", TestdataMultiEntityChainNextVisit.class),
                 TestdataMultiEntityChainNextVehicle::getVisits, entityList, valueList, MOVE_COUNT);
+        assertBuildsListChainGraph(solutionDescriptor, solution);
+    }
+
+    @Test
+    void listChainNextParentWalksBackFromSeveralChangedElements() {
+        var vehicle = new TestdataMultiEntityChainNextVehicle("e0", 100);
+        var valueList = new ArrayList<TestdataMultiEntityChainNextVisit>();
+        for (var i = 0; i < 5; i++) {
+            var visit = new TestdataMultiEntityChainNextVisit("v" + i);
+            valueList.add(visit);
+            vehicle.getVisits().add(visit);
+        }
+        var solution = new TestdataMultiEntityChainNextSolution();
+        solution.setVehicles(List.of(vehicle));
+        solution.setVisits(valueList);
+        var solutionDescriptor = TestdataMultiEntityChainNextSolution.buildSolutionDescriptor();
+        var listVariableMetaModel = solutionDescriptor.getMetaModel()
+                .genuineEntity(TestdataMultiEntityChainNextVehicle.class)
+                .listVariable("visits", TestdataMultiEntityChainNextVisit.class);
+        // The visits have the same duration, so after the swap, the walk back from v1 stops at v2, unchanged,
+        // and walks again from v3, right before it.
+        MoveTester.build(solutionDescriptor.getMetaModel()).using(solution)
+                .execute(Moves.swap(listVariableMetaModel, vehicle, 1, vehicle, 3));
+        assertMatchesArbitraryGraph(solutionDescriptor, solution, "Swap of v1 and v3");
         assertBuildsListChainGraph(solutionDescriptor, solution);
     }
 
