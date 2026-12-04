@@ -12,6 +12,10 @@ import ai.timefold.solver.core.preview.api.domain.metamodel.ElementPosition;
 import ai.timefold.solver.core.testdomain.shadow.counting.TestdataCountingEntity;
 import ai.timefold.solver.core.testdomain.shadow.counting.TestdataCountingSolution;
 import ai.timefold.solver.core.testdomain.shadow.counting.TestdataCountingValue;
+import ai.timefold.solver.core.testdomain.shadow.simple_list_fixed_loop.TestdataFixedLoopListEntity;
+import ai.timefold.solver.core.testdomain.shadow.simple_list_fixed_loop.TestdataFixedLoopListSolution;
+import ai.timefold.solver.core.testdomain.shadow.simple_list_fixed_loop.TestdataFixedLoopListValue;
+import ai.timefold.solver.core.testutil.PlannerTestUtils;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -248,6 +252,24 @@ class SingleDirectionalParentVariableReferenceGraphTest {
         assertThat(value1.getCount()).isZero();
         // value4 now follows value1, so its count drops from the stale 3 to 1.
         assertThat(value4.getCount()).isEqualTo(1);
+    }
+
+    @Test
+    void failsFastOnFixedLoop() {
+        var solutionDescriptor = TestdataFixedLoopListSolution.buildSolutionDescriptor();
+        var entity = new TestdataFixedLoopListEntity("e1");
+        var value1 = new TestdataFixedLoopListValue("v1");
+        var value2 = new TestdataFixedLoopListValue("v2");
+        entity.setValues(List.of(value1, value2));
+        assertThat(GraphStructure.determineGraphStructure(solutionDescriptor, entity, value1, value2).structure())
+                .isEqualTo(GraphStructure.SINGLE_DIRECTIONAL_PARENT);
+
+        var scoreDirector = PlannerTestUtils.mockScoreDirector(solutionDescriptor);
+        var solution = new TestdataFixedLoopListSolution(List.of(entity), List.of(value1, value2));
+        assertThatCode(() -> scoreDirector.setWorkingSolution(solution))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContainingAll("There are fixed dependency loops in the graph for variables",
+                        "TestdataFixedLoopListValue.a'", "TestdataFixedLoopListValue.b'");
     }
 
 }
