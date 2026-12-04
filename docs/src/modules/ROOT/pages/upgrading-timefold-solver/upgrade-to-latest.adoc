@@ -102,7 +102,6 @@ This changes the ranking only if your `NearbyDistanceMeter` is asymmetric:
 - List change and sub-list change moves rank B by the distance from B to A, unless B is a vehicle.
 - Swap and k-opt moves rank B by the sum of both directions.
 
-With value ranges on entities, list change and sub-list change moves only check that the entity of B accepts A.
 The same random seed can give different results.
 ====
 
