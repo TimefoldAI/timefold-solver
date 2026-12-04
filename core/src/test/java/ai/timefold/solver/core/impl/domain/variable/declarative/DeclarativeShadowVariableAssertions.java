@@ -36,6 +36,20 @@ final class DeclarativeShadowVariableAssertions {
             PlanningListVariableMetaModel<Solution_, Entity_, Value_> listVariableMetaModel,
             Function<Entity_, List<Value_>> listFunction, List<Entity_> entityList, List<Value_> valueList,
             int moveCount) {
+        assertRandomListMovesMatchArbitraryGraph(solutionDescriptor, solution, expectedStructure, listVariableMetaModel,
+                listFunction, entityList, valueList, null, moveCount);
+    }
+
+    /**
+     * As {@link #assertRandomListMovesMatchArbitraryGraph(SolutionDescriptor, Object, GraphStructure,
+     * PlanningListVariableMetaModel, Function, List, List, int)},
+     * but half of the moves are drawn by the otherMoveFunction instead, such as changes of a basic variable.
+     */
+    static <Solution_, Entity_, Value_> void assertRandomListMovesMatchArbitraryGraph(
+            SolutionDescriptor<Solution_> solutionDescriptor, Solution_ solution, GraphStructure expectedStructure,
+            PlanningListVariableMetaModel<Solution_, Entity_, Value_> listVariableMetaModel,
+            Function<Entity_, List<Value_>> listFunction, List<Entity_> entityList, List<Value_> valueList,
+            @Nullable Function<Random, Move<Solution_>> otherMoveFunction, int moveCount) {
         var entities = new ArrayList<>();
         solutionDescriptor.visitAllEntities(solution, entities::add);
         assertThat(GraphStructure.determineGraphStructure(solutionDescriptor, entities.toArray()).structure())
@@ -45,7 +59,8 @@ final class DeclarativeShadowVariableAssertions {
         assertMatchesArbitraryGraph(solutionDescriptor, solution, "Initial solution");
         var random = new Random(0);
         for (var moveIndex = 0; moveIndex < moveCount; moveIndex++) {
-            var move = randomListMove(listVariableMetaModel, listFunction, entityList, valueList, random);
+            var move = otherMoveFunction != null && random.nextBoolean() ? otherMoveFunction.apply(random)
+                    : randomListMove(listVariableMetaModel, listFunction, entityList, valueList, random);
             context.execute(move);
             assertMatchesArbitraryGraph(solutionDescriptor, solution, "Move %d (%s)", moveIndex, move);
         }

@@ -19,9 +19,18 @@ import ai.timefold.solver.core.testdomain.shadow.concurrent.TestdataConcurrentVa
 import ai.timefold.solver.core.testdomain.shadow.dependency.TestdataDependencyEntity;
 import ai.timefold.solver.core.testdomain.shadow.dependency.TestdataDependencySolution;
 import ai.timefold.solver.core.testdomain.shadow.dependency.TestdataDependencyValue;
+import ai.timefold.solver.core.testdomain.shadow.latest_departure.TestdataLatestDepartureSolution;
+import ai.timefold.solver.core.testdomain.shadow.latest_departure.TestdataLatestDepartureVehicle;
+import ai.timefold.solver.core.testdomain.shadow.latest_departure.TestdataLatestDepartureVisit;
+import ai.timefold.solver.core.testdomain.shadow.mixed_list_chain.TestdataMixedListChainSolution;
+import ai.timefold.solver.core.testdomain.shadow.mixed_list_chain.TestdataMixedListChainVehicle;
+import ai.timefold.solver.core.testdomain.shadow.mixed_list_chain.TestdataMixedListChainVisit;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain.TestdataMultiEntityChainSolution;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain.TestdataMultiEntityChainVehicle;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain.TestdataMultiEntityChainVisit;
+import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain_dynamic.TestdataDynamicMultiEntityChainSolution;
+import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain_dynamic.TestdataDynamicMultiEntityChainVehicle;
+import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain_dynamic.TestdataDynamicMultiEntityChainVisit;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain_next.TestdataMultiEntityChainNextSolution;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain_next.TestdataMultiEntityChainNextVehicle;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain_next.TestdataMultiEntityChainNextVisit;
@@ -48,8 +57,10 @@ import org.junit.jupiter.api.Test;
  * and {@code simple_list_next} (next)</li>
  * <li>{@link GraphStructure#ARBITRARY_SINGLE_ENTITY_AT_MOST_ONE_DIRECTIONAL_PARENT_TYPE}: {@code dependency}
  * (dependencies between values, which can loop) and {@code concurrent} (values aligned in groups)</li>
- * <li>{@link GraphStructure#LIST_CHAIN}: {@code multi_entity_chain} (previous)
- * and {@code multi_entity_chain_next} (next)</li>
+ * <li>{@link GraphStructure#LIST_CHAIN}: {@code multi_entity_chain} (previous),
+ * {@code multi_entity_chain_next} (next) and {@code mixed_list_chain} (a basic variable on the elements);
+ * built as {@link GraphStructure#ARBITRARY} instead: {@code multi_entity_chain_dynamic} (dynamic edges)
+ * and {@code latest_departure} (a loop through the chain nodes)</li>
  * </ul>
  */
 class GraphStructureDifferentialTest {
@@ -173,6 +184,91 @@ class GraphStructureDifferentialTest {
     }
 
     @Test
+    void listChainWithBasicVariableOnElements() {
+        var entityList = new ArrayList<TestdataMixedListChainVehicle>();
+        for (var i = 0; i < ENTITY_COUNT; i++) {
+            entityList.add(new TestdataMixedListChainVehicle("e" + i));
+        }
+        var delayList = List.of(0, 1, 2);
+        var valueList = new ArrayList<TestdataMixedListChainVisit>();
+        for (var i = 0; i < VALUE_COUNT; i++) {
+            valueList.add(new TestdataMixedListChainVisit("v" + i, 1 + i % 3, delayList.get(i % delayList.size())));
+        }
+        assignInitially(entityList, valueList, TestdataMixedListChainVehicle::getVisits);
+        var solution = new TestdataMixedListChainSolution(entityList, valueList, delayList);
+        var solutionDescriptor = TestdataMixedListChainSolution.buildSolutionDescriptor();
+        var metaModel = solutionDescriptor.getMetaModel();
+        var delayMetaModel = metaModel.genuineEntity(TestdataMixedListChainVisit.class).basicVariable("delay", Integer.class);
+        // A delay changed from one positive value to another leaves its visit unchanged, but not the next one,
+        // so the walk goes on past an unchanged element.
+        assertRandomListMovesMatchArbitraryGraph(solutionDescriptor, solution, GraphStructure.LIST_CHAIN,
+                metaModel.genuineEntity(TestdataMixedListChainVehicle.class)
+                        .listVariable("visits", TestdataMixedListChainVisit.class),
+                TestdataMixedListChainVehicle::getVisits, entityList, valueList,
+                random -> Moves.change(delayMetaModel, valueList.get(random.nextInt(valueList.size())),
+                        delayList.get(random.nextInt(delayList.size()))),
+                MOVE_COUNT);
+        assertBuildsListChainGraph(solutionDescriptor, solution);
+    }
+
+    @Test
+    void listChainFallsBackOnDynamicEdges() {
+        var entityList = new ArrayList<TestdataDynamicMultiEntityChainVehicle>();
+        for (var i = 0; i < ENTITY_COUNT; i++) {
+            var entity = new TestdataDynamicMultiEntityChainVehicle("e" + i);
+            if (i > 0) {
+                entity.setPreviousVehicle(entityList.get(i - 1));
+            }
+            entityList.add(entity);
+        }
+        var valueList = new ArrayList<TestdataDynamicMultiEntityChainVisit>();
+        for (var i = 0; i < VALUE_COUNT; i++) {
+            valueList.add(new TestdataDynamicMultiEntityChainVisit("v" + i, 1 + i % 3));
+        }
+        assignInitially(entityList, valueList, TestdataDynamicMultiEntityChainVehicle::getVisits);
+        var solution = new TestdataDynamicMultiEntityChainSolution(entityList, valueList);
+        var solutionDescriptor = TestdataDynamicMultiEntityChainSolution.buildSolutionDescriptor();
+        var vehicleMetaModel = solutionDescriptor.getMetaModel().genuineEntity(TestdataDynamicMultiEntityChainVehicle.class);
+        var previousVehicleMetaModel =
+                vehicleMetaModel.basicVariable("previousVehicle", TestdataDynamicMultiEntityChainVehicle.class);
+        assertRandomListMovesMatchArbitraryGraph(solutionDescriptor, solution, GraphStructure.LIST_CHAIN,
+                vehicleMetaModel.listVariable("visits", TestdataDynamicMultiEntityChainVisit.class),
+                TestdataDynamicMultiEntityChainVehicle::getVisits, entityList, valueList,
+                random -> {
+                    // A vehicle only starts after one before it, if any, since a loop would be structurally flawed.
+                    var index = random.nextInt(ENTITY_COUNT);
+                    var previousIndex = random.nextInt(index + 1);
+                    return Moves.change(previousVehicleMetaModel, entityList.get(index),
+                            previousIndex == index ? null : entityList.get(previousIndex));
+                },
+                MOVE_COUNT);
+        assertThat(buildGraph(solutionDescriptor, solution)).isInstanceOf(DefaultVariableReferenceGraph.class);
+    }
+
+    @Test
+    void listChainFallsBackOnLoopThroughChainNodes() {
+        var entityList = new ArrayList<TestdataLatestDepartureVehicle>();
+        for (var i = 0; i < ENTITY_COUNT; i++) {
+            entityList.add(new TestdataLatestDepartureVehicle("e" + i, 100));
+        }
+        var valueList = new ArrayList<TestdataLatestDepartureVisit>();
+        for (var i = 0; i < VALUE_COUNT; i++) {
+            valueList.add(new TestdataLatestDepartureVisit("v" + i, 1 + i % 3));
+        }
+        assignInitially(entityList, valueList, TestdataLatestDepartureVehicle::getVisits);
+        var solution = new TestdataLatestDepartureSolution(entityList, valueList);
+        var solutionDescriptor = TestdataLatestDepartureSolution.buildSolutionDescriptor();
+        assertRandomListMovesMatchArbitraryGraph(solutionDescriptor, solution, GraphStructure.LIST_CHAIN,
+                solutionDescriptor.getMetaModel().genuineEntity(TestdataLatestDepartureVehicle.class)
+                        .listVariable("visits", TestdataLatestDepartureVisit.class),
+                TestdataLatestDepartureVehicle::getVisits, entityList, valueList, MOVE_COUNT);
+        // The arbitrary graph has a node per visit variable, so it never loops on this model.
+        assertThat(entityList).allSatisfy(vehicle -> assertThat(vehicle.getDepartureTime())
+                .isEqualTo(100 - vehicle.getVisits().stream().mapToInt(TestdataLatestDepartureVisit::getDuration).sum()));
+        assertThat(buildGraph(solutionDescriptor, solution)).isInstanceOf(DefaultVariableReferenceGraph.class);
+    }
+
+    @Test
     void arbitrarySingleEntity() {
         var entityList = new ArrayList<TestdataDependencyEntity>();
         for (var i = 0; i < ENTITY_COUNT; i++) {
@@ -238,12 +334,16 @@ class GraphStructureDifferentialTest {
      */
     private static <Solution_> void assertBuildsListChainGraph(SolutionDescriptor<Solution_> solutionDescriptor,
             Solution_ solution) {
+        assertThat(buildGraph(solutionDescriptor, solution)).isInstanceOf(ListChainVariableReferenceGraph.class);
+    }
+
+    private static <Solution_> VariableReferenceGraph buildGraph(SolutionDescriptor<Solution_> solutionDescriptor,
+            Solution_ solution) {
         var scoreDirector = PlannerTestUtils.mockScoreDirector(solutionDescriptor);
         scoreDirector.setWorkingSolution(solution);
         var entities = new ArrayList<>();
         solutionDescriptor.visitAllEntities(solution, entities::add);
-        assertThat(DefaultShadowVariableSessionFactory.buildGraph(new DefaultShadowVariableSessionFactory.GraphDescriptor<>(
-                solutionDescriptor, ChangedVariableNotifier.of(scoreDirector), entities.toArray())))
-                .isInstanceOf(ListChainVariableReferenceGraph.class);
+        return DefaultShadowVariableSessionFactory.buildGraph(new DefaultShadowVariableSessionFactory.GraphDescriptor<>(
+                solutionDescriptor, ChangedVariableNotifier.of(scoreDirector), entities.toArray()));
     }
 }

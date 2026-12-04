@@ -130,6 +130,30 @@ class ListChainVariableReferenceGraphTest {
                         "TestdataFixedLoopListValue.a'", "TestdataFixedLoopListValue.b'");
     }
 
+    @Test
+    void failsFastOnFixedLoopOfListEntity() {
+        var solutionDescriptor = TestdataMultiEntityChainSolution.buildSolutionDescriptor();
+        var vehicle = new TestdataMultiEntityChainVehicle("A", 0);
+        // Its own predecessor: its previousEndTime reads its endTime, which reads its previousEndTime.
+        vehicle.setPreviousVehicles(List.of(vehicle));
+        var visit = new TestdataMultiEntityChainVisit("v1");
+        vehicle.setVisits(new ArrayList<>(List.of(visit)));
+        // The loop is in the data, not in the model.
+        assertThat(GraphStructure.determineGraphStructure(solutionDescriptor, vehicle, visit).structure())
+                .isEqualTo(GraphStructure.LIST_CHAIN);
+
+        var scoreDirector = PlannerTestUtils.mockScoreDirector(solutionDescriptor);
+        var solution = new TestdataMultiEntityChainSolution();
+        solution.setVehicles(List.of(vehicle));
+        solution.setVisits(List.of(visit));
+        assertThatCode(() -> scoreDirector.setWorkingSolution(solution))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContainingAll("There are fixed dependency loops in the graph for variables",
+                        "TestdataMultiEntityChainVehicle.previousEndTime'", "TestdataMultiEntityChainVehicle.endTime'")
+                // Reported by the arbitrary graph, which has no chain node in the loop.
+                .hasMessageNotContaining("TestdataMultiEntityChainVehicle.visits'");
+    }
+
     private static void link(
             ListVariableState<TestdataMultiEntityChainSolution, TestdataMultiEntityChainVehicle, TestdataMultiEntityChainVisit> listVariableState,
             TestdataMultiEntityChainVehicle vehicle, TestdataMultiEntityChainVisit visit,
