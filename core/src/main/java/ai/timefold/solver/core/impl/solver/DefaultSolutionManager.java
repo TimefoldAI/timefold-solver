@@ -177,11 +177,8 @@ public final class DefaultSolutionManager<Solution_, Score_ extends Score<Score_
             ScoreAnalysisFetchPolicy fetchPolicy) {
         var enterpriseService =
                 TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.RECOMMENDATIONS);
-        return callScoreDirector("Recommended assignment",
-                solution, SolutionUpdatePolicy.UPDATE_ALL,
-                (scoreDirector, inconsistentEntities) -> enterpriseService.buildRecommender(solverFactory, solution,
-                        evaluatedEntityOrElement, propositionFunction, fetchPolicy).apply((InnerScoreDirector) scoreDirector),
-                ConstraintMatchPolicy.match(fetchPolicy), true, false, true);
+        return enterpriseService.recommendAssignment(solverFactory, solution, evaluatedEntityOrElement,
+                propositionFunction, fetchPolicy);
     }
 
     @Override
@@ -189,10 +186,6 @@ public final class DefaultSolutionManager<Solution_, Score_ extends Score<Score_
             Iterable<? extends Move<Solution_>> moves, Solution_ solution,
             Function<RecommendationContext<Solution_, Score_>, @Nullable Proposition_> propositionFunction,
             ScoreAnalysisFetchPolicy fetchPolicy) {
-        Objects.requireNonNull(moves, "moves");
-        Objects.requireNonNull(solution, "solution");
-        Objects.requireNonNull(propositionFunction, "propositionFunction");
-        Objects.requireNonNull(fetchPolicy, "fetchPolicy");
         var enterpriseService =
                 TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.RECOMMENDATIONS);
         return enterpriseService.recommendAssignment(scoreDirectorFactory, moves, solution, propositionFunction,

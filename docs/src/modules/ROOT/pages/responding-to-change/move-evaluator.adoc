@@ -51,8 +51,10 @@ otherwise `moveEvaluator(...)` throws `InconsistentSolutionException`.
 - The solution does not need to be fully initialized.
 
 [#moveEvaluatorScoreAnalysis]
-=== With score analysis
+=== Score analysis
 
+Every Move Evaluator gives the score analysis, if the score calculator supports constraint matching.
+The fetch policy only decides how much detail the analysis includes.
 The Move Evaluator created by `moveEvaluator(solution)` gives the score analysis with `FETCH_MATCH_COUNT`:
 the score and the match count per constraint, without justifications or indictments,
 which costs no more than an analysis without match counts.
@@ -133,8 +135,6 @@ for (Employee employee : employeeSchedule.getEmployees()) {
 }
 ----
 
-`calculateScore()` returns the score of the working solution in its current state, without executing any move.
-
 [#moveEvaluatorPostprocessor]
 === Reading more than the score
 
@@ -167,7 +167,7 @@ Only the constraints which the move affects are in the difference;
 the others are left out.
 The difference has no indictments.
 
-The score and the score analysis are only calculated when the postprocessor asks for them,
+The score and the analysis are only computed when the postprocessor asks for them,
 so a postprocessor only pays for what it uses.
 The score analysis is slower than the score, so only request it when you need the breakdown per constraint.
 

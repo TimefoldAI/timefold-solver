@@ -18,7 +18,6 @@ import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
-import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionOrder;
 import ai.timefold.solver.core.config.heuristic.selector.common.nearby.NearbySelectionConfig;
@@ -51,7 +50,6 @@ import ai.timefold.solver.core.impl.partitionedsearch.PartitionedSearchPhase;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchTotal;
 import ai.timefold.solver.core.impl.score.definition.ScoreDefinition;
 import ai.timefold.solver.core.impl.score.director.InnerScore;
-import ai.timefold.solver.core.impl.score.director.InnerScoreDirector;
 import ai.timefold.solver.core.impl.score.director.ScoreDirectorFactory;
 import ai.timefold.solver.core.impl.solver.DefaultSolverFactory;
 import ai.timefold.solver.core.impl.solver.termination.PhaseTermination;
@@ -246,29 +244,27 @@ public interface TimefoldSolverEnterpriseService {
     <Solution_> PlanningSolutionDiff<Solution_> solutionDiff(PlanningSolutionMetaModel<Solution_> metaModel,
             Solution_ oldSolution, Solution_ newSolution);
 
-    <Solution_, Score_ extends Score<Score_>, In_, Out_>
-            Function<InnerScoreDirector<Solution_, Score_>, List<RecommendedAssignment<Out_, Score_>>> buildRecommender(
-                    DefaultSolverFactory<Solution_> solverFactory, Solution_ solution, In_ evaluatedEntityOrElement,
-                    Function<In_, @Nullable Out_> propositionFunction,
-                    ScoreAnalysisFetchPolicy fetchPolicy);
-
-    /**
-     * @param fetchPolicy the fetch policy of every score analysis of the evaluator;
-     *        null for the default of {@code SolutionManager.moveEvaluator(solution)},
-     *        {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
-     *        If the score calculator does not support constraint matching, the evaluator only calculates scores,
-     *        and its {@link MoveEvaluator#getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()}
-     *        throw
-     */
     <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_> buildMoveEvaluator(
             ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory, Solution_ solution,
             @Nullable ScoreAnalysisFetchPolicy fetchPolicy);
 
     /**
-     * Implements {@code SolutionManager.recommendAssignment(moves, solution, propositionFunction, fetchPolicy)}:
-     * evaluates each move directly on the solution, without cloning it or rebasing the moves,
+     * Implements {@code SolutionManager.recommendAssignment(solution, evaluatedEntityOrElement, propositionFunction,
+     * fetchPolicy)}: evaluates the placements of the element on a planning clone of the solution,
      * and returns the recommendations sorted.
-     * When it returns, the planning variables, shadow variables and score of the solution are as they were before.
+     *
+     * @throws InconsistentSolutionException if the solution is structurally flawed
+     */
+    <Solution_, Score_ extends Score<Score_>, In_, Out_> List<RecommendedAssignment<Out_, Score_>> recommendAssignment(
+            DefaultSolverFactory<Solution_> solverFactory, Solution_ solution, In_ evaluatedEntityOrElement,
+            Function<In_, @Nullable Out_> propositionFunction,
+            ScoreAnalysisFetchPolicy fetchPolicy);
+
+    /**
+     * Implements {@code SolutionManager.recommendAssignment(moves, solution, propositionFunction, fetchPolicy)}:
+     * evaluates each move on the solution itself, and returns the recommendations sorted.
+     * Every move is undone, so the planning variables of the solution are as given once this method returns;
+     * its shadow variables are updated and its score is set.
      *
      * @throws InconsistentSolutionException if the solution is structurally flawed
      */

@@ -24,7 +24,6 @@ import org.jspecify.annotations.NullMarked;
  * The context is only valid while the postprocessor runs;
  * the move is undone as soon as the postprocessor returns,
  * and any further use of the context throws {@link IllegalStateException}.
- * The documentation of each method describes what remains valid once the move is undone.
  *
  * @param <Solution_> the solution type, the class with the {@link PlanningSolution} annotation
  * @param <Score_> the actual score type
@@ -69,7 +68,7 @@ public interface MoveEvaluatorContext<Solution_, Score_ extends Score<Score_>> {
      * minus {@link MoveEvaluator#getScoreAnalysis() the analysis of the working solution before the move}.
      * For example, if the score is -3 before the move and -5 after it, the difference has a score of -2.
      * Constraints which the move does not affect are left out, as described by {@link ScoreAnalysis#constraintMap()}.
-     * Variable loops are left out too; {@link MoveEvaluator#getScoreAnalysis()} reports them.
+     * Variable loops are left out too.
      * <p>
      * The analyses use the fetch policy given to {@link SolutionManager#moveEvaluator(Object, ScoreAnalysisFetchPolicy)},
      * or {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT} for {@link SolutionManager#moveEvaluator(Object)}.

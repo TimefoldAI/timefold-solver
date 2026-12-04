@@ -12,7 +12,6 @@ import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
-import ai.timefold.solver.core.api.score.calculator.AnalyzableIncrementalScoreCalculator;
 import ai.timefold.solver.core.api.score.calculator.EasyScoreCalculator;
 import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
 import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
@@ -300,6 +299,16 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
             ScoreAnalysisFetchPolicy fetchPolicy);
 
     /**
+     * As defined by {@link #recommendAssignment(Iterable, Object, Function, ScoreAnalysisFetchPolicy)},
+     * with {@link ScoreAnalysisFetchPolicy#FETCH_JUSTIFICATIONS}.
+     */
+    default <Proposition_> List<RecommendedAssignment<Proposition_, Score_>> recommendAssignment(
+            Iterable<? extends Move<Solution_>> moves, Solution_ solution,
+            Function<RecommendationContext<Solution_, Score_>, @Nullable Proposition_> propositionFunction) {
+        return recommendAssignment(moves, solution, propositionFunction, FETCH_JUSTIFICATIONS);
+    }
+
+    /**
      * Evaluates each of the given moves on the given solution,
      * and returns a list of recommendations sorted by score,
      * with most favorable score first.
@@ -309,55 +318,57 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
      * A move may change any number of planning variables,
      * for example to assign several entities or elements at once.
      * <p>
-     * The given solution is not cloned: the moves are applied to it directly.
-     * Therefore, the moves must only reference entities and facts of the given solution,
-     * and the proposition function reads the state after each move from those same instances.
-     * As with {@link #recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)},
-     * the shadow variables are updated before the moves are evaluated,
-     * and when this method returns, the solution is in the same state as before it was called:
-     * its planning variables, shadow variables and score are unchanged.
-     * Unlike the other methods of this class, this method is not thread-safe for a given solution:
-     * while it runs, the solution changes,
-     * and so no other thread may read or change it, nor call this method with it, until it returns.
+     * The moves are evaluated on the given solution itself,
+     * not on a planning clone of it as {@link #recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)}
+     * does.
+     * The moves are built against the given solution, referencing its entities and facts.
+     * Its shadow variables are updated and its score is calculated first,
+     * and so, once this method returns, its shadow variables are up to date and its score field is set,
+     * as after {@link #update(Object)}.
+     * Its planning variables are as given once this method returns,
+     * because every move is undone.
+     * Since the solution is changed while this method runs,
+     * it must not be read or changed by any other thread in the meantime.
      * <p>
      * The moves are evaluated one at a time, in iteration order, each on the solution as given;
      * every move is undone before the next one is applied, so moves must not depend on one another.
      * For each move, the score analysis of the solution with the move applied is calculated,
      * and the proposition function is called while the move is still applied,
      * receiving a {@link RecommendationContext}.
+     * To read the state after the move, navigate the entities and facts of the given solution,
+     * also available as {@link RecommendationContext#getWorkingSolution()}.
      * As explained for {@link #recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)},
      * the planning variables revert once the move is undone,
-     * and so the proposition must not reference entities, but copy what it needs from them instead.
+     * and so the proposition must not reference the entities of the solution, but copy what it needs from them instead.
      * <p>
      * A move which makes the solution structurally flawed,
      * for example by making shadow variables depend on each other in a cycle,
      * is left out of the result, and the proposition function is not called for it.
      * Recommendations with equal scores keep the iteration order of their moves.
      * <p>
-     * If a move, its undo or the proposition function fails, the exception is rethrown,
-     * and the solution may be left changed; it must not be used anymore.
-     * <p>
      * Example: Consider a visit {@code v1}, unassigned in the given solution,
      * and the moves {@code assign(v1, vehicleA, 0)} and {@code assign(v1, vehicleB, 2)},
      * built with {@link Moves#assign} on that solution.
-     * Inside the proposition function, {@code v1.getVehicle()} returns {@code vehicleA} for the first move
-     * and {@code vehicleB} for the second.
+     * Inside the proposition function, {@code v1} is assigned to {@code vehicleA}
+     * for the first move and to {@code vehicleB} for the second.
      * If the score is {@code -10} before the moves, {@code -12} after the first one and {@code -11} after the second,
      * the result holds the second recommendation first, with a score difference of {@code -1},
      * and then the first one, with a score difference of {@code -2}.
-     * When this method returns, {@code v1} is unassigned again.
+     * Once this method returns, {@code v1} is unassigned again.
      * Had the proposition function returned {@code v1} itself,
      * both propositions would show it unassigned;
-     * returning {@code v1.getVehicle()} instead keeps {@code vehicleA} and {@code vehicleB}.
+     * returning the code of its vehicle instead keeps the difference between them.
      * <p>
      * Note: Recommendations are exclusive to Timefold Solver Enterprise Edition.
      * This method will throw an exception if the binaries can't be found.
      *
-     * @param moves the options to evaluate; must only reference entities and facts of {@code solution}
-     * @param solution the solution to which the moves are applied; must not be structurally flawed;
-     *        unchanged when this method returns
-     * @param propositionFunction called once for each move which does not make the solution structurally flawed,
-     *        while the move is applied; its context must not be used after it returns
+     * @param moves the options to evaluate, referencing entities and facts of {@code solution}
+     * @param solution the solution on which the moves are evaluated; must not be structurally flawed;
+     *        once this method returns, its planning variables are as given,
+     *        but its shadow variables are updated and its score is set;
+     *        if this method throws, it may be left changed
+     * @param propositionFunction called once for each move which does not make the solution
+     *        structurally flawed, while the move is applied; its context must not be used after it returns
      * @param fetchPolicy the fetch policy of the score analysis difference of every recommendation;
      *        {@link ScoreAnalysisFetchPolicy#FETCH_ALL} will include more data within {@link RecommendedAssignment},
      *        but will also take more time to gather that data
@@ -390,7 +401,7 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
      * For more detail, use {@link #moveEvaluator(Object, ScoreAnalysisFetchPolicy)} instead.
      * If the score calculator does not support constraint matching, such as an Easy score calculator,
      * the evaluator only calculates scores,
-     * and its {@link MoveEvaluator#getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()} throw.
+     * and {@link MoveEvaluator#getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()} fails.
      * <p>
      * Unlike the other methods of this class, the returned evaluator is stateful and not thread-safe.
      * It must be closed after use.
@@ -406,21 +417,13 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
 
     /**
      * As defined by {@link #moveEvaluator(Object)},
-     * but the evaluator also keeps the score analysis of its working solution,
-     * see {@link MoveEvaluator#getScoreAnalysis()},
-     * and gives the difference which a temporary move makes to it,
-     * see {@link MoveEvaluatorContext#getScoreAnalysisDiff()}.
+     * but the score analyses use the given fetch policy instead of {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
+     * The fetch policy only decides how much detail {@link MoveEvaluator#getScoreAnalysis()}
+     * and {@link MoveEvaluatorContext#getScoreAnalysisDiff()} include;
+     * whether they are available depends on the score calculator, as explained for {@link #moveEvaluator(Object)}.
      * <p>
      * Tracking constraint matches makes every score calculation slower; the more detail the fetch policy asks for,
      * the slower.
-     * {@link #moveEvaluator(Object)} defaults to {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
-     * <p>
-     * The score analysis requires a score calculator which supports constraint matching,
-     * such as Constraint Streams, or an Incremental score calculator which implements
-     * {@link AnalyzableIncrementalScoreCalculator}.
-     * With any other score calculator, such as an Easy score calculator, the evaluator is still created,
-     * but only calculates scores:
-     * {@link MoveEvaluator#getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()} throw.
      *
      * @param solution the solution to be cloned and on which the moves will be evaluated
      * @param fetchPolicy how much detail the score analyses include;
