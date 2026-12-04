@@ -1,6 +1,7 @@
 package ai.timefold.solver.core.impl.domain.variable.declarative;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,10 @@ import ai.timefold.solver.core.preview.api.domain.metamodel.ElementPosition;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain.TestdataMultiEntityChainSolution;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain.TestdataMultiEntityChainVehicle;
 import ai.timefold.solver.core.testdomain.shadow.multi_entity_chain.TestdataMultiEntityChainVisit;
+import ai.timefold.solver.core.testdomain.shadow.simple_list_fixed_loop.TestdataFixedLoopListChainEntity;
+import ai.timefold.solver.core.testdomain.shadow.simple_list_fixed_loop.TestdataFixedLoopListChainSolution;
+import ai.timefold.solver.core.testdomain.shadow.simple_list_fixed_loop.TestdataFixedLoopListValue;
+import ai.timefold.solver.core.testutil.PlannerTestUtils;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -104,6 +109,25 @@ class ListChainVariableReferenceGraphTest {
         assertThat(b2.getCalledCount()).isOne();
         assertThat(vehicleB.getEndTimeCalledCount()).isOne();
         assertThat(vehicleB.getEndTime()).isEqualTo(5);
+    }
+
+    @Test
+    void failsFastOnFixedLoop() {
+        var solutionDescriptor = TestdataFixedLoopListChainSolution.buildSolutionDescriptor();
+        var entity = new TestdataFixedLoopListChainEntity("e1");
+        var value1 = new TestdataFixedLoopListValue("v1");
+        var value2 = new TestdataFixedLoopListValue("v2");
+        entity.setValues(List.of(value1, value2));
+        // The loop rules out LIST_CHAIN.
+        assertThat(GraphStructure.determineGraphStructure(solutionDescriptor, entity, value1, value2).structure())
+                .isEqualTo(GraphStructure.ARBITRARY);
+
+        var scoreDirector = PlannerTestUtils.mockScoreDirector(solutionDescriptor);
+        var solution = new TestdataFixedLoopListChainSolution(List.of(entity), List.of(value1, value2));
+        assertThatCode(() -> scoreDirector.setWorkingSolution(solution))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContainingAll("There are fixed dependency loops in the graph for variables",
+                        "TestdataFixedLoopListValue.a'", "TestdataFixedLoopListValue.b'");
     }
 
     private static void link(

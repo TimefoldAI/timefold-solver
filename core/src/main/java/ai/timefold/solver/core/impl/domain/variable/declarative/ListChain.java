@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
  * @param listVariableDescriptor the planning list variable whose elements the chain nodes represent
  * @param parentMetaModel the previous (or next) element variable every element variable walks along
  * @param direction {@link ParentVariableType#PREVIOUS} or {@link ParentVariableType#NEXT}
- * @param elementDescriptorList the declarative shadow variables of the elements
+ * @param elementDescriptorList the declarative shadow variables of the elements, in topological order
  * @param preChainVariableIdList the list entity's declarative variables the elements read through their inverse
  * @param postChainVariableIdList the list entity's declarative variables that read its elements through its list
  */
@@ -119,8 +119,14 @@ record ListChain<Solution_>(
                 return null;
             }
         }
+        var sortedElementDescriptorList =
+                DefaultShadowVariableSessionFactory.topologicallySortedDeclarativeShadowVariables(elementDescriptorList);
+        if (sortedElementDescriptorList == null) {
+            // The arbitrary graph fails fast on the fixed loop.
+            return null;
+        }
         return new ListChain<>(listVariableDescriptor, parentMetaModel, Objects.requireNonNull(direction),
-                elementDescriptorList, List.copyOf(preChainVariableIdSet), postChainVariableIdList);
+                sortedElementDescriptorList, List.copyOf(preChainVariableIdSet), postChainVariableIdList);
     }
 
     /**

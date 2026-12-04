@@ -205,6 +205,10 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
 
         var declarativeShadowVariables = graphDescriptor.solutionDescriptor().getDeclarativeShadowVariableDescriptors();
         var sortedDeclarativeVariables = topologicallySortedDeclarativeShadowVariables(declarativeShadowVariables);
+        if (sortedDeclarativeVariables == null) {
+            // The arbitrary graph fails fast on the fixed loop.
+            return buildArbitraryGraph(graphDescriptor);
+        }
         var listVariableDescriptor = Objects.requireNonNull(graphDescriptor.solutionDescriptor().getListVariableDescriptor());
         var listVariableState = Objects.requireNonNull(graphDescriptor.changedVariableNotifier().innerScoreDirector())
                 .getListVariableState(listVariableDescriptor);
@@ -228,7 +232,6 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         var innerDescriptorList = solutionDescriptor.getDeclarativeShadowVariableDescriptors().stream()
                 .filter(descriptor -> !elementDescriptorList.contains(descriptor))
                 .toList();
-        var sortedElementDescriptors = topologicallySortedDeclarativeShadowVariables(elementDescriptorList);
         var listVariableMetaModel = listVariableDescriptor.<Object, Object> getVariableMetaModel();
 
         var changedVariableNotifier = graphDescriptor.changedVariableNotifier();
@@ -236,13 +239,13 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         var listEntityConsistencyState = graphDescriptor.consistencyTracker()
                 .getDeclarativeEntityConsistencyState(listEntityDescriptor);
         var elementConsistencyState = graphDescriptor.consistencyTracker()
-                .getDeclarativeEntityConsistencyState(sortedElementDescriptors.getFirst().getEntityDescriptor());
+                .getDeclarativeEntityConsistencyState(elementDescriptorList.getFirst().getEntityDescriptor());
         // When a pre-chain variable changes, its entity's whole list is walked, since any element may read it.
         var preChainVariableDescriptorList = listChain.preChainVariableIdList().stream()
                 .map(variableId -> Objects.requireNonNull(listEntityDescriptor.getVariableDescriptor(variableId.name())))
                 .toList();
         var chainUpdater = new ListChainUpdater<>(listVariableDescriptor, listChain.isChainInListOrder(),
-                listEntityConsistencyState, elementConsistencyState, sortedElementDescriptors,
+                listEntityConsistencyState, elementConsistencyState, elementDescriptorList,
                 preChainVariableDescriptorList, hasNoNonDeclarativeSourcesFromParent(elementDescriptorList));
 
         var innerGraphDescriptor = new GraphDescriptor<>(graphDescriptor.consistencyTracker(), solutionDescriptor,
@@ -329,7 +332,10 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         return true;
     }
 
-    private static <Solution_> List<DeclarativeShadowVariableDescriptor<Solution_>>
+    /**
+     * @return null if the variables of an entity read each other in a loop
+     */
+    static <Solution_> @Nullable List<DeclarativeShadowVariableDescriptor<Solution_>>
             topologicallySortedDeclarativeShadowVariables(
                     List<DeclarativeShadowVariableDescriptor<Solution_>> declarativeShadowVariables) {
         Map<String, Integer> nameToIndex = new LinkedHashMap<>();
@@ -358,7 +364,9 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
                 }
             }
         }
-        graph.commitChanges(new BitSet());
+        if (graph.commitChanges(new BitSet())) {
+            return null;
+        }
         var sortedDeclarativeVariables = new ArrayList<>(declarativeShadowVariables);
         sortedDeclarativeVariables.sort(Comparator.<DeclarativeShadowVariableDescriptor<Solution_>> comparingInt(
                 variable -> graph.getTopologicalOrder(nameToIndex.get(variable.getVariableName())))
