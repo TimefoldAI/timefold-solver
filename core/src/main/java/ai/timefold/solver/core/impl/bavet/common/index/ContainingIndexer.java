@@ -53,8 +53,7 @@ final class ContainingIndexer<T, Key_, KeyCollection_ extends SequencedCollectio
     @Override
     public void remove(Object modifyCompositeKey, ListEntry<T> entry) {
         unremovedSize--;
-        var indexKeyCollection = modifyKeyUnpacker.apply(modifyCompositeKey);
-        ContainingAnyOfIndexer.remove(modifyCompositeKey, downstreamIndexerMap, entry, indexKeyCollection);
+        ContainingAnyOfIndexer.remove(modifyCompositeKey, downstreamIndexerMap, entry);
     }
 
     @Override
