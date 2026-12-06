@@ -1,5 +1,6 @@
 package ai.timefold.solver.core.preview.api.neighborhood.stream.joiner;
 
+import java.util.SequencedCollection;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 
@@ -19,6 +20,9 @@ import org.jspecify.annotations.NullMarked;
  */
 @NullMarked
 public final class NeighborhoodsJoiners {
+
+    // When you change a joiner here, consider the same change in Joiners.
+    // Mappings take no SolutionView: most of its state changes during solving, so index keys from it would go stale.
 
     /**
      * As defined by {@link #equal(Function)} with {@link Function#identity()} as the argument.
@@ -234,6 +238,92 @@ public final class NeighborhoodsJoiners {
             Function<B, Property_> rightStartMapping, Function<B, Property_> rightEndMapping) {
         return NeighborhoodsJoiners.lessThan(leftStartMapping, rightEndMapping)
                 .and(NeighborhoodsJoiners.greaterThan(leftEndMapping, rightStartMapping));
+    }
+
+    /**
+     * Joins every A and B where a value of property on B is contained in the collection of properties on A.
+     * <p>
+     * For example:
+     * <ul>
+     * <li>{@code ["A", "B"]} containing {@code "A"} is {@code true}</li>
+     * <li>{@code ["A"]} containing {@code "A"} is {@code true}</li>
+     * <li>{@code ["X", "Y"]} containing {@code "A"} is {@code false}</li>
+     * <li>{@code []} containing {@code "A"} is {@code false}</li>
+     * <li>{@code ["A", "B"]} containing {@code null} is {@code false}</li>
+     * <li>{@code []} containing {@code null} is {@code false}</li>
+     * </ul>
+     *
+     * @param leftMapping mapping function to apply to A
+     * @param rightMapping mapping function to apply to B
+     * @param <A> the type of object on the left
+     * @param <B> the type of object on the right
+     * @param <Property_> the type of the property to compare
+     */
+    public static <A, B, Property_> BiNeighborhoodsJoiner<A, B> containing(
+            Function<A, SequencedCollection<Property_>> leftMapping, Function<B, Property_> rightMapping) {
+        return new DefaultBiNeighborhoodsJoiner<>(leftMapping, JoinerType.CONTAINING, rightMapping);
+    }
+
+    /**
+     * Joins every A and B where a value of property on A is contained in the collection of properties on B.
+     * <p>
+     * For example:
+     * <ul>
+     * <li>{@code "A"} contained in {@code ["A", "B"]} is {@code true}</li>
+     * <li>{@code "A"} contained in {@code ["A"]} is {@code true}</li>
+     * <li>{@code "A"} contained in {@code ["X", "Y"]} is {@code false}</li>
+     * <li>{@code "A"} contained in {@code []} is {@code false}</li>
+     * <li>{@code null} contained in {@code ["A", "B"]} is {@code false}</li>
+     * <li>{@code null} contained in {@code []} is {@code false}</li>
+     * </ul>
+     *
+     * @param leftMapping mapping function to apply to A
+     * @param rightMapping mapping function to apply to B
+     * @param <A> the type of object on the left
+     * @param <B> the type of object on the right
+     * @param <Property_> the type of the property to compare
+     */
+    public static <A, B, Property_> BiNeighborhoodsJoiner<A, B> containedIn(Function<A, Property_> leftMapping,
+            Function<B, SequencedCollection<Property_>> rightMapping) {
+        return new DefaultBiNeighborhoodsJoiner<>(leftMapping, JoinerType.CONTAINED_IN, rightMapping);
+    }
+
+    /**
+     * As defined by {@link #containingAnyOf(Function, Function)} with both arguments using the same mapping.
+     *
+     * @param mapping mapping function to apply to both A and B
+     * @param <A> the type of both objects
+     * @param <Property_> the type of the property to compare
+     */
+    public static <A, Property_> BiNeighborhoodsJoiner<A, A> containingAnyOf(
+            Function<A, SequencedCollection<Property_>> mapping) {
+        return containingAnyOf(mapping, mapping);
+    }
+
+    /**
+     * Joins every A and B where a collection of properties on A overlaps with a collection of properties on B.
+     * <p>
+     * For example:
+     * <ul>
+     * <li>{@code ["A", "B"]} intersecting {@code ["A", "B"]} is {@code true}</li>
+     * <li>{@code ["A", "B"]} intersecting {@code ["A"]} is {@code true}</li>
+     * <li>{@code ["A"]} intersecting {@code ["A", "B"]} is {@code true}</li>
+     * <li>{@code ["A", "B"]} intersecting {@code ["X", "Y"]} is {@code false}</li>
+     * <li>{@code ["A", "B"]} intersecting {@code []} is {@code false}</li>
+     * <li>{@code []} intersecting {@code ["A", "B"]} is {@code false}</li>
+     * <li>{@code []} intersecting {@code []} is {@code false}</li>
+     * </ul>
+     *
+     * @param leftMapping mapping function to apply to A
+     * @param rightMapping mapping function to apply to B
+     * @param <A> the type of object on the left
+     * @param <B> the type of object on the right
+     * @param <Property_> the type of the property to compare
+     */
+    public static <A, B, Property_> BiNeighborhoodsJoiner<A, B> containingAnyOf(
+            Function<A, SequencedCollection<Property_>> leftMapping,
+            Function<B, SequencedCollection<Property_>> rightMapping) {
+        return new DefaultBiNeighborhoodsJoiner<>(leftMapping, JoinerType.CONTAINING_ANY_OF, rightMapping);
     }
 
     private NeighborhoodsJoiners() {

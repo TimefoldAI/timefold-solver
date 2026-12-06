@@ -21,8 +21,7 @@ public final class DefaultBiNeighborhoodsJoiner<A, B> extends AbstractJoiner<B> 
 
     private final Function<A, Object>[] leftMappings;
 
-    public <Property_> DefaultBiNeighborhoodsJoiner(Function<A, Property_> leftMapping, JoinerType joinerType,
-            Function<B, Property_> rightMapping) {
+    public DefaultBiNeighborhoodsJoiner(Function<A, ?> leftMapping, JoinerType joinerType, Function<B, ?> rightMapping) {
         super(rightMapping, joinerType);
         this.leftMappings = new Function[] { leftMapping };
     }

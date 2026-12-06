@@ -35,7 +35,7 @@ import org.jspecify.annotations.NonNull;
  */
 public final class Joiners {
 
-    // TODO Support using non-natural comparators, such as lessThan(leftMapping, rightMapping, comparator).
+    // When you change a joiner here, consider the same change in NeighborhoodsJoiners.
 
     // ************************************************************************
     // BiJoiner
