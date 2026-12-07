@@ -93,7 +93,7 @@
     <version.com.aayushatharva.brotli4j>1.24.0</version.com.aayushatharva.brotli4j>
     <version.io.quarkus>3.40.1.2</version.io.quarkus>
     <version.org.assertj>3.27.7</version.org.assertj>
-    <version.org.awaitility>4.3.0</version.org.awaitility>
+    <version.org.awaitility>4.4.0</version.org.awaitility>
 
     <!-- ************************************************************************ -->
     <!-- Plugins -->
@@ -103,7 +103,7 @@
     <version.compiler.plugin>3.16.0</version.compiler.plugin>
     <version.dependency.plugin>3.11.0</version.dependency.plugin>
     <version.deploy.plugin>3.2.0</version.deploy.plugin>
-    <version.exec.plugin>3.7.0</version.exec.plugin>
+    <version.exec.plugin>3.8.0</version.exec.plugin>
     <version.flatten.plugin>1.10.0</version.flatten.plugin>
     <version.google-jib>3.5.2</version.google-jib>
     <version.install.plugin>3.2.0</version.install.plugin>
