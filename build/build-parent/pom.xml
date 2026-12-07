@@ -57,7 +57,7 @@
     <!-- ************************************************************************ -->
     <version.antrun.plugin>3.2.0</version.antrun.plugin>
     <version.asciidoctor.plugin>3.2.0</version.asciidoctor.plugin>
-    <version.asciidoctor.plugin.pdf>2.3.27</version.asciidoctor.plugin.pdf>
+    <version.asciidoctor.plugin.pdf>2.3.28</version.asciidoctor.plugin.pdf>
     <version.assembly.plugin>3.8.0</version.assembly.plugin>
     <version.clean.plugin>3.5.0</version.clean.plugin>
     <version.compiler.plugin>3.16.0</version.compiler.plugin>
