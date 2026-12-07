@@ -156,7 +156,8 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>>
      * @param move must only reference instances of the working solution
      * @param updateScore true to calculate the score after the move and store it in the working solution
      * @throws IllegalArgumentException if the move makes the working solution structurally flawed
-     * @throws IllegalStateException if this evaluator is closed
+     * @throws IllegalStateException if this evaluator is closed,
+     *         or if called from the postprocessor of a temporary move
      */
     void executeMove(Move<Solution_> move, boolean updateScore);
 
@@ -230,6 +231,8 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>>
      * Releases all resources held by this evaluator.
      * The evaluator must not be used after it has been closed.
      * Calling this method more than once has no effect.
+     *
+     * @throws IllegalStateException if called from the postprocessor of a temporary move
      */
     @Override
     void close();

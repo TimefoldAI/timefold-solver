@@ -17,9 +17,10 @@ import org.jspecify.annotations.NullMarked;
  * The move is applied to the working solution, which is the solution given to that method itself.
  * To read the state after the move, navigate the {@link #getWorkingSolution() working solution}.
  * <p>
- * The score is only calculated when requested, so the proposition function only pays for what it uses.
- * The score analysis difference which the move makes, {@link #getScoreAnalysisDiff()},
- * is always calculated, because {@link RecommendedAssignment#scoreAnalysisDiff()} returns it too.
+ * The score and the score analysis difference which the move makes are calculated before the proposition function
+ * is called: a move which makes the working solution structurally flawed is left out without calling it,
+ * and {@link RecommendedAssignment#scoreAnalysisDiff()} returns the difference.
+ * So {@link #getScore()} and {@link #getScoreAnalysisDiff()} cost nothing extra.
  * <p>
  * The context is only valid while the proposition function runs;
  * the move is undone as soon as the proposition function returns,
@@ -63,7 +64,7 @@ public interface RecommendationContext<Solution_, Score_ extends Score<Score_>> 
 
     /**
      * Returns the score of the working solution with the move applied.
-     * The score is calculated on the first call; later calls reuse it.
+     * It was calculated before the proposition function was called, so requesting it costs nothing extra.
      * <p>
      * The score is a value object; it remains valid after the move is undone.
      *
@@ -80,9 +81,8 @@ public interface RecommendationContext<Solution_, Score_ extends Score<Score_>> 
      * <p>
      * The analyses use the fetch policy given to
      * {@link SolutionManager#recommendAssignment(Iterable, Object, Function, ScoreAnalysisFetchPolicy)}.
-     * It is the same difference which {@link RecommendedAssignment#scoreAnalysisDiff()} returns for this move;
-     * it is calculated for every move whether or not it is requested here,
-     * and so requesting it costs nothing extra.
+     * It is the same difference which {@link RecommendedAssignment#scoreAnalysisDiff()} returns for this move,
+     * calculated before the proposition function was called, so requesting it costs nothing extra.
      * <p>
      * The score and match counts of the difference do not change when the move is undone,
      * and so the difference may be part of the proposition.
