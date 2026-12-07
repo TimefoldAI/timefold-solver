@@ -35,7 +35,7 @@ import org.jspecify.annotations.NonNull;
  */
 public final class Joiners {
 
-    // TODO Support using non-natural comparators, such as lessThan(leftMapping, rightMapping, comparator).
+    // When you change a joiner here, consider the same change in NeighborhoodsJoiners.
 
     // ************************************************************************
     // BiJoiner
@@ -269,6 +269,10 @@ public final class Joiners {
      * <li>{@code ["A", "B"]} containing {@code null} is {@code false}</li>
      * <li>{@code []} containing {@code null} is {@code false}</li>
      * </ul>
+     * <p>
+     * The solver detects a change by comparing the returned collection with the collection that it returned before.
+     * Do not change a returned collection later.
+     * If the source collection can change (for example, a planning list variable), return a copy of it.
      *
      * @param leftMapping mapping function to apply to A
      * @param rightMapping mapping function to apply to B
@@ -294,6 +298,10 @@ public final class Joiners {
      * <li>{@code null} contained in {@code ["A", "B"]} is {@code false}</li>
      * <li>{@code null} contained in {@code []} is {@code false}</li>
      * </ul>
+     * <p>
+     * The solver detects a change by comparing the returned collection with the collection that it returned before.
+     * Do not change a returned collection later.
+     * If the source collection can change (for example, a planning list variable), return a copy of it.
      *
      * @param leftMapping mapping function to apply to A
      * @param rightMapping mapping function to apply to B
@@ -331,6 +339,10 @@ public final class Joiners {
      * <li>{@code []} intersecting {@code ["A", "B"]} is {@code false}</li>
      * <li>{@code []} intersecting {@code []} is {@code false}</li>
      * </ul>
+     * <p>
+     * The solver detects a change by comparing the returned collection with the collection that it returned before.
+     * Do not change a returned collection later.
+     * If the source collection can change (for example, a planning list variable), return a copy of it.
      *
      * @param leftMapping mapping function to apply to A
      * @param rightMapping mapping function to apply to B
