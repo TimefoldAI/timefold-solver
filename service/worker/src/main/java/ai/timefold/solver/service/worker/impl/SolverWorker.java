@@ -243,6 +243,46 @@ public class SolverWorker {
         this.tenantName = System.getenv(ENV_TIMEFOLD_TENANT_NAME);
     }
 
+    /**
+     * Builds a worker with only the collaborators that completion and failure use.
+     * The remaining collaborators stay unset.
+     */
+    SolverWorker(AbstractStorageService storageService, ModelConvertor modelConvertor,
+            List<ModelPostProcessor> modelPostProcessors, Emitter<ItemCompleted> scheduleCompletedEmitter,
+            Emitter<ItemFailed> scheduleFailedEmitter, Emitter<FinalBestSolutionEvent> finalSolutionEmitter,
+            Emitter<FailedSolutionEvent> failedSolutionEmitter, CompletionStatus completionStatus,
+            ShutdownOnTerminate shutdownOnTerminate) {
+        this.storageService = storageService;
+        this.modelValidator = null;
+        this.solverManager = null;
+        this.solutionManager = null;
+        this.modelConvertor = modelConvertor;
+        this.enricherService = null;
+        this.enrichmentDirectorService = null;
+        this.mapEnrichmentContext = null;
+        this.terminationService = null;
+        this.datasetValidatedEventEmitter = null;
+        this.datasetOutputsComputedEmitter = null;
+        this.scheduleStartedEmitter = null;
+        this.scheduleTerminatedEmitter = null;
+        this.scheduleCompletedEmitter = scheduleCompletedEmitter;
+        this.scheduleFailedEmitter = scheduleFailedEmitter;
+        this.initSolutionEmitter = null;
+        this.bestSolutionEmitter = null;
+        this.finalSolutionEmitter = finalSolutionEmitter;
+        this.failedSolutionEmitter = failedSolutionEmitter;
+        this.modelPostProcessors = modelPostProcessors;
+        this.shutdownExecutor = null;
+        this.shutdownOnTerminate = shutdownOnTerminate;
+        this.completionStatus = completionStatus;
+        this.planName = "plan";
+        this.tenantName = "tenant";
+    }
+
+    void putSolverJob(String id, SolverJob<SolverModel> job) {
+        solverJobs.put(id, CompletableFuture.completedFuture(job));
+    }
+
     private void reportExecutionEnvironmentInfo() {
 
         var nodeName = System.getenv(EnvironmentVars.K8S_INFO_NODE_NAME);
@@ -758,7 +798,7 @@ public class SolverWorker {
         }
     }
 
-    private void exclusively(String id, Runnable action) {
+    void exclusively(String id, Runnable action) {
         exclusively(runStatusLocks, id, action);
     }
 
@@ -771,6 +811,8 @@ public class SolverWorker {
         }
         LOGGER.debug("Notify run complete for id {}", id);
         try {
+            var modelOutputHolder = new ModelOutput[1];
+            var stored = new boolean[1];
             exclusively(id, () -> {
                 // Remove the job before storing the terminal status, still inside this section,
                 // so a save cannot observe the job and then write SOLVING_ACTIVE afterwards.
@@ -780,6 +822,7 @@ public class SolverWorker {
                     return;
                 }
                 var modelOutput = convertToModelOutput(id, solverModel);
+                modelOutputHolder[0] = modelOutput;
                 storeSolvedInput(id, modelOutput);
 
                 var metadata = storageService.getMetadata(id);
@@ -798,15 +841,19 @@ public class SolverWorker {
                 sendEvent(finalSolutionEmitter, new FinalBestSolutionEvent(metadata, solverModel,
                         SolverWorkerJobState.ofTerminated(SolverStatus.NOT_SOLVING, solverJob, runSummary), planName,
                         tenantName));
-
-                postProcessCompleteOutput(id, modelOutput, solverModel);
-
-                sendEvent(scheduleCompletedEmitter, new ItemCompleted(id));
-
-                completionStatus.completed(id);
-                // shutdown has to be executed last to ensure everything executed before pod shuts down
-                shutdownOnTerminate.process(id);
+                stored[0] = true;
             });
+            if (!stored[0]) {
+                return;
+            }
+            // Post-processing calls other services. The terminal status is already stored, so the stripe is free.
+            postProcessCompleteOutput(id, modelOutputHolder[0], solverModel);
+
+            sendEvent(scheduleCompletedEmitter, new ItemCompleted(id));
+
+            completionStatus.completed(id);
+            // shutdown has to be executed last to ensure everything executed before pod shuts down
+            shutdownOnTerminate.process(id);
         } catch (Throwable e) {
             notifyOnFailure(id, e);
         }
@@ -849,23 +896,23 @@ public class SolverWorker {
     public void notifyOnFailure(Object id, Throwable throwable) {
         LOGGER.debug("Notify run failure for id {}", id, throwable);
         var problemId = (String) id;
-        Metadata metadata = null;
+        var solverJobHolder = new SolverJob[1];
+        var metadataHolder = new Metadata[1];
         try {
-            var solverJobHolder = new SolverJob[1];
-            var metadataHolder = new Metadata[1];
             // Same stripe as a best-solution save, so failure is not overwritten by SOLVING_ACTIVE.
             exclusively(problemId, () -> {
                 solverJobHolder[0] = resolveJob(solverJobs.remove(id));
                 var failed = storageService.getMetadata(problemId);
                 failed.updateStatusOnFailure(throwable.getMessage());
-                storageService.storeMetadata(problemId, failed);
+                // Keep the metadata when the write fails, so cleanup can still publish the failure.
                 metadataHolder[0] = failed;
+                storageService.storeMetadata(problemId, failed);
             });
-            metadata = metadataHolder[0];
-            processor.onNext(metadata);
+            processor.onNext(metadataHolder[0]);
             sendEvent(failedSolutionEmitter,
-                    new FailedSolutionEvent(metadata, solverJobHolder[0], throwable, planName, tenantName));
+                    new FailedSolutionEvent(metadataHolder[0], solverJobHolder[0], throwable, planName, tenantName));
         } finally {
+            var metadata = metadataHolder[0];
 
             for (var processor : modelPostProcessors) {
                 try {
