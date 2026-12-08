@@ -1110,11 +1110,12 @@ in the example above, this would be a random `Lesson` and a random `Timeslot`.
 This pair of picked items is then passed to the move generation phase,
 and the process of picking is repeated each time the solver requests a new move to be generated.
 
-The picking phase currently only supports applying filtering and a limited selection of joiners,
+The picking phase supports filtering and joiners,
 found in the `ai.timefold.solver.core.preview.api.neighborhood.stream.joiner.NeighborhoodsJoiners` class.
-More advanced selection strategies,
-such as xref:optimization-algorithms/move-selector-reference.adoc#nearbySelection[nearby selection],
-are likely to materialize here in the future as well.
+The selection of joiners is the same as with xref:constraints-and-score/score-calculation.adoc#constraintStreamsJoin[Constraint Streams]:
+`equal()`, `lessThan()`, `lessThanOrEqual()`, `greaterThan()`, `greaterThanOrEqual()`, `overlapping()`,
+`containing()`, `containedIn()`, `containingAnyOf()` and `filtering()`.
+Only `filtering()` also receives the `SolutionView`.
 
 Should these methods of picking be too restrictive for you,
 refer to <<neighborhoodsIteratorBased,iterator-based neighborhoods>>

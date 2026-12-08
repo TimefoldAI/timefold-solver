@@ -204,6 +204,10 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
 
         var declarativeShadowVariables = graphDescriptor.solutionDescriptor().getDeclarativeShadowVariableDescriptors();
         var sortedDeclarativeVariables = topologicallySortedDeclarativeShadowVariables(declarativeShadowVariables);
+        if (sortedDeclarativeVariables == null) {
+            // The arbitrary graph fails fast on the fixed loop.
+            return buildArbitraryGraph(graphDescriptor);
+        }
         var listVariableDescriptor = Objects.requireNonNull(graphDescriptor.solutionDescriptor().getListVariableDescriptor());
         var listVariableState = Objects.requireNonNull(graphDescriptor.changedVariableNotifier().innerScoreDirector())
                 .getListVariableState(listVariableDescriptor);
@@ -227,7 +231,10 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         return true;
     }
 
-    private static <Solution_> List<DeclarativeShadowVariableDescriptor<Solution_>>
+    /**
+     * @return null if the variables of an entity read each other in a loop
+     */
+    private static <Solution_> @Nullable List<DeclarativeShadowVariableDescriptor<Solution_>>
             topologicallySortedDeclarativeShadowVariables(
                     List<DeclarativeShadowVariableDescriptor<Solution_>> declarativeShadowVariables) {
         Map<String, Integer> nameToIndex = new LinkedHashMap<>();
@@ -256,7 +263,9 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
                 }
             }
         }
-        graph.commitChanges(new BitSet());
+        if (graph.commitChanges(new BitSet())) {
+            return null;
+        }
         var sortedDeclarativeVariables = new ArrayList<>(declarativeShadowVariables);
         sortedDeclarativeVariables.sort(Comparator.<DeclarativeShadowVariableDescriptor<Solution_>> comparingInt(
                 variable -> graph.getTopologicalOrder(nameToIndex.get(variable.getVariableName())))
