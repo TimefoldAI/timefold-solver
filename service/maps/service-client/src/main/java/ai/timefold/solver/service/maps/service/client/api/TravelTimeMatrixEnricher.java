@@ -3,8 +3,10 @@ package ai.timefold.solver.service.maps.service.client.api;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -63,26 +65,39 @@ public class TravelTimeMatrixEnricher implements SolverModelEnricher<LocationsAw
         // mode is treated as primary and is the one whose map metadata (locations-not-in-map, resolved location) is
         // propagated to the solver model.
         List<TransportType> transportTypes = resolveTransportTypes(solverModel);
+        List<Location> locations = Objects.requireNonNull(solverModel.getLocations(), "List of locations cannot be null.");
+        List<Location> distinctLocations = distinctLocations(locations);
         for (var i = 0; i < transportTypes.size(); i++) {
             var transportType = transportTypes.get(i);
             boolean primary = i == 0;
             if (useTraffic) {
-                enrichAllTimeframes(solverModel, transportType, primary);
+                enrichAllTimeframes(solverModel, locations, distinctLocations, transportType, primary);
             } else {
-                enrichSingleMatrix(solverModel, transportType, primary);
+                enrichSingleMatrix(solverModel, locations, distinctLocations, transportType, primary);
             }
         }
         return solverModel;
     }
 
-    private void enrichSingleMatrix(LocationsAwareSolverModel<?> solverModel, TransportType transportType,
-            boolean primary) {
-        // Get all the locations from the model only once.
-        List<Location> locations = Objects.requireNonNull(solverModel.getLocations(), "List of locations cannot be null.");
+    private static List<Location> distinctLocations(List<Location> locations) {
+        List<Location> distinctLocations = locations.stream().distinct().toList();
+        int duplicateCount = locations.size() - distinctLocations.size();
+        if (duplicateCount > 0) {
+            LOGGER.warn("""
+                    The locations ({}) from getLocations() contain duplicates ({}) with the same latitude and longitude. \
+                    The map service request contains only the distinct locations ({}).
+                    Maybe use LocationDeduplicator so that getLocations() returns each location only once.""",
+                    locations.size(), duplicateCount, distinctLocations.size());
+        }
+        return distinctLocations;
+    }
+
+    private void enrichSingleMatrix(LocationsAwareSolverModel<?> solverModel, List<Location> locations,
+            List<Location> distinctLocations, TransportType transportType, boolean primary) {
         TravelTimeAndDistanceWithMetadata travelTimeAndDistance;
         try {
             travelTimeAndDistance =
-                    mapService.getTravelTimeAndDistance(locations,
+                    mapService.getTravelTimeAndDistance(distinctLocations,
                             optionsSupplier.options()
                                     .locationSetName(solverModel.getLocationSetName().orElse(null))
                                     .transportType(transportType)
@@ -106,18 +121,18 @@ public class TravelTimeMatrixEnricher implements SolverModelEnricher<LocationsAw
             }
         });
         if (primary) {
-            solverModel
-                    .setLocationsNotInMap(convertIdxToLocations(travelTimeAndDistance.locationsNotInMapIdx(), locations));
+            List<Location> locationsNotInMap =
+                    convertIdxToLocations(travelTimeAndDistance.locationsNotInMapIdx(), distinctLocations);
+            solverModel.setLocationsNotInMap(withAllInstances(locationsNotInMap, locations));
             mapEnrichmentContext.setResolvedMapLocation(travelTimeAndDistance.resolvedMapLocation());
         }
     }
 
-    private void enrichAllTimeframes(LocationsAwareSolverModel<?> solverModel, TransportType transportType,
-            boolean primary) {
-        List<Location> locations = Objects.requireNonNull(solverModel.getLocations(), "List of locations cannot be null.");
+    private void enrichAllTimeframes(LocationsAwareSolverModel<?> solverModel, List<Location> locations,
+            List<Location> distinctLocations, TransportType transportType, boolean primary) {
         TravelTimesByTimeframeWithMetadata result;
         try {
-            result = mapService.getTravelTimeAndDistanceByTimeframe(locations,
+            result = mapService.getTravelTimeAndDistanceByTimeframe(distinctLocations,
                     optionsSupplier.options().transportType(transportType).build());
         } catch (TimefoldRuntimeException e) {
             throw e;
@@ -151,8 +166,16 @@ public class TravelTimeMatrixEnricher implements SolverModelEnricher<LocationsAw
             }
         }
         if (primary) {
-            solverModel.setLocationsNotInMap(result.locationsNotInMap());
+            solverModel.setLocationsNotInMap(withAllInstances(result.locationsNotInMap(), locations));
         }
+    }
+
+    /**
+     * The map service gets one instance per coordinate, so this adds the model's other instances with that coordinate.
+     */
+    private static List<Location> withAllInstances(List<Location> locationsNotInMap, List<Location> locations) {
+        Set<Location> notInMap = new HashSet<>(locationsNotInMap);
+        return locations.stream().filter(notInMap::contains).toList();
     }
 
     @Override
