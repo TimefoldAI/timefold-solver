@@ -83,16 +83,14 @@ public class Vehicle {
     }
 
     /**
-     * @return the demand of every visit on the route added up; 0 while it is not computed yet
+     * @return the demand of the whole route, 0 when it has no visits
      */
     public int getTotalDemand() {
-        if (visits.isEmpty()) {
-            return 0;
+        int totalDemand = 0;
+        for (int i = 0; i < visits.size(); i++) {
+            totalDemand += visits.get(i).getDemand();
         }
-
-        Visit lastVisit = visits.get(visits.size() - 1);
-        Integer cumulativeDemand = lastVisit.getCumulativeDemand();
-        return cumulativeDemand == null ? 0 : cumulativeDemand;
+        return totalDemand;
     }
 
     /**
@@ -197,8 +195,6 @@ public class Visit {
     private Visit previousVisit;
     @ShadowVariable(supplierName = "timingsSupplier")
     private Timings timings;
-    @ShadowVariable(supplierName = "cumulativeDemandSupplier")
-    private Integer cumulativeDemand;
 
     public Visit() {
     }
@@ -239,22 +235,6 @@ public class Visit {
                 previousCumulativeDrivingTimeSeconds + drivingTimeSeconds);
     }
 
-    /**
-     * @return the demand of this visit and every visit before it on the route added up,
-     *         or null while this visit is unassigned
-     */
-    @ShadowSources({ "vehicle", "previousVisit.cumulativeDemand" })
-    public Integer cumulativeDemandSupplier() {
-        if (vehicle == null) {
-            return null;
-        }
-        if (previousVisit == null) {
-            return demand;
-        }
-        Integer previousCumulativeDemand = previousVisit.getCumulativeDemand();
-        return previousCumulativeDemand == null ? null : previousCumulativeDemand + demand;
-    }
-
     public OffsetDateTime getArrivalTime() {
         return timings == null ? null : timings.arrivalTime();
     }
@@ -273,14 +253,6 @@ public class Visit {
      */
     public Long getCumulativeDrivingTimeSeconds() {
         return timings == null ? null : timings.cumulativeDrivingTimeSeconds();
-    }
-
-    /**
-     * @return the demand of this visit and every visit before it on the route added up,
-     *         or null while this visit is unassigned
-     */
-    public Integer getCumulativeDemand() {
-        return cumulativeDemand;
     }
 
     public boolean isAssigned() {
@@ -350,7 +322,7 @@ public class Visit {
 }
 ----
 
-The fields `vehicle`, `previousVisit`, `timings` and `cumulativeDemand` are
+The fields `vehicle`, `previousVisit` and `timings` are
 xref:domain-modeling/modeling-planning-problems.adoc#shadowVariable[shadow variables].
 Timefold Solver updates them automatically whenever the `visits` list of a vehicle changes.
 
@@ -380,13 +352,8 @@ A vehicle that arrives before `minStartTime` waits, so servicing starts at `minS
 It adds the driving time from the previous stop to the cumulative driving time of the previous visit,
 so it builds on the same `previousVisit.timings` source.
 
-The `cumulativeDemand` field is a second custom shadow variable, computed by `cumulativeDemandSupplier()`.
-It holds the demand of this visit plus the cumulative demand of the previous visit,
-so it depends on `vehicle` and `previousVisit.cumulativeDemand`.
-The demand does not depend on the timings, so it is a separate shadow variable:
-a change that only affects the timings, such as a different departure time, does not recalculate it.
-
-Because every visit carries these running totals, the last visit on a route holds the totals of the whole route.
-That is why `Vehicle.getTotalDemand()` and `Vehicle.getTotalDrivingTimeSeconds()` only look at the last visit
+Because every visit carries this running total, the last visit on a route holds the driving time of the whole route.
+That is why `Vehicle.getTotalDrivingTimeSeconds()` only looks at the last visit
 instead of looping over the entire route.
 `getTotalDrivingTimeSeconds()` still adds the drive from the last visit back to the home location.
+`Vehicle.getTotalDemand()` does not use a shadow variable: it adds up the demand of every visit on the route.
