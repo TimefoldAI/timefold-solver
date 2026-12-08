@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import ai.timefold.solver.core.api.score.HardSoftScore;
 import ai.timefold.solver.core.api.score.SimpleScore;
@@ -85,6 +87,8 @@ import ai.timefold.solver.core.testdomain.valuerange.entityproviding.pinned.Test
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class MoveDirectorTest {
 
@@ -105,6 +109,14 @@ class MoveDirectorTest {
         scoreDirector.setWorkingSolution(solution);
         scoreDirector.calculateScore();
         return scoreDirector;
+    }
+
+    /**
+     * Throws any exception, checked ones included, as Kotlin code or Lombok's {@code @SneakyThrows} can.
+     */
+    @SuppressWarnings("unchecked")
+    private static <Result_, Throwable_ extends Throwable> Result_ sneakyThrow(Throwable throwable) throws Throwable_ {
+        throw (Throwable_) throwable;
     }
 
     // ************************************************************************
@@ -3095,8 +3107,14 @@ class MoveDirectorTest {
         });
     }
 
-    @Test
-    void executeTemporaryUndoingOnFailureUndoesMoveWhenPostprocessorThrows() {
+    static Stream<Throwable> postprocessorFailures() {
+        return Stream.of(new IllegalStateException("Postprocessor failure."), new AssertionError("Postprocessor failure."),
+                new IOException("Postprocessor failure."));
+    }
+
+    @ParameterizedTest
+    @MethodSource("postprocessorFailures")
+    void executeTemporaryUndoingOnFailureUndoesMoveWhenPostprocessorThrows(Throwable postprocessorFailure) {
         var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
         var variableMetaModel = solutionDescriptor.getMetaModel().genuineEntity(TestdataEntity.class)
                 .basicVariable("value", TestdataValue.class);
@@ -3115,9 +3133,8 @@ class MoveDirectorTest {
         var moveDirector = new MoveDirector<>(scoreDirector);
         assertThatThrownBy(() -> moveDirector.executeTemporaryUndoingOnFailure(move, sol -> {
             scoreDirector.calculateScore();
-            throw new IllegalStateException("Postprocessor failure.");
-        })).isInstanceOf(IllegalStateException.class)
-                .hasMessage("Postprocessor failure.")
+            return sneakyThrow(postprocessorFailure);
+        })).isSameAs(postprocessorFailure)
                 .hasNoSuppressedExceptions();
 
         assertSoftly(softly -> {
@@ -3126,32 +3143,6 @@ class MoveDirectorTest {
             // The undo is complete: a fresh calculation agrees with the restored score.
             softly.assertThat(scoreDirector.calculateScore().raw()).isEqualTo(previousScore);
         });
-    }
-
-    @Test
-    void executeTemporaryUndoingOnFailureDoesNotUndoMoveWhenPostprocessorThrowsError() {
-        var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
-        var variableMetaModel = solutionDescriptor.getMetaModel().genuineEntity(TestdataEntity.class)
-                .basicVariable("value", TestdataValue.class);
-
-        var goodValue = new TestdataValue("good");
-        var badValue = new TestdataValue("bad");
-        var entity = new TestdataEntity("A", goodValue);
-        var solution = new TestdataSolution("solution");
-        solution.setEntityList(List.of(entity));
-        solution.setValueList(List.of(goodValue, badValue));
-
-        var scoreDirector = buildScoreDirector(solutionDescriptor, solution);
-
-        Move<TestdataSolution> move = solutionView -> solutionView.changeVariable(variableMetaModel, entity, badValue);
-        var moveDirector = new MoveDirector<>(scoreDirector);
-        assertThatThrownBy(() -> moveDirector.executeTemporaryUndoingOnFailure(move, sol -> {
-            throw new AssertionError("Postprocessor failure.");
-        })).isInstanceOf(AssertionError.class)
-                .hasMessage("Postprocessor failure.");
-
-        // Only a RuntimeException has the move undone; the caller must treat the working solution as corrupted.
-        assertThat(entity.getValue()).isEqualTo(badValue);
     }
 
     @Test

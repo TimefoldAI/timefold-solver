@@ -17,9 +17,9 @@ and the difference which the move makes to the xref:constraints-and-score/unders
 Like the solver, it uses xref:constraints-and-score/performance.adoc#incrementalScoreCalculationPerformance[incremental calculation],
 so evaluating a move takes far less time than calculating the score of the whole solution again.
 
-IMPORTANT: The Move Evaluator executes moves of the xref:optimization-algorithms/neighborhoods.adoc[Neighborhoods API],
-which is a preview feature.
-The `Move` interface, the built-in `Moves` and the Domain MetaModel API may still change.
+IMPORTANT: The Move Evaluator executes any implementation of the
+xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsMove[`Move` interface],
+such as a built-in move from `Moves`.
 
 [#moveEvaluatorCreating]
 == Creating the Move Evaluator
@@ -53,7 +53,7 @@ otherwise `moveEvaluator(...)` throws `InconsistentSolutionException`.
 [#moveEvaluatorScoreAnalysis]
 === Score analysis
 
-Every Move Evaluator gives the score analysis, if the score calculator supports constraint matching.
+Every Move Evaluator gives the score analysis.
 The fetch policy only decides how much detail the analysis includes.
 The Move Evaluator created by `moveEvaluator(solution)` gives the score analysis with `FETCH_MATCH_COUNT`:
 the score and the match count per constraint, without justifications or indictments,
@@ -81,14 +81,14 @@ Keep the following in mind:
 
 - Tracking constraint matches makes every score calculation slower;
 the more detail the fetch policy asks for, the slower.
-- The score calculator must support constraint matching,
-such as xref:constraints-and-score/score-calculation.adoc#constraintStreams[Constraint Streams],
-or an Incremental score calculator which implements `AnalyzableIncrementalScoreCalculator`;
-otherwise the Move Evaluator is still created, with or without a fetch policy, but only calculates scores.
+- The score analysis requires a score calculator which supports it, such as
+xref:constraints-and-score/score-calculation.adoc#constraintStreams[Constraint Streams];
+see xref:constraints-and-score/understanding-the-score.adoc#understandingTheScore[Understanding the score].
+Otherwise, the Move Evaluator only calculates scores:
+`getScoreAnalysis()` throws `IllegalStateException`,
+and so does `getScoreAnalysisDiff()`, which also closes the Move Evaluator.
 - Unlike `analyze(solution)` and `recommendAssignment(...)`, which default to `FETCH_JUSTIFICATIONS`,
 `moveEvaluator(solution)` defaults to `FETCH_MATCH_COUNT`.
-- If the Move Evaluator only calculates scores, `getScoreAnalysis()` throws `IllegalStateException`,
-and so does `getScoreAnalysisDiff()` in a postprocessor, which closes the Move Evaluator.
 - `getScoreAnalysis()` reports variable loops as `SolutionManager.analyze(...)` does.
 
 [#moveEvaluatorBuildingMoves]
@@ -145,9 +145,7 @@ and receives the context of the Move Evaluator, which gives access to:
 
 - `getScore()`, the score after the move;
 - `getScoreAnalysisDiff()`, the difference which the move makes to the
-xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis],
-only available when the score calculator supports
-xref:responding-to-change/move-evaluator.adoc#moveEvaluatorScoreAnalysis[constraint matching];
+xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis];
 - `getWorkingSolution()`, the working solution with the move applied, including updated shadow variables.
 
 Whatever the postprocessor returns, `executeTemporaryMove(...)` returns:

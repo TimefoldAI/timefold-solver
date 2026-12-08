@@ -843,7 +843,7 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
     /**
      * Like {@link #executeTemporaryWithoutScoring(Move, Function)},
      * but undoes the move and restores the previous working score
-     * even when {@code postprocessor} throws a {@link RuntimeException}.
+     * even when {@code postprocessor} throws, an error or an undeclared checked exception included.
      * If the move makes the working solution structurally flawed, {@code postprocessor} is still called,
      * while the working solution is in that state:
      * a score calculation then returns the structurally flawed score, calculated without the constraints.
@@ -868,10 +868,10 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
         Result_ result;
         try {
             result = postprocessor.apply(workingSolution);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) { // Also errors and undeclared checked exceptions, which must not skip the undo.
             try {
                 undoTemporaryMove(move, ephemeralMoveDirector, workingSolution, previousScore);
-            } catch (RuntimeException otherException) {
+            } catch (Throwable otherException) {
                 e.addSuppressed(otherException); // Keep the postprocessor's exception primary.
             }
             throw e;
