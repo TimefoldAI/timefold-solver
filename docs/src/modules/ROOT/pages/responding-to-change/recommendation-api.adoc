@@ -220,6 +220,8 @@ Its position still counts for `getMoveIndex()`.
 - The `RecommendationContext` must not be used after the proposition function returns;
 every one of its methods then throws `IllegalStateException`.
 - As explained in xref:responding-to-change/recommendation-api.adoc#usingMutableTypesInPropositionFunction[using mutable types in the proposition function],
-the planning variables revert once the move is undone,
-so the proposition must not be an entity of the planning solution.
+the planning variables and shadow variables revert once the move is undone,
+and change again when the next move is evaluated.
+So the proposition should preferably not be an entity of the planning solution;
+if it's necessary to return a value that the moves change, make a defensive copy.
 In the example above, the proposition is the `Employee`, a problem fact which the moves do not change.

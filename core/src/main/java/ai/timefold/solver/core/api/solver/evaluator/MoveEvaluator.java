@@ -185,16 +185,44 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>>
      * <ul>
      * <li>The postprocessor must not modify the working solution, nor execute other moves on this evaluator.</li>
      * <li>The context must not be used after the postprocessor returns.</li>
-     * <li>The result must not depend on the temporary state of the working solution,
-     * such as the planning variable values of entities which the move changed,
-     * because that state is reverted once the move is undone.
-     * Extract the information needed into the result instead.
+     * <li>The result must not reference the state which the move changed; see below.</li>
+     * </ul>
+     * <p>
+     * Undoing the move resets all changes made by it.
+     * This has a major consequence for the result, if it references planning entities:
+     * planning entities contain live data in their planning variables and shadow variables,
+     * and that data reverts when the move is undone,
+     * and changes again with every later move, temporary or permanent.
+     * In this case, the postprocessor needs to make defensive copies of everything it wants to return
+     * which the move may change, such as values of planning variables and shadow variables.
+     * Values which the move does not change, such as problem facts, may be returned as they are.
+     * <p>
+     * Example: Consider a planning entity Shift, with a variable "employee",
+     * and a single unassigned Shift instance, {@code mondayShift}.
+     * Two temporary moves are executed one after the other,
+     * one assigning Ann to {@code mondayShift} and the other assigning Bob,
+     * and each postprocessor returns {@code mondayShift} in its entirety.
+     * This is what will happen:
+     *
+     * <ol>
+     * <li>The first postprocessor is called on {@code mondayShift@Ann}, and returns result R1: {@code mondayShift@Ann}.</li>
+     * <li>The move is undone, and so R1 is now {@code mondayShift@null}.</li>
+     * <li>The second postprocessor is called on {@code mondayShift@Bob}, and returns result R2: {@code mondayShift@Bob}.
+     * R1 is now {@code mondayShift@Bob} too,
+     * because both results are the same entity, and therefore share the same state.</li>
+     * <li>The move is undone again, and so both R1 and R2 are {@code mondayShift@null}.
+     * The difference between the two moves is lost.</li>
+     * </ol>
+     * <p>
+     * If instead the postprocessor returned Ann and Bob directly, the problem facts assigned by the moves,
+     * this problem would have been avoided.
+     * Alternatively, the postprocessor could have returned a defensive copy of the Shift.
+     * <p>
      * The score obtained from the context, and the score and match counts of the score analysis difference,
      * do not change when the move is undone, and so they may be returned.
      * The constraint justifications of the difference, however,
-     * reference entities and facts of the working solution, whose planning variables revert;
-     * see {@link MoveEvaluatorContext#getScoreAnalysisDiff()}.</li>
-     * </ul>
+     * may reference planning entities of the working solution, and so the same applies to them;
+     * see {@link MoveEvaluatorContext#getScoreAnalysisDiff()}.
      * <p>
      * If the move makes the working solution structurally flawed,
      * for example by making shadow variables depend on each other in a cycle,
@@ -209,8 +237,12 @@ public interface MoveEvaluator<Solution_, Score_ extends Score<Score_>>
      *
      * @param move must only reference instances of the working solution
      * @param postprocessor called at most once, with the context of the working solution after the move;
-     *        not called if the move fails
-     * @param <Result_> the type of the result produced by the postprocessor
+     *        not called if the move fails;
+     *        it must not return planning entities of the working solution,
+     *        but defensive copies of what it needs from them
+     * @param <Result_> the type of the result produced by the postprocessor;
+     *        if it references planning entities, it is recommended
+     *        to make a defensive copy inside the postprocessor
      * @return the result of {@code postprocessor}
      * @throws IllegalStateException if this evaluator is closed
      */
