@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.function.Function;
 
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
-import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolutionManager;
 
 import org.jspecify.annotations.NullMarked;
@@ -13,7 +12,6 @@ import org.jspecify.annotations.NullMarked;
  * An exception that is thrown when {@link SolutionManager#update(Object)},
  * {@link SolutionManager#updateShadowVariables(Object)},
  * {@link SolutionManager#recommendAssignment(Object, Object, Function)},
- * {@link SolutionManager#recommendAssignment(Iterable, Object, Function, ScoreAnalysisFetchPolicy)},
  * or {@link SolutionManager#moveEvaluator(Object)} is given a
  * structurally flawed solution.
  */

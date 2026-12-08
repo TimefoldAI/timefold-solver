@@ -11,7 +11,6 @@ import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
-import ai.timefold.solver.core.api.solver.RecommendationContext;
 import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolutionManager;
@@ -27,7 +26,6 @@ import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchPolicy;
 import ai.timefold.solver.core.impl.score.director.InnerScoreDirector;
 import ai.timefold.solver.core.impl.score.director.ScoreDirectorFactory;
 import ai.timefold.solver.core.preview.api.domain.solution.diff.PlanningSolutionDiff;
-import ai.timefold.solver.core.preview.api.move.Move;
 
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -182,29 +180,8 @@ public final class DefaultSolutionManager<Solution_, Score_ extends Score<Score_
     }
 
     @Override
-    public <Proposition_> List<RecommendedAssignment<Proposition_, Score_>> recommendAssignment(
-            Iterable<? extends Move<Solution_>> moves, Solution_ solution,
-            Function<RecommendationContext<Solution_, Score_>, @Nullable Proposition_> propositionFunction,
-            ScoreAnalysisFetchPolicy fetchPolicy) {
-        var enterpriseService =
-                TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.RECOMMENDATIONS);
-        return enterpriseService.recommendAssignment(scoreDirectorFactory, moves, solution, propositionFunction,
-                fetchPolicy);
-    }
-
-    @Override
-    public MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution) {
-        return buildMoveEvaluator(solution, null);
-    }
-
-    @Override
     public MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution, ScoreAnalysisFetchPolicy fetchPolicy) {
         Objects.requireNonNull(fetchPolicy, "fetchPolicy");
-        return buildMoveEvaluator(solution, fetchPolicy);
-    }
-
-    private MoveEvaluator<Solution_, Score_> buildMoveEvaluator(Solution_ solution,
-            @Nullable ScoreAnalysisFetchPolicy fetchPolicy) {
         var enterpriseService =
                 TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.MOVE_EVALUATOR);
         return enterpriseService.buildMoveEvaluator(scoreDirectorFactory, solution, fetchPolicy);

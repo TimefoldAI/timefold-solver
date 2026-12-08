@@ -1,6 +1,7 @@
 package ai.timefold.solver.core.api.solver;
 
 import static ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy.FETCH_JUSTIFICATIONS;
+import static ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy.FETCH_MATCH_COUNT;
 import static ai.timefold.solver.core.api.solver.SolutionUpdatePolicy.UPDATE_ALL;
 
 import java.util.List;
@@ -19,8 +20,6 @@ import ai.timefold.solver.core.impl.domain.variable.ShadowVariableUpdateHelper;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchTotal;
 import ai.timefold.solver.core.impl.solver.DefaultSolutionManager;
 import ai.timefold.solver.core.preview.api.domain.solution.diff.PlanningSolutionDiff;
-import ai.timefold.solver.core.preview.api.move.Move;
-import ai.timefold.solver.core.preview.api.move.builtin.Moves;
 
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -299,141 +298,12 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
             ScoreAnalysisFetchPolicy fetchPolicy);
 
     /**
-     * As defined by {@link #recommendAssignment(Iterable, Object, Function, ScoreAnalysisFetchPolicy)},
-     * with {@link ScoreAnalysisFetchPolicy#FETCH_JUSTIFICATIONS}.
-     */
-    default <Proposition_> List<RecommendedAssignment<Proposition_, Score_>> recommendAssignment(
-            Iterable<? extends Move<Solution_>> moves, Solution_ solution,
-            Function<RecommendationContext<Solution_, Score_>, @Nullable Proposition_> propositionFunction) {
-        return recommendAssignment(moves, solution, propositionFunction, FETCH_JUSTIFICATIONS);
-    }
-
-    /**
-     * Evaluates each of the given moves on the given solution,
-     * and returns a list of recommendations sorted by score,
-     * with most favorable score first.
-     * Unlike {@link #recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)},
-     * which generates the options for a given entity,
-     * the caller decides which options are evaluated, each expressed as a {@link Move}.
-     * A move may change any number of planning variables,
-     * for example to assign several entities or elements at once.
-     *
-     * <p>
-     * The score returned by {@link RecommendedAssignment#scoreAnalysisDiff()}
-     * is the difference between the score of the solution before and after the move.
-     * Every recommendation will be in a state as if the solution was never changed;
-     * if it references entities,
-     * their genuine planning variables and shadow planning variables will be as in the given solution,
-     * not as after the move.
-     *
-     * <p>
-     * The moves are evaluated on the given solution itself,
-     * not on a planning clone of it as {@link #recommendAssignment(Object, Object, Function, ScoreAnalysisFetchPolicy)}
-     * does.
-     * The moves are built against the given solution, referencing its entities and facts.
-     * Its shadow variables are updated and its score is calculated first,
-     * and so, once this method returns, its shadow variables are up to date and its score field is set,
-     * as after {@link #update(Object)}.
-     * Its planning variables are as given once this method returns,
-     * because every move is undone.
-     * Since the solution is changed while this method runs,
-     * it must not be read or changed by any other thread in the meantime.
-     *
-     * <p>
-     * The moves are evaluated one at a time, in iteration order, each on the solution as given;
-     * every move is undone before the next one is applied, so moves must not depend on one another.
-     * A move which makes the solution structurally flawed,
-     * for example by making shadow variables depend on each other in a cycle,
-     * is left out of the result, and the proposition function is not called for it.
-     * Recommendations with equal scores keep the iteration order of their moves.
-     *
-     * <p>
-     * When a move is evaluated,
-     * it is applied to the solution,
-     * and the score analysis is calculated over the entire solution with the move applied.
-     * The proposition function is also called at that time, receiving a {@link RecommendationContext},
-     * allowing the user to extract any information from the solution with the move applied;
-     * the extracted information is called the proposition.
-     * To read the state after the move, navigate the entities and facts of the given solution,
-     * also available as {@link RecommendationContext#getWorkingSolution()}.
-     * After the proposition is extracted,
-     * the move is undone,
-     * returning the solution to its original state.
-     * This has a major consequence for the proposition, if it is a planning entity:
-     * planning entities contain live data in their planning variables and shadow variables,
-     * and that data will be erased when the move is undone,
-     * and overwritten when the next move is evaluated.
-     * In this case,
-     * the proposition function needs to make defensive copies of everything it wants to return,
-     * such as values of shadow variables etc.
-     *
-     * <p>
-     * Example: Consider a visit {@code v1}, unassigned in the given solution,
-     * and the moves {@code assign(v1, vehicleA, 0)} and {@code assign(v1, vehicleB, 2)},
-     * built with {@link Moves#assign} on that solution.
-     * If the score is {@code -10} before the moves, {@code -12} after the first one and {@code -11} after the second,
-     * the result holds the second recommendation first, with a score difference of {@code -1},
-     * and then the first one, with a score difference of {@code -2}.
-     * The proposition function will be called twice,
-     * once as {@code v1@vehicleA} and once as {@code v1@vehicleB}.
-     * Let's assume the proposition function returns the visit {@code v1} in its entirety.
-     * This is what will happen:
-     *
-     * <ol>
-     * <li>Calling propositionFunction on {@code v1@vehicleA} results in proposition P1: {@code v1@vehicleA}</li>
-     * <li>The first move is undone, and the second move is applied: {@code v1@vehicleB} is now evaluated.</li>
-     * <li>Calling propositionFunction on {@code v1@vehicleB} results in proposition P2: {@code v1@vehicleB}</li>
-     * <li>Proposition P1 and P2 are now both the same {@code v1},
-     * which means it is now assigned to {@code vehicleB} in both of them.
-     * This is because both propositions operate on the same entity,
-     * and therefore share the same state.
-     * </li>
-     * <li>The second move is then undone,
-     * both moves have been evaluated,
-     * and the solution is returned to its original state.
-     * The propositions are then returned to the user,
-     * who notices that both P1 and P2 are {@code v1@null}.
-     * This is because they shared state,
-     * and in the given solution {@code v1} was unassigned.
-     * </li>
-     * </ol>
-     * <p>
-     * If instead the proposition function returned {@code vehicleA} and {@code vehicleB} directly,
-     * the problem facts which the moves assign, this problem would have been avoided.
-     * Alternatively, the proposition function could have returned a defensive copy of the visit.
-     * <p>
-     * Note: Recommendations are exclusive to Timefold Solver Enterprise Edition.
-     * This method will throw an exception if the binaries can't be found.
-     *
-     * @param moves the options to evaluate, referencing entities and facts of {@code solution}
-     * @param solution the solution on which the moves are evaluated; must not be structurally flawed;
-     *        once this method returns, its planning variables are as given,
-     *        but its shadow variables are updated and its score is set;
-     *        if this method throws, it may be left changed
-     * @param propositionFunction called once for each move which does not make the solution
-     *        structurally flawed, while the move is applied; its context must not be used after it returns
-     * @param fetchPolicy the fetch policy of the score analysis difference of every recommendation;
-     *        {@link ScoreAnalysisFetchPolicy#FETCH_ALL} will include more data within {@link RecommendedAssignment},
-     *        but will also take more time to gather that data
-     * @param <Proposition_> generic type of the user-provided proposition;
-     *        if it is a planning entity, it is recommended
-     *        to make a defensive copy inside the proposition function.
-     * @return one recommendation per move which does not make the solution structurally flawed,
-     *         sorted from best to worst;
-     *         designed to be JSON-friendly, see {@link RecommendedAssignment} Javadoc for more
-     * @throws InconsistentSolutionException if the solution is structurally flawed
-     * @see PlanningEntity More information about genuine and shadow planning entities.
-     */
-    <Proposition_> List<RecommendedAssignment<Proposition_, Score_>> recommendAssignment(
-            Iterable<? extends Move<Solution_>> moves, Solution_ solution,
-            Function<RecommendationContext<Solution_, Score_>, @Nullable Proposition_> propositionFunction,
-            ScoreAnalysisFetchPolicy fetchPolicy);
-
-    /**
      * As defined by {@link #moveEvaluator(Object, ScoreAnalysisFetchPolicy)},
      * with {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
      */
-    MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution);
+    default MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution) {
+        return moveEvaluator(solution, FETCH_MATCH_COUNT);
+    }
 
     /**
      * Creates a {@link MoveEvaluator} for the given solution,
