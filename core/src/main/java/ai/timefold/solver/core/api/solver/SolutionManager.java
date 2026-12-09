@@ -1,6 +1,7 @@
 package ai.timefold.solver.core.api.solver;
 
 import static ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy.FETCH_JUSTIFICATIONS;
+import static ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy.FETCH_MATCH_COUNT;
 import static ai.timefold.solver.core.api.solver.SolutionUpdatePolicy.UPDATE_ALL;
 
 import java.util.List;
@@ -9,9 +10,12 @@ import java.util.function.Function;
 
 import ai.timefold.solver.core.api.domain.entity.PlanningEntity;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
+import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.calculator.EasyScoreCalculator;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluatorContext;
 import ai.timefold.solver.core.impl.domain.variable.ShadowVariableUpdateHelper;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchTotal;
 import ai.timefold.solver.core.impl.solver.DefaultSolutionManager;
@@ -292,5 +296,51 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
     <EntityOrElement_, Proposition_> List<RecommendedAssignment<Proposition_, Score_>> recommendAssignment(Solution_ solution,
             EntityOrElement_ evaluatedEntityOrElement, Function<EntityOrElement_, @Nullable Proposition_> propositionFunction,
             ScoreAnalysisFetchPolicy fetchPolicy);
+
+    /**
+     * As defined by {@link #moveEvaluator(Object, ScoreAnalysisFetchPolicy)},
+     * with {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT}.
+     */
+    default MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution) {
+        return moveEvaluator(solution, FETCH_MATCH_COUNT);
+    }
+
+    /**
+     * Creates a {@link MoveEvaluator} for the given solution,
+     * allowing to execute moves on it and evaluate their impact on the score,
+     * without running the solver.
+     * See {@link MoveEvaluator} Javadoc for details.
+     * <p>
+     * The evaluator works on a planning clone of the given solution, its {@link MoveEvaluator#getWorkingSolution()
+     * working solution}.
+     * To obtain the working solution counterpart of an entity or fact of the given solution,
+     * use {@link MoveEvaluator#lookUpWorkingObject(Object)}.
+     * <p>
+     * The fetch policy decides how much detail {@link MoveEvaluator#getScoreAnalysis()}
+     * and {@link MoveEvaluatorContext#getScoreAnalysisDiff()} include.
+     * For example, {@link ScoreAnalysisFetchPolicy#FETCH_MATCH_COUNT} gives
+     * the score and the match count per constraint, without justifications or indictments,
+     * which costs no more than an analysis without match counts.
+     * Tracking constraint matches makes every score calculation slower; the more detail the fetch policy asks for,
+     * the slower.
+     * <p>
+     * Whether the score analyses are available depends on the score calculator, not on the fetch policy.
+     * If the score calculator does not support constraint matching, such as an Easy score calculator,
+     * the evaluator is still created, but only calculates scores,
+     * and {@link MoveEvaluator#getScoreAnalysis()} and {@link MoveEvaluatorContext#getScoreAnalysisDiff()} fail.
+     * <p>
+     * Unlike the other methods of this class, the returned evaluator is stateful and not thread-safe.
+     * It must be closed after use.
+     * <p>
+     * Note: The move evaluator is exclusive to Timefold Solver Enterprise Edition.
+     * This method will throw an exception if the binaries can't be found.
+     *
+     * @param solution the solution to be cloned and on which the moves will be evaluated
+     * @param fetchPolicy how much detail the score analyses include;
+     *        fixed for the lifetime of the evaluator
+     * @return a new evaluator, to be closed when no longer needed
+     * @throws InconsistentSolutionException if the solution is structurally flawed
+     */
+    MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution, ScoreAnalysisFetchPolicy fetchPolicy);
 
 }
