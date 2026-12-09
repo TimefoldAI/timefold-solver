@@ -52,6 +52,31 @@ public interface Location {
     TravelTime getTravelTimeTo(Location location, OffsetDateTime departureTime);
 
     /**
+     * Returns the travel time for a route between this location and the given location using the given transport type.
+     *
+     * @param location the location representing the route destination
+     * @param transportType the routing profile to use; {@code null} is treated as {@link TransportType#CAR}
+     * @return {@link TravelTime} instance representing the travel time in seconds.
+     * @throws IllegalArgumentException When the resolved matrix does not include both locations.
+     * @throws IllegalStateException When no travel time matrix is configured for the given transport type.
+     */
+    TravelTime getTravelTimeTo(Location location, TransportType transportType);
+
+    /**
+     * Returns the travel time for a route between this location and the given location at the given departure time,
+     * using the given transport type.
+     *
+     * @param location the location representing the route destination
+     * @param departureTime the instant used to select the traffic timeframe matrix
+     * @param transportType the routing profile to use; {@code null} is treated as {@link TransportType#CAR}
+     * @return {@link TravelTime} instance representing the travel time in seconds.
+     * @throws IllegalArgumentException When the resolved matrix does not include both locations, or the resolver
+     *         returns an out-of-bounds index.
+     * @throws IllegalStateException When no travel time matrix is configured for the given transport type.
+     */
+    TravelTime getTravelTimeTo(Location location, OffsetDateTime departureTime, TransportType transportType);
+
+    /**
      * Returns the travel distance for a route between this location and the given location.
      *
      * @param location the location representing the route destination
@@ -77,31 +102,6 @@ public interface Location {
      *         location.
      */
     TravelDistance getDistanceTo(Location location, OffsetDateTime departureTime);
-
-    /**
-     * Returns the travel time for a route between this location and the given location using the given transport type.
-     *
-     * @param location the location representing the route destination
-     * @param transportType the routing profile to use; {@code null} is treated as {@link TransportType#CAR}
-     * @return {@link TravelTime} instance representing the travel time in seconds.
-     * @throws IllegalArgumentException When the resolved matrix does not include both locations.
-     * @throws IllegalStateException When no travel time matrix is configured for the given transport type.
-     */
-    TravelTime getTravelTimeTo(Location location, TransportType transportType);
-
-    /**
-     * Returns the travel time for a route between this location and the given location at the given departure time,
-     * using the given transport type.
-     *
-     * @param location the location representing the route destination
-     * @param departureTime the instant used to select the traffic timeframe matrix
-     * @param transportType the routing profile to use; {@code null} is treated as {@link TransportType#CAR}
-     * @return {@link TravelTime} instance representing the travel time in seconds.
-     * @throws IllegalArgumentException When the resolved matrix does not include both locations, or the resolver
-     *         returns an out-of-bounds index.
-     * @throws IllegalStateException When no travel time matrix is configured for the given transport type.
-     */
-    TravelTime getTravelTimeTo(Location location, OffsetDateTime departureTime, TransportType transportType);
 
     /**
      * Returns the travel distance for a route between this location and the given location using the given transport
