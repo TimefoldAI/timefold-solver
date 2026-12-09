@@ -43,7 +43,7 @@ final class ListChainVariableReferenceGraph<Solution_> implements VariableRefere
     // Resolved once per variable, as the graph it wraps does.
     private final Map<VariableMetaModel<?, ?, ?>, @Nullable VariableChangeHook> variableReferenceToHookMap;
     private final List<Object> changedElementList;
-    // A move can record an unassigned element twice, apart, so this map has it recomputed once.
+    // An element's events record it more than once, so this map has an unassigned element recomputed once.
     // Its clear() keeps the update cheap even after the initial update, which records every unassigned element.
     private final ShrinkingIdentityHashMap<Object, Boolean> recomputedUnassignedElementMap;
     private final List<ListChainUpdater.ChainState<Solution_>> dirtyChainStateList;
@@ -129,10 +129,7 @@ final class ListChainVariableReferenceGraph<Solution_> implements VariableRefere
 
     private void recordChangedElement(Object element) {
         // A duplicate is harmless: its chain records its index in a bit set, and an unassigned element is recomputed once.
-        // Skipping the consecutive ones, as an element's events usually come in a row, saves their position lookup.
-        if (changedElementList.isEmpty() || changedElementList.getLast() != element) {
-            changedElementList.add(element);
-        }
+        changedElementList.add(element);
     }
 
     /**
