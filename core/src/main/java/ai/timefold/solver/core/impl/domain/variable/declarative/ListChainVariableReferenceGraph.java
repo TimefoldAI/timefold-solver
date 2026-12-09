@@ -43,7 +43,7 @@ final class ListChainVariableReferenceGraph<Solution_> implements VariableRefere
     // Resolved once per variable, as the graph it wraps does.
     private final Map<VariableMetaModel<?, ?, ?>, @Nullable VariableChangeHook> variableReferenceToHookMap;
     private final List<Object> changedElementList;
-    // The unassigned elements the classification in progress recomputed, so that each is recomputed once.
+    // A move can record an unassigned element twice, apart, so this map has it recomputed once.
     // Its clear() keeps the update cheap even after the initial update, which records every unassigned element.
     private final ShrinkingIdentityHashMap<Object, Boolean> recomputedUnassignedElementMap;
     private final List<ListChainUpdater.ChainState<Solution_>> dirtyChainStateList;
@@ -128,7 +128,8 @@ final class ListChainVariableReferenceGraph<Solution_> implements VariableRefere
     }
 
     private void recordChangedElement(Object element) {
-        // An element's list variable state changes all at once, so its events come in a row.
+        // A duplicate is harmless: its chain records its index in a bit set, and an unassigned element is recomputed once.
+        // Skipping the consecutive ones, as an element's events usually come in a row, saves their position lookup.
         if (changedElementList.isEmpty() || changedElementList.getLast() != element) {
             changedElementList.add(element);
         }
@@ -141,7 +142,6 @@ final class ListChainVariableReferenceGraph<Solution_> implements VariableRefere
     private void classifyChangedElements() {
         for (var element : changedElementList) {
             if (!(listVariableState.getElementPosition(element) instanceof PositionInList positionInList)) {
-                // A move changing an element before unassigning it records it twice, apart.
                 if (recomputedUnassignedElementMap.put(element, Boolean.TRUE) == null) {
                     chainUpdater.recomputeUnassignedElement(element, changedVariableNotifier);
                 }

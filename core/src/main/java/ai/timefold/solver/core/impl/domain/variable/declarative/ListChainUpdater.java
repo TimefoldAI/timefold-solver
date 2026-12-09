@@ -1,6 +1,6 @@
 package ai.timefold.solver.core.impl.domain.variable.declarative;
 
-import java.util.Arrays;
+import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -99,7 +99,7 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
         // The declarative pre-chain nodes come before the chain node in the graph's order,
         // so they are already up to date for this update.
         var isPreChainChanged = updatePreChainValues(listEntity, chainState);
-        if (isPreChainChanged || chainState.changedElementCount == 0) {
+        if (isPreChainChanged || chainState.changedElementIndexSet.isEmpty()) {
             return walkWholeChain(elementList, changedVariableNotifier);
         }
         return walkFromChangedElements(elementList, chainState, changedVariableNotifier);
@@ -121,41 +121,32 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
 
     private boolean walkFromChangedElements(List<Object> elementList, ChainState<Solution_> chainState,
             ChangedVariableNotifier<Solution_> changedVariableNotifier) {
-        var changedElementIndexes = chainState.changedElementIndexes;
-        var changedElementCount = chainState.changedElementCount;
-        Arrays.sort(changedElementIndexes, 0, changedElementCount);
+        var changedElementIndexSet = chainState.changedElementIndexSet;
         var anyElementChanged = false;
-        // A changed element already walked has been walked after its parent, so walking it again changes nothing.
+        // Each walk resumes at the next changed element it has not walked:
+        // one it has walked was walked after its parent, so walking it again would change nothing.
         if (isChainInListOrder) {
             // Forward, from the first changed element.
             var chainLength = elementList.size();
-            var lastWalkedIndex = -1;
-            for (var i = 0; i < changedElementCount; i++) {
-                var index = changedElementIndexes[i];
-                if (index <= lastWalkedIndex) {
-                    continue;
-                }
+            var index = changedElementIndexSet.nextSetBit(0);
+            while (index >= 0) {
                 var isElementChanged = true;
                 for (; index < chainLength && (isElementChanged || !canTerminateEarly); index++) {
                     isElementChanged = updateElement(elementList.get(index), changedVariableNotifier);
                     anyElementChanged |= isElementChanged;
                 }
-                lastWalkedIndex = index - 1;
+                index = changedElementIndexSet.nextSetBit(index);
             }
         } else {
             // Backward, from the last changed element.
-            var firstWalkedIndex = elementList.size();
-            for (var i = changedElementCount - 1; i >= 0; i--) {
-                var index = changedElementIndexes[i];
-                if (index >= firstWalkedIndex) {
-                    continue;
-                }
+            var index = changedElementIndexSet.length() - 1;
+            while (index >= 0) {
                 var isElementChanged = true;
                 for (; index >= 0 && (isElementChanged || !canTerminateEarly); index--) {
                     isElementChanged = updateElement(elementList.get(index), changedVariableNotifier);
                     anyElementChanged |= isElementChanged;
                 }
-                firstWalkedIndex = index + 1;
+                index = changedElementIndexSet.previousSetBit(index);
             }
         }
         return anyElementChanged;
@@ -215,9 +206,10 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
         private final GraphNode<Solution_> chainNode;
         // The list entity's pre-chain values the chain was last walked with; not reset between updates.
         private final @Nullable Object[] preChainValues;
-        // The list indexes of the elements whose source variables changed, in no particular order.
-        private int[] changedElementIndexes = new int[4];
-        private int changedElementCount;
+        // The list indexes of the elements whose source variables changed.
+        // An element recorded twice sets its bit twice, and the walk reads the indexes in order.
+        // Allocated once, its clear() only touches the words up to the last index set.
+        private final BitSet changedElementIndexSet = new BitSet();
         // Changed since the last update, so in the graph's dirtyChainStateList.
         private boolean isDirty;
 
@@ -231,10 +223,7 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
         }
 
         void addChangedElementIndex(int index) {
-            if (changedElementCount == changedElementIndexes.length) {
-                changedElementIndexes = Arrays.copyOf(changedElementIndexes, changedElementCount * 2);
-            }
-            changedElementIndexes[changedElementCount++] = index;
+            changedElementIndexSet.set(index);
         }
 
         /**
@@ -252,7 +241,7 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
          * Resets the chain an update dirtied.
          */
         void endUpdate() {
-            changedElementCount = 0;
+            changedElementIndexSet.clear();
             isDirty = false;
         }
     }

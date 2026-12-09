@@ -112,6 +112,38 @@ class ListChainVariableReferenceGraphTest {
     }
 
     @Test
+    void unassignedElementRecordedTwiceIsRecomputedOnce() {
+        var solutionDescriptor = TestdataMultiEntityChainSolution.buildSolutionDescriptor();
+        var vehicle = new TestdataMultiEntityChainVehicle("A", 0);
+        var a1 = new TestdataMultiEntityChainVisit("a1");
+        var a2 = new TestdataMultiEntityChainVisit("a2");
+
+        var scoreDirector = Mockito.mock(InnerScoreDirector.class);
+        var listVariableState = Mockito.mock(ListVariableState.class);
+        Mockito.when(scoreDirector.getListVariableState(Mockito.any())).thenReturn(listVariableState);
+        link(listVariableState, null, a1, null, -1);
+        link(listVariableState, null, a2, null, -1);
+
+        var graph = DefaultShadowVariableSessionFactory.buildListChainGraph(
+                new DefaultShadowVariableSessionFactory.GraphDescriptor<>(
+                        solutionDescriptor, ChangedVariableNotifier.of(scoreDirector), vehicle, a1, a2));
+        assertThat(graph).isInstanceOf(ListChainVariableReferenceGraph.class);
+        graph.updateChanged();
+        a1.reset();
+        a2.reset();
+
+        var vehicleHook = Objects.requireNonNull(graph.resolveHookFor(solutionDescriptor.getMetaModel()
+                .entity(TestdataMultiEntityChainVisit.class).variable("vehicle")));
+        for (var visit : List.of(a2, a1, a2)) {
+            vehicleHook.beforeVariableChanged(visit);
+            vehicleHook.afterVariableChanged(visit);
+        }
+        graph.updateChanged();
+
+        assertThat(List.of(a1, a2)).allSatisfy(visit -> assertThat(visit.getCalledCount()).isOne());
+    }
+
+    @Test
     void failsFastOnFixedLoop() {
         var solutionDescriptor = TestdataFixedLoopListChainSolution.buildSolutionDescriptor();
         var entity = new TestdataFixedLoopListChainEntity("e1");
