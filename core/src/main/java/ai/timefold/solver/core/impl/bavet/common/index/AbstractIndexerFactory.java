@@ -56,8 +56,8 @@ import ai.timefold.solver.core.impl.util.Triple;
  * single indexer.
  * <p>
  * Comparison joiners result in a single indexer each.
- * The comber reorders joiners equal-first, so all equal joiners form a single leading run;
- * that run is merged into a single (top-most) indexer.
+ * The leading run of equal joiners is merged into a single (top-most) indexer;
+ * an equal joiner after a non-equal joiner is a level of its own.
  * In that case,
  * a composite keyFunction is created of type {@link Pair}, {@link Triple},
  * {@link Quadruple} or {@link IndexerKey},
@@ -81,9 +81,8 @@ public abstract class AbstractIndexerFactory<Right_> {
     private final AbstractJoiner<Right_> joiner;
     /**
      * The number of leading {@link JoinerType#EQUAL} joiners.
-     * The comber reorders joiners equal-first (see {@code reorderedEqualsFirst()}),
-     * so all equal joiners form a single run at the front;
-     * this is its length (0 if the joiner starts with a non-equal joiner).
+     * The joiners are in the order of the joiner given to the factory;
+     * this is the length of its leading equal run (0 if it starts with a non-equal joiner).
      * The equal run is merged into one indexer level (the composite key);
      * every remaining joiner becomes its own single-key level.
      */
