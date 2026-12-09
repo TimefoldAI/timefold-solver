@@ -2020,6 +2020,26 @@ Java::
 ----
 ====
 
+By default, `givenSolution(...)` checks that every assigned planning value is in its `@ValueRangeProvider`.
+In unit tests with partial solution data, call `withoutValueRangeCheck()` before `settingAllShadowVariables()` or the assertion method to skip this check:
+
+[tabs]
+====
+Java::
++
+[source,java,options="nowrap"]
+----
+        constraintVerifier.verifyThat(VehicleRoutingConstraintProvider::vehicleCapacity)
+                .givenSolution(solution)
+                .withoutValueRangeCheck()
+                .settingAllShadowVariables()
+                .penalizesBy(20);
+----
+====
+
+For list variables that do not allow unassigned values,
+assigned items still cannot exceed the value range size or appear more than once.
+
 [NOTE]
 ====
 You can also use methods `justifiesWith(...)` and `justifiesWithExactly(...)`

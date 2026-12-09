@@ -17,7 +17,9 @@ import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
 import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
 
 import org.jspecify.annotations.NullMarked;
@@ -200,12 +202,12 @@ final class SolutionValidator<Solution_> {
     }
 
     /**
-     * In STEP_ASSERT and above, fails if a basic variable of the changed entity now holds a value outside of its value
+     * In STEP_ASSERT and above, fails if the changed genuine basic variable now holds a value outside of its value
      * range, so that a move assigning such a value fails right away.
      */
-    void afterVariableChanged(Object entity) {
-        if (isStepAssertOrMore) {
-            validateValueRangeForBasicVariables(entity);
+    void afterVariableChanged(VariableDescriptor<Solution_> variableDescriptor, Object entity) {
+        if (isStepAssertOrMore && variableDescriptor instanceof BasicVariableDescriptor<Solution_> basicVariableDescriptor) {
+            validateValueRangeForBasicVariable(entity, basicVariableDescriptor);
         }
     }
 
@@ -338,16 +340,20 @@ final class SolutionValidator<Solution_> {
             return;
         }
         for (var variableDescriptor : basicVariableDescriptorList) {
-            var value = variableDescriptor.getValue(entity);
-            if (value == null) {
-                continue;
-            }
-            var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
-            if (!valueRange.contains(value)) {
-                throw new IllegalStateException(
-                        "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
-                                .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
-            }
+            validateValueRangeForBasicVariable(entity, variableDescriptor);
+        }
+    }
+
+    private void validateValueRangeForBasicVariable(Object entity, BasicVariableDescriptor<Solution_> variableDescriptor) {
+        var value = variableDescriptor.getValue(entity);
+        if (value == null) {
+            return;
+        }
+        var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
+        if (!valueRange.contains(value)) {
+            throw new IllegalStateException(
+                    "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
+                            .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
         }
     }
 
