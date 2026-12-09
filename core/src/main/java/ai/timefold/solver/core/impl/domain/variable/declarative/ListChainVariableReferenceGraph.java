@@ -198,7 +198,9 @@ final class ListChainVariableReferenceGraph<Solution_> implements VariableRefere
             if (isUpdating) {
                 return;
             }
-            // A pre-chain variable of the list entity, also a source, only changes during an update.
+            // Only the elements are recorded. A pre-chain variable, also a source, is notified outside of an update
+            // when its list entity's consistency is set, which notifies an arbitrary declarative variable of it,
+            // as when another graph is built on the same score director.
             if (isMonitoredSource && elementEntityClass.isInstance(entity)) {
                 recordChangedElement(entity);
             }
