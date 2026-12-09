@@ -7,6 +7,7 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
@@ -15,6 +16,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintRef;
 import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionOrder;
 import ai.timefold.solver.core.config.heuristic.selector.common.nearby.NearbySelectionConfig;
@@ -47,7 +49,7 @@ import ai.timefold.solver.core.impl.partitionedsearch.PartitionedSearchPhase;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchTotal;
 import ai.timefold.solver.core.impl.score.definition.ScoreDefinition;
 import ai.timefold.solver.core.impl.score.director.InnerScore;
-import ai.timefold.solver.core.impl.score.director.InnerScoreDirector;
+import ai.timefold.solver.core.impl.score.director.ScoreDirectorFactory;
 import ai.timefold.solver.core.impl.solver.DefaultSolverFactory;
 import ai.timefold.solver.core.impl.solver.termination.PhaseTermination;
 import ai.timefold.solver.core.impl.solver.termination.SolverTermination;
@@ -240,11 +242,21 @@ public interface TimefoldSolverEnterpriseService {
     <Solution_> PlanningSolutionDiff<Solution_> solutionDiff(PlanningSolutionMetaModel<Solution_> metaModel,
             Solution_ oldSolution, Solution_ newSolution);
 
-    <Solution_, Score_ extends Score<Score_>, In_, Out_>
-            Function<InnerScoreDirector<Solution_, Score_>, List<RecommendedAssignment<Out_, Score_>>> buildRecommender(
-                    DefaultSolverFactory<Solution_> solverFactory, Solution_ solution, In_ evaluatedEntityOrElement,
-                    Function<In_, @Nullable Out_> propositionFunction,
-                    ScoreAnalysisFetchPolicy fetchPolicy);
+    <Solution_, Score_ extends Score<Score_>> MoveEvaluator<Solution_, Score_> buildMoveEvaluator(
+            ScoreDirectorFactory<Solution_, Score_> scoreDirectorFactory, Solution_ solution,
+            ScoreAnalysisFetchPolicy fetchPolicy);
+
+    /**
+     * Implements {@code SolutionManager.recommendAssignment(solution, evaluatedEntityOrElement, propositionFunction,
+     * fetchPolicy)}: evaluates the placements of the element on a planning clone of the solution,
+     * and returns the recommendations sorted.
+     *
+     * @throws InconsistentSolutionException if the solution is structurally flawed
+     */
+    <Solution_, Score_ extends Score<Score_>, In_, Out_> List<RecommendedAssignment<Out_, Score_>> recommendAssignment(
+            DefaultSolverFactory<Solution_> solverFactory, Solution_ solution, In_ evaluatedEntityOrElement,
+            Function<In_, @Nullable Out_> propositionFunction,
+            ScoreAnalysisFetchPolicy fetchPolicy);
 
     enum Feature {
         MULTITHREADED_SOLVING("Multi-threaded solving", "remove moveThreadCount from solver configuration"),
@@ -255,7 +267,8 @@ public interface TimefoldSolverEnterpriseService {
                 "remove multistageMoveSelector and/or listMultistageMoveSelector from the solver configuration"),
         CONSTRAINT_PROFILING("Constraint profiling", "remove constraintStreamProfilingEnabled from the solver configuration"),
         SCORE_ANALYSIS("Score analysis", "do not use SolutionManager's analyze() method"),
-        RECOMMENDATIONS("Recommendations", "do not use SolutionManager's recommendAssignment() method");
+        RECOMMENDATIONS("Recommendations", "do not use SolutionManager's recommendAssignment() method"),
+        MOVE_EVALUATOR("Move evaluator", "do not use SolutionManager's moveEvaluator() method");
 
         private final String name;
         private final String workaround;

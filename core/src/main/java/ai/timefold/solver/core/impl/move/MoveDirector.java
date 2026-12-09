@@ -701,7 +701,9 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
     public final void execute(Move<Solution_> move, boolean guaranteeFreshScore) {
         executeAllowingStructurallyFlawedSolutions(move);
         if (!backingScoreDirector.isLastVariableUpdateSuccessful()) {
-            throw new IllegalArgumentException("The move (%s) caused the solution to become structurally flawed."
+            throw new IllegalArgumentException("""
+                    The move (%s) caused the solution to become structurally flawed.
+                    Maybe check that the move does not make shadow variables depend on each other in a cycle."""
                     .formatted(move));
         }
         if (guaranteeFreshScore) {
@@ -836,6 +838,57 @@ public sealed class MoveDirector<Solution_, Score_ extends Score<Score_>>
         var result = postprocessor.apply(backingScoreDirector.getWorkingSolution());
         ephemeralMoveDirector.close(); // This undoes the move.
         return result;
+    }
+
+    /**
+     * Like {@link #executeTemporaryWithoutScoring(Move, Function)},
+     * but undoes the move and restores the previous working score
+     * even when {@code postprocessor} throws, an error or an undeclared checked exception included.
+     * If the move makes the working solution structurally flawed, {@code postprocessor} is still called,
+     * while the working solution is in that state:
+     * a score calculation then returns the structurally flawed score, calculated without the constraints.
+     * The undo makes the working solution structurally sound again.
+     * <p>
+     * If {@code move} itself throws, its changes may be half-applied, so it is not undone;
+     * see {@link EphemeralMoveDirector}.
+     * The caller must then treat the working solution as corrupted.
+     * If undoing the move fails, an {@link IllegalStateException} is thrown, with the undo failure as its cause,
+     * or added as a suppressed exception to the exception thrown by {@code postprocessor}.
+     *
+     * @return whatever {@code postprocessor} returns
+     */
+    public @Nullable <Result_> Result_ executeTemporaryUndoingOnFailure(Move<Solution_> move,
+            Function<Solution_, @Nullable Result_> postprocessor) {
+        var solutionDescriptor = backingScoreDirector.getSolutionDescriptor();
+        var workingSolution = backingScoreDirector.getWorkingSolution();
+        var previousScore = solutionDescriptor.<Score_> getScore(workingSolution);
+        var ephemeralMoveDirector = ephemeral();
+        ephemeralMoveDirector.executeAllowingStructurallyFlawedSolutions(move); // If this throws, there is no undo.
+        // Only reached once the move is fully recorded, so undoing it is safe.
+        Result_ result;
+        try {
+            result = postprocessor.apply(workingSolution);
+        } catch (Throwable e) { // Also errors and undeclared checked exceptions, which must not skip the undo.
+            try {
+                undoTemporaryMove(move, ephemeralMoveDirector, workingSolution, previousScore);
+            } catch (Throwable otherException) {
+                e.addSuppressed(otherException); // Keep the postprocessor's exception primary.
+            }
+            throw e;
+        }
+        undoTemporaryMove(move, ephemeralMoveDirector, workingSolution, previousScore);
+        return result;
+    }
+
+    private void undoTemporaryMove(Move<Solution_> move, EphemeralMoveDirector<Solution_, Score_> ephemeralMoveDirector,
+            Solution_ workingSolution, @Nullable Score_ previousScore) {
+        try {
+            ephemeralMoveDirector.close(); // This undoes the move.
+            backingScoreDirector.getSolutionDescriptor().setScore(workingSolution, previousScore);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Undoing the move (%s) failed, so the working solution is corrupted."
+                    .formatted(move), e);
+        }
     }
 
     @Override
