@@ -286,6 +286,43 @@ class PillarChangeMoveProviderTest {
     }
 
     @Test
+    void emptyIntersectionLatchHoldsAcrossProbesOfSamePillar() {
+        var solutionMetaModel = TestdataAllowsUnassignedEntityProvidingSolution.buildMetaModel();
+        var variableMetaModel = solutionMetaModel.genuineEntity(TestdataAllowsUnassignedEntityProvidingEntity.class)
+                .basicVariable();
+
+        // Both ranges are large, so the null roll alone (1 in 11) rarely offers the null destination.
+        // Their only shared value is the pillar's own value, so no non-null destination exists.
+        var sharedValue = new TestdataValue("x");
+        var rangeA = new ArrayList<>(List.of(sharedValue));
+        var rangeB = new ArrayList<>(List.of(sharedValue));
+        for (var i = 0; i < 10; i++) {
+            rangeA.add(new TestdataValue("a" + i));
+            rangeB.add(new TestdataValue("b" + i));
+        }
+        var entityA = new TestdataAllowsUnassignedEntityProvidingEntity("a", rangeA, sharedValue);
+        var entityB = new TestdataAllowsUnassignedEntityProvidingEntity("b", rangeB, sharedValue);
+        var solution = new TestdataAllowsUnassignedEntityProvidingSolution("s");
+        solution.setEntityList(List.of(entityA, entityB));
+
+        var context = NeighborhoodTester.build(new PillarChangeMoveProvider<>(variableMetaModel), solutionMetaModel)
+                .using(solution);
+        var moves = context
+                .getMovesAsStream(
+                        move -> (MassChangeMove<TestdataAllowsUnassignedEntityProvidingSolution, TestdataAllowsUnassignedEntityProvidingEntity, TestdataValue>) move)
+                .limit(100)
+                .toList();
+
+        // The first probe proves the pillar empty; the next probe of that same pillar must offer null.
+        // Without the latch, the pillar would be retired after a few draws.
+        assertThat(moves).hasSize(100)
+                .allSatisfy(move -> {
+                    assertThat(move.getPlanningEntities()).containsExactlyInAnyOrder(entityA, entityB);
+                    assertThat(move.getPlanningValues()).containsOnlyNulls();
+                });
+    }
+
+    @Test
     void constructorRejectsExplicitCrossingNullOnNonUnassignedVariable() {
         var solutionMetaModel = TestdataSolution.buildMetaModel();
         var variableMetaModel = solutionMetaModel.genuineEntity(TestdataEntity.class).basicVariable();
