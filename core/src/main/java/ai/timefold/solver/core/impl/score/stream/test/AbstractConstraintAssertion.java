@@ -11,6 +11,7 @@ import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.enterprise.TimefoldSolverEnterpriseService;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchPolicy;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchTotal;
+import ai.timefold.solver.core.impl.score.director.AbstractScoreDirector;
 import ai.timefold.solver.core.impl.score.director.InnerScore;
 import ai.timefold.solver.core.impl.score.director.stream.BavetConstraintStreamScoreDirector;
 import ai.timefold.solver.core.impl.score.stream.common.AbstractConstraintStreamScoreDirectorFactory;
@@ -18,6 +19,7 @@ import ai.timefold.solver.core.impl.score.stream.common.AbstractConstraintStream
 public abstract class AbstractConstraintAssertion<Solution_, Score_ extends Score<Score_>> {
 
     private boolean initialized = false;
+    private boolean assertValueRange = true;
     private final AbstractConstraintStreamScoreDirectorFactory<Solution_, Score_, ?> scoreDirectorFactory;
 
     protected AbstractConstraintAssertion(
@@ -38,10 +40,7 @@ public abstract class AbstractConstraintAssertion<Solution_, Score_ extends Scor
         if (initialized) {
             return;
         }
-        // Most score directors don't need derived status; CS will override this.
-        try (var scoreDirector = scoreDirectorFactory.createScoreDirectorBuilder()
-                .withConstraintMatchPolicy(ConstraintMatchPolicy.ENABLED)
-                .buildDerived()) {
+        try (var scoreDirector = createDerivedScoreDirector()) {
             // Users use settingAllShadowVariables to set shadow variables
             var solution = getSolution();
             BavetConstraintStreamScoreDirector<Solution_, Score_> bavetConstraintStreamScoreDirector = null;
@@ -75,6 +74,18 @@ public abstract class AbstractConstraintAssertion<Solution_, Score_ extends Scor
 
     void toggleInitialized() {
         this.initialized = true;
+    }
+
+    void disableValueRangeCheck() {
+        this.assertValueRange = false;
+    }
+
+    AbstractScoreDirector<Solution_, Score_, ?> createDerivedScoreDirector() {
+        // Most score directors don't need derived status; CS will override this.
+        return scoreDirectorFactory.createScoreDirectorBuilder()
+                .withConstraintMatchPolicy(ConstraintMatchPolicy.ENABLED)
+                .withAssertValueRange(assertValueRange)
+                .buildDerived();
     }
 
     protected String explainScore(InnerScore<Score_> workingScore,

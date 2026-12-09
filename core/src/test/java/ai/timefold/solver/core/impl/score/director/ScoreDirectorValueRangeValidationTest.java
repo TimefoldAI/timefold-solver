@@ -346,6 +346,35 @@ class ScoreDirectorValueRangeValidationTest {
         }
     }
 
+    @Test
+    void setWorkingSolutionWithShadowVariableDoesNotValidateWhenDisabled() {
+        var outsideValue = new TestdataBasicVarValue("outside", Duration.ofDays(1));
+        var entity = new TestdataBasicVarEntity("e1", outsideValue);
+        var solution = new TestdataBasicVarSolution(new ArrayList<>(List.of(entity)), new ArrayList<>(), new ArrayList<>());
+        try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(),
+                EnvironmentMode.FULL_ASSERT, false, false)) {
+            assertThatCode(() -> scoreDirector.setWorkingSolution(solution)).doesNotThrowAnyException();
+        }
+    }
+
+    @Test
+    void afterBasicVariableChangedValidatesInStepAssertAndAbove() {
+        var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, EnvironmentMode.FULL_ASSERT, false, false)) {
+            var solution = TestdataSolution.generateSolution(2, 1);
+            scoreDirector.setWorkingSolution(solution);
+            var entity = solution.getEntityList().get(0);
+            var variableDescriptor = solutionDescriptor.getGenuineEntityDescriptors().iterator().next()
+                    .getBasicVariableDescriptorList().get(0);
+            scoreDirector.beforeVariableChanged(variableDescriptor, entity);
+            entity.setValue(new TestdataValue("x"));
+            assertThatThrownBy(() -> scoreDirector.afterVariableChanged(variableDescriptor, entity))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (x)")
+                    .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
+        }
+    }
+
     // ************************************************************************
     // Problem fact changes
     // ************************************************************************
