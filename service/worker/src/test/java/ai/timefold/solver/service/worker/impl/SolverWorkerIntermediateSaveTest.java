@@ -3,7 +3,10 @@ package ai.timefold.solver.service.worker.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.ItemNotFoundException;
@@ -70,6 +73,59 @@ class SolverWorkerIntermediateSaveTest {
         assertThatThrownBy(() -> SolverWorker.saveIntermediateSolution(ID, () -> {
             throw unexpected;
         })).isSameAs(unexpected);
+    }
+
+    /**
+     * A best-solution save and completion of the same run share a lock stripe.
+     * Whichever enters second observes the other's write, so completion is never overwritten by SOLVING_ACTIVE.
+     */
+    @Test
+    void completionIsNotOverwrittenWhenASaveRacesIt() throws Exception {
+        var locks = SolverWorker.newRunStatusLocks();
+        for (var attempt = 0; attempt < 200; attempt++) {
+            var status = new AtomicReference<>("SOLVING_ACTIVE");
+            var jobPresent = new AtomicBoolean(true);
+            var start = new CountDownLatch(2);
+            var failure = new AtomicReference<Throwable>();
+
+            var save = new Thread(() -> race(failure, () -> {
+                start.countDown();
+                start.await();
+                SolverWorker.exclusively(locks, "run-1", () -> {
+                    if (jobPresent.get() && "SOLVING_ACTIVE".equals(status.get())) {
+                        status.set("SOLVING_ACTIVE");
+                    }
+                });
+            }));
+            var complete = new Thread(() -> race(failure, () -> {
+                start.countDown();
+                start.await();
+                SolverWorker.exclusively(locks, "run-1", () -> {
+                    jobPresent.set(false);
+                    status.set("SOLVING_COMPLETED");
+                });
+            }));
+            save.start();
+            complete.start();
+            save.join();
+            complete.join();
+
+            assertThat(failure).hasValue(null);
+            assertThat(status).hasValue("SOLVING_COMPLETED");
+        }
+    }
+
+    private static void race(AtomicReference<Throwable> failure, Interruptible action) {
+        try {
+            action.run();
+        } catch (Throwable throwable) {
+            failure.set(throwable);
+        }
+    }
+
+    @FunctionalInterface
+    private interface Interruptible {
+        void run() throws Exception;
     }
 
     @Test

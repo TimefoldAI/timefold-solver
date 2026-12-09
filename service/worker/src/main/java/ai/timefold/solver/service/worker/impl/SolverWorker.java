@@ -105,6 +105,11 @@ public class SolverWorker {
 
     private static final Set<String> TRANSIENT_STORAGE_ERROR_CODES =
             Set.of(ErrorCodes.STORAGE_UNABLE_TO_READ, ErrorCodes.STORAGE_UNABLE_TO_WRITE, ErrorCodes.STORAGE_UNKNOWN);
+    /**
+     * Best-solution saves and run completion share a stripe so a save cannot store {@code SOLVING_ACTIVE}
+     * after completion has stored a terminal status. See issue #2730.
+     */
+    static final int RUN_STATUS_LOCK_STRIPES = 32;
     private static final long COMPLETION_TIMEOUT = 60_000;
     private static final long EMITTER_TIMEOUT = 5;
     private static final long JOB_REGISTRATION_TIMEOUT_MS = 5_000;
@@ -161,6 +166,8 @@ public class SolverWorker {
     private final CompletionStatus completionStatus;
 
     private final ConcurrentMap<Object, CompletableFuture<SolverJob<SolverModel>>> solverJobs = new ConcurrentHashMap<>();
+
+    private final Object[] runStatusLocks = newRunStatusLocks();
 
     private final String planName;
 
@@ -234,6 +241,46 @@ public class SolverWorker {
         this.failedSolutionEmitter = failedSolutionEmitter;
         this.planName = System.getenv(ENV_TIMEFOLD_PLAN_NAME);
         this.tenantName = System.getenv(ENV_TIMEFOLD_TENANT_NAME);
+    }
+
+    /**
+     * Builds a worker with only the collaborators that completion and failure use.
+     * The remaining collaborators stay unset.
+     */
+    SolverWorker(AbstractStorageService storageService, ModelConvertor modelConvertor,
+            List<ModelPostProcessor> modelPostProcessors, Emitter<ItemCompleted> scheduleCompletedEmitter,
+            Emitter<ItemFailed> scheduleFailedEmitter, Emitter<FinalBestSolutionEvent> finalSolutionEmitter,
+            Emitter<FailedSolutionEvent> failedSolutionEmitter, CompletionStatus completionStatus,
+            ShutdownOnTerminate shutdownOnTerminate) {
+        this.storageService = storageService;
+        this.modelValidator = null;
+        this.solverManager = null;
+        this.solutionManager = null;
+        this.modelConvertor = modelConvertor;
+        this.enricherService = null;
+        this.enrichmentDirectorService = null;
+        this.mapEnrichmentContext = null;
+        this.terminationService = null;
+        this.datasetValidatedEventEmitter = null;
+        this.datasetOutputsComputedEmitter = null;
+        this.scheduleStartedEmitter = null;
+        this.scheduleTerminatedEmitter = null;
+        this.scheduleCompletedEmitter = scheduleCompletedEmitter;
+        this.scheduleFailedEmitter = scheduleFailedEmitter;
+        this.initSolutionEmitter = null;
+        this.bestSolutionEmitter = null;
+        this.finalSolutionEmitter = finalSolutionEmitter;
+        this.failedSolutionEmitter = failedSolutionEmitter;
+        this.modelPostProcessors = modelPostProcessors;
+        this.shutdownExecutor = null;
+        this.shutdownOnTerminate = shutdownOnTerminate;
+        this.completionStatus = completionStatus;
+        this.planName = "plan";
+        this.tenantName = "tenant";
+    }
+
+    void putSolverJob(String id, SolverJob<SolverModel> job) {
+        solverJobs.put(id, CompletableFuture.completedFuture(job));
     }
 
     private void reportExecutionEnvironmentInfo() {
@@ -654,36 +701,42 @@ public class SolverWorker {
             LOGGER.warn("Initial solution for id {} incomplete because terminated early", id);
         }
 
-        var metadata = skipOnTransientStorageFailure(id, () -> storageService.getMetadata(id));
-        var solverJob = resolveJob(solverJobs.get(id));
-        if (metadata != null && SolvingStatus.SOLVING_ACTIVE == metadata.getSolverStatus() && solverJob != null) {
-            var modelOutput = convertToModelOutput(id, solverModel);
+        // The read of the status and the write of SOLVING_ACTIVE stay in one critical section with completion.
+        exclusively(id, () -> {
+            var metadata = skipOnTransientStorageFailure(id, () -> storageService.getMetadata(id));
+            var solverJob = resolveJob(solverJobs.get(id));
+            if (metadata != null && SolvingStatus.SOLVING_ACTIVE == metadata.getSolverStatus() && solverJob != null) {
+                var modelOutput = convertToModelOutput(id, solverModel);
 
-            metadata.updateStatusOnSave(SolvingStatus.SOLVING_ACTIVE, solverModel.getScore());
-            saveIntermediateSolution(id, () -> storageService.updateSolution(id, modelOutput, metadata,
-                    extractInputMetrics(solverModel), extractOutputMetrics(solverModel)));
-            sendEvent(initSolutionEmitter, new InitSolutionEvent(metadata, solverModel,
-                    SolverWorkerJobState.ofRunning(SolverStatus.SOLVING_ACTIVE, solverJob), planName, tenantName,
-                    eventProducerId.producerId()));
-        }
+                metadata.updateStatusOnSave(SolvingStatus.SOLVING_ACTIVE, solverModel.getScore());
+                saveIntermediateSolution(id, () -> storageService.updateSolution(id, modelOutput, metadata,
+                        extractInputMetrics(solverModel), extractOutputMetrics(solverModel)));
+                sendEvent(initSolutionEmitter, new InitSolutionEvent(metadata, solverModel,
+                        SolverWorkerJobState.ofRunning(SolverStatus.SOLVING_ACTIVE, solverJob), planName, tenantName,
+                        eventProducerId.producerId()));
+            }
+        });
     }
 
     protected void notifyOnSave(String id, SolverModel solverModel, EventProducerId eventProducerId) {
         LOGGER.debug("Notify run save for id {}", id);
-        var metadata = skipOnTransientStorageFailure(id, () -> storageService.getMetadata(id));
-        var solverJob = resolveJob(solverJobs.get(id));
-        if (metadata != null && SolvingStatus.SOLVING_ACTIVE == metadata.getSolverStatus() && solverJob != null) {
-            processor.onNext(metadata);
-            var modelOutput = convertToModelOutput(id, solverModel);
+        // A throttled save can pass its checks, then lose the race to completion and write SOLVING_ACTIVE again.
+        exclusively(id, () -> {
+            var metadata = skipOnTransientStorageFailure(id, () -> storageService.getMetadata(id));
+            var solverJob = resolveJob(solverJobs.get(id));
+            if (metadata != null && SolvingStatus.SOLVING_ACTIVE == metadata.getSolverStatus() && solverJob != null) {
+                processor.onNext(metadata);
+                var modelOutput = convertToModelOutput(id, solverModel);
 
-            metadata.updateStatusOnSave(SolvingStatus.SOLVING_ACTIVE, solverModel.getScore());
-            saveIntermediateSolution(id, () -> storageService.updateSolution(id, modelOutput, metadata,
-                    extractInputMetrics(solverModel), extractOutputMetrics(solverModel)));
+                metadata.updateStatusOnSave(SolvingStatus.SOLVING_ACTIVE, solverModel.getScore());
+                saveIntermediateSolution(id, () -> storageService.updateSolution(id, modelOutput, metadata,
+                        extractInputMetrics(solverModel), extractOutputMetrics(solverModel)));
 
-            sendEvent(bestSolutionEmitter, new BestSolutionEvent(metadata, solverModel,
-                    SolverWorkerJobState.ofRunning(SolverStatus.SOLVING_ACTIVE, solverJob), planName, tenantName,
-                    eventProducerId.producerId()));
-        }
+                sendEvent(bestSolutionEmitter, new BestSolutionEvent(metadata, solverModel,
+                        SolverWorkerJobState.ofRunning(SolverStatus.SOLVING_ACTIVE, solverJob), planName, tenantName,
+                        eventProducerId.producerId()));
+            }
+        });
     }
 
     /**
@@ -727,6 +780,28 @@ public class SolverWorker {
         return e.isRecoverable() && TRANSIENT_STORAGE_ERROR_CODES.contains(e.getCode());
     }
 
+    static Object[] newRunStatusLocks() {
+        var locks = new Object[RUN_STATUS_LOCK_STRIPES];
+        for (var i = 0; i < locks.length; i++) {
+            locks[i] = new Object();
+        }
+        return locks;
+    }
+
+    /**
+     * Runs {@code action} so that, for one run id, it cannot overlap another action on the same stripe.
+     * Completion and a best-solution save of the same run therefore cannot interleave their status writes.
+     */
+    static void exclusively(Object[] locks, String id, Runnable action) {
+        synchronized (locks[(id.hashCode() & Integer.MAX_VALUE) % locks.length]) {
+            action.run();
+        }
+    }
+
+    void exclusively(String id, Runnable action) {
+        exclusively(runStatusLocks, id, action);
+    }
+
     protected void notifyOnComplete(String id, SolverModel solverModel, SolverRunSummary runSummary) {
         if (this.shuttingDown.get()) {
             // shutting down flag is only set when solver worker is being shutdown - its pod is shutting down
@@ -736,32 +811,43 @@ public class SolverWorker {
         }
         LOGGER.debug("Notify run complete for id {}", id);
         try {
-            // remove it as the first thing so in case any best solution events will arrive while this method is executed they will be discarded
-            var solverJob = resolveJob(solverJobs.remove(id));
+            var modelOutputHolder = new ModelOutput[1];
+            var stored = new boolean[1];
+            exclusively(id, () -> {
+                // Remove the job before storing the terminal status, still inside this section,
+                // so a save cannot observe the job and then write SOLVING_ACTIVE afterwards.
+                var solverJob = resolveJob(solverJobs.remove(id));
 
-            if (solverJob == null) {
+                if (solverJob == null) {
+                    return;
+                }
+                var modelOutput = convertToModelOutput(id, solverModel);
+                modelOutputHolder[0] = modelOutput;
+                storeSolvedInput(id, modelOutput);
+
+                var metadata = storageService.getMetadata(id);
+                if (metadata.getScore() == null) {
+                    // If the score is null, a full solution was not found and the CH did not finish
+                    metadata.updateStatusOnComplete(SolvingStatus.SOLVING_INCOMPLETE, solverModel.getScore());
+                } else {
+                    metadata.updateStatusOnComplete(SolvingStatus.SOLVING_COMPLETED, solverModel.getScore());
+                }
+                metadata.shutdown();
+                storageService.storeSolution(id, modelOutput, metadata, extractInputMetrics(solverModel),
+                        extractOutputMetrics(solverModel));
+
+                LOGGER.info(SolverRunSummaryMessage.of(id, solverModel.getScore(), runSummary));
+                processor.onNext(metadata);
+                sendEvent(finalSolutionEmitter, new FinalBestSolutionEvent(metadata, solverModel,
+                        SolverWorkerJobState.ofTerminated(SolverStatus.NOT_SOLVING, solverJob, runSummary), planName,
+                        tenantName));
+                stored[0] = true;
+            });
+            if (!stored[0]) {
                 return;
             }
-            var modelOutput = convertToModelOutput(id, solverModel);
-            storeSolvedInput(id, modelOutput);
-
-            var metadata = storageService.getMetadata(id);
-            if (metadata.getScore() == null) {
-                // If the score is null, a full solution was not found and the CH did not finish
-                metadata.updateStatusOnComplete(SolvingStatus.SOLVING_INCOMPLETE, solverModel.getScore());
-            } else {
-                metadata.updateStatusOnComplete(SolvingStatus.SOLVING_COMPLETED, solverModel.getScore());
-            }
-            metadata.shutdown();
-            storageService.storeSolution(id, modelOutput, metadata, extractInputMetrics(solverModel),
-                    extractOutputMetrics(solverModel));
-
-            LOGGER.info(SolverRunSummaryMessage.of(id, solverModel.getScore(), runSummary));
-            processor.onNext(metadata);
-            sendEvent(finalSolutionEmitter, new FinalBestSolutionEvent(metadata, solverModel,
-                    SolverWorkerJobState.ofTerminated(SolverStatus.NOT_SOLVING, solverJob, runSummary), planName, tenantName));
-
-            postProcessCompleteOutput(id, modelOutput, solverModel);
+            // Post-processing calls other services. The terminal status is already stored, so the stripe is free.
+            postProcessCompleteOutput(id, modelOutputHolder[0], solverModel);
 
             sendEvent(scheduleCompletedEmitter, new ItemCompleted(id));
 
@@ -810,19 +896,23 @@ public class SolverWorker {
     public void notifyOnFailure(Object id, Throwable throwable) {
         LOGGER.debug("Notify run failure for id {}", id, throwable);
         var problemId = (String) id;
-        Metadata metadata = null;
+        var solverJobHolder = new SolverJob[1];
+        var metadataHolder = new Metadata[1];
         try {
-            // remove it as the first thing so in case any best solution events will arrive while this method is executed they will be discarded
-            var solverJob = resolveJob(solverJobs.remove(id));
-
-            // update run status only as failed
-            metadata = storageService.getMetadata(problemId);
-            metadata.updateStatusOnFailure(throwable.getMessage());
-            storageService.storeMetadata(problemId, metadata);
-
-            processor.onNext(metadata);
-            sendEvent(failedSolutionEmitter, new FailedSolutionEvent(metadata, solverJob, throwable, planName, tenantName));
+            // Same stripe as a best-solution save, so failure is not overwritten by SOLVING_ACTIVE.
+            exclusively(problemId, () -> {
+                solverJobHolder[0] = resolveJob(solverJobs.remove(id));
+                var failed = storageService.getMetadata(problemId);
+                failed.updateStatusOnFailure(throwable.getMessage());
+                // Keep the metadata when the write fails, so cleanup can still publish the failure.
+                metadataHolder[0] = failed;
+                storageService.storeMetadata(problemId, failed);
+            });
+            processor.onNext(metadataHolder[0]);
+            sendEvent(failedSolutionEmitter,
+                    new FailedSolutionEvent(metadataHolder[0], solverJobHolder[0], throwable, planName, tenantName));
         } finally {
+            var metadata = metadataHolder[0];
 
             for (var processor : modelPostProcessors) {
                 try {
