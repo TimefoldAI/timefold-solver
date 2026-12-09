@@ -385,7 +385,7 @@ public class LongArrayDistanceMatrixTest {
         writer.put(0, 0, 20L);
         writer.put(0, 1, 21L);
 
-        assertThat(distanceMatrix.getLocationToId().get(c)).isEqualTo((short) 2);
+        assertThat(distanceMatrix.getLocationToId()).containsEntry(c, (short) 2);
         assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
         assertThat(distanceMatrix.get(b, a)).isEqualTo(8L);
         assertThat(distanceMatrix.get(c, a)).isEqualTo(20L);
@@ -404,7 +404,7 @@ public class LongArrayDistanceMatrixTest {
 
         distanceMatrix.put(c, a, 20L);
 
-        assertThat(distanceMatrix.getLocationToId().get(c)).isEqualTo((short) 2);
+        assertThat(distanceMatrix.getLocationToId()).containsEntry(c, (short) 2);
         assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
         assertThat(distanceMatrix.get(b, a)).isEqualTo(8L);
         assertThat(distanceMatrix.get(c, a)).isEqualTo(20L);
