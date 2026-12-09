@@ -230,7 +230,7 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         assertValidSize(locationToId.size() + countNewLocations(origins, destinations));
         var originIds = registerLocations(origins, originLocationsID);
         var destinationIds = registerLocations(destinations, destLocationsID);
-        int locationCount = Short.toUnsignedInt(idGenerator);
+        var locationCount = Short.toUnsignedInt(idGenerator);
         int arraySize = locationCount + 1;
         if (arraySize * arraySize > distanceBuckets.length) {
             resize(locationCount);
@@ -252,11 +252,12 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
 
     private int[] registerLocations(List<Location> locations, Set<Short> registeredIds) {
         var ids = new int[locations.size()];
-        int i = 0;
+        var i = 0;
         for (var location : locations) {
-            short id = getShortId(location);
+            var id = getShortId(location);
             registeredIds.add(id);
-            ids[i++] = Short.toUnsignedInt(id);
+            ids[i] = Short.toUnsignedInt(id);
+            i++;
         }
         return ids;
     }
