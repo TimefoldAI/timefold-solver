@@ -8,10 +8,14 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.function.DoubleFunction;
 
+import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.IndexableDistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
 
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class LongArrayDistanceMatrixTest {
     private static final int[][] expectedIndices = {
@@ -365,6 +369,52 @@ public class LongArrayDistanceMatrixTest {
 
         assertThat(distanceMatrix.get(locations.get(0), locations.get(1))).isEqualTo(3L);
         assertThat(distanceMatrix.get(locations.get(1), locations.get(0))).isEqualTo(4L);
+    }
+
+    @Test
+    void bulkWriterAddsNewLocationsAfterAJsonRoundTrip() throws JsonProcessingException {
+        LongArrayDistanceMatrix original = new LongArrayDistanceMatrix(2);
+        Location a = new Location(0.0, 1.0);
+        Location b = new Location(1.0, 0.0);
+        original.put(a, b, 7L);
+        original.put(b, a, 8L);
+        LongArrayDistanceMatrix distanceMatrix = jsonRoundTrip(original);
+        Location c = new Location(0.25, 0.75);
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(List.of(c), List.of(a, b));
+        writer.put(0, 0, 20L);
+        writer.put(0, 1, 21L);
+
+        assertThat(distanceMatrix.getLocationToId().get(c)).isEqualTo((short) 2);
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
+        assertThat(distanceMatrix.get(b, a)).isEqualTo(8L);
+        assertThat(distanceMatrix.get(c, a)).isEqualTo(20L);
+        assertThat(distanceMatrix.get(c, b)).isEqualTo(21L);
+    }
+
+    @Test
+    void putAddsNewLocationsAfterAJsonRoundTrip() throws JsonProcessingException {
+        LongArrayDistanceMatrix original = new LongArrayDistanceMatrix(2);
+        Location a = new Location(0.0, 1.0);
+        Location b = new Location(1.0, 0.0);
+        original.put(a, b, 7L);
+        original.put(b, a, 8L);
+        LongArrayDistanceMatrix distanceMatrix = jsonRoundTrip(original);
+        Location c = new Location(0.25, 0.75);
+
+        distanceMatrix.put(c, a, 20L);
+
+        assertThat(distanceMatrix.getLocationToId().get(c)).isEqualTo((short) 2);
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
+        assertThat(distanceMatrix.get(b, a)).isEqualTo(8L);
+        assertThat(distanceMatrix.get(c, a)).isEqualTo(20L);
+    }
+
+    private static LongArrayDistanceMatrix jsonRoundTrip(LongArrayDistanceMatrix distanceMatrix)
+            throws JsonProcessingException {
+        ObjectMapper objectMapper = new ObjectMapper();
+        String json = objectMapper.writeValueAsString(distanceMatrix);
+        return (LongArrayDistanceMatrix) objectMapper.readValue(json, DistanceMatrix.class);
     }
 
     @Test

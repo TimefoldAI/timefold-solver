@@ -54,7 +54,6 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
     final Map<Location, Short> locationToId = new HashMap<>();
     final Set<Short> originLocationsID = new HashSet<>();
     final Set<Short> destLocationsID = new HashSet<>();
-    short idGenerator = 0;
 
     private static void assertValidSize(int expectedLocationCount) {
         if (expectedLocationCount < 0) {
@@ -159,9 +158,9 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         }
         Short shortId = locationToId.get(location);
         if (shortId == null) {
-            shortId = idGenerator;
+            // The ids are 0 to size - 1, also after JSON deserialization, so the size is the next free id.
+            shortId = (short) locationToId.size();
             locationToId.put(location, shortId);
-            idGenerator++;
         }
         // The matrix is usually filled before the location is attached to it,
         // so the id may already exist while the location has not cached it yet.
@@ -230,7 +229,7 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         assertValidSize(locationToId.size() + countNewLocations(origins, destinations));
         var originIds = registerLocations(origins, originLocationsID);
         var destinationIds = registerLocations(destinations, destLocationsID);
-        var locationCount = Short.toUnsignedInt(idGenerator);
+        var locationCount = locationToId.size();
         int arraySize = locationCount + 1;
         if (arraySize * arraySize > distanceBuckets.length) {
             resize(locationCount);
