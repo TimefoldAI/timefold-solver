@@ -27,7 +27,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void isRemovable() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
 
         assertThat(indexer.isRemovable()).isTrue();
 
@@ -38,7 +38,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void size() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
 
         assertSize(indexer, "X", "1").isEqualTo(0);
 
@@ -66,7 +66,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void duplicateStoredKeys() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
         var compositeKey = CompositeKey.ofMany(List.of("X", "X"), "1");
         var ann = UniTuple.of("Ann", 0);
         var annEntry = indexer.put(compositeKey, ann);
@@ -81,7 +81,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void duplicateStoredKeysAboveScanThreshold() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
         var keys = new ArrayList<String>();
         for (var i = 0; i < ScalingSequencedSet.LIST_SIZE_THRESHOLD; i++) {
             keys.add("K" + i);
@@ -100,7 +100,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void uniqueRandomIteratorDuplicateStoredKeys() {
-        var indexer = new IndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
         var ann = putContainingIndexer(indexer, List.of("X", "X"));
 
         assertThat(uniqueRandomIterableForQuery(indexer, "X")).containsExactly(ann);
@@ -108,7 +108,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void removeTwice() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
         var annEntry = indexer.put(CompositeKey.ofMany(List.of("X", "Y"), "1"), UniTuple.of("Ann", 0));
 
         indexer.remove(CompositeKey.ofMany(List.of("X", "Y"), "1"), annEntry);
@@ -118,7 +118,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void removeLastTupleThenReuseKeys() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
         var annEntry = indexer.put(CompositeKey.ofMany(List.of("X", "Y"), "1"), UniTuple.of("Ann", 0));
 
         indexer.remove(CompositeKey.ofMany(List.of("X", "Y"), "1"), annEntry);
@@ -134,7 +134,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void forEach() {
-        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(joiner).buildIndexer(true);
 
         var annXY1 = putTuple(indexer, List.of("X", "Y"), "1");
         var bethXZ1 = putTuple(indexer, List.of("X", "Z"), "1");
@@ -161,7 +161,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void forEach_containedInCombo() {
-        var indexer = new IndexerFactory<>(containedInComboJoiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(containedInComboJoiner).buildIndexer(true);
 
         var annXY1 = putTuple(indexer, List.of("X", "Y"), "1");
         var bethXY2 = putTuple(indexer, List.of("X", "Y"), "2");
@@ -176,7 +176,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void uniqueRandomIterator() {
-        var indexer = new IndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
 
         var annXY1 = putContainingIndexer(indexer, List.of("X", "Y"));
         var bethXZ1 = putContainingIndexer(indexer, List.of("X", "Z"));
@@ -201,7 +201,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void uniqueRandomIteratorUnmatchedQueryKey() {
-        var indexer = new IndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
         putContainingIndexer(indexer, List.of("X", "Y"));
 
         var noMatchIterator = indexer.uniqueRandomIterator("Q", new Random(0));
@@ -210,7 +210,7 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
     @Test
     void randomIteratorNeverEnds() {
-        var indexer = new IndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
+        var indexer = new DefaultIndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
 
         putContainingIndexer(indexer, List.of("X", "Y"));
         putContainingIndexer(indexer, List.of("X", "Z"));
