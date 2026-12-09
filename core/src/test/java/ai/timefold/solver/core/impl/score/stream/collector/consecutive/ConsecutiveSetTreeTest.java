@@ -63,6 +63,25 @@ class ConsecutiveSetTreeTest {
     }
 
     @Test
+    void countAfterItemAddedAndRemovedInsideSequence() {
+        var tree = getIntegerConsecutiveSetTree();
+        tree.add(mutable(1), 1);
+        tree.add(mutable(2), 2);
+        tree.add(mutable(3), 3);
+        var sequence = tree.getFirstSequence();
+        assertThat(sequence.getCount()).isEqualTo(3);
+
+        var inside = mutable(20);
+        tree.add(inside, 2);
+        assertThat(sequence.getCount()).isEqualTo(4);
+        assertThat(sequence.getItems()).hasSize(4);
+
+        tree.remove(inside);
+        assertThat(sequence.getCount()).isEqualTo(3);
+        assertThat(sequence.getItems()).hasSize(3);
+    }
+
+    @Test
     void testConsecutiveNumbers() {
         var tree = getIntegerConsecutiveSetTree();
         var breakStart3 = mutable(3);
