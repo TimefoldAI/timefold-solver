@@ -369,9 +369,9 @@ import jakarta.inject.Inject;
 
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
 import ai.timefold.solver.core.api.solver.SolutionManager;
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
-import ai.timefold.solver.service.maps.service.test.api.TestDistanceCalculator;
+import ai.timefold.solver.service.maps.service.test.preview.api.TestDistanceCalculator;
 
 import org.acme.vehiclerouting.domain.Vehicle;
 import org.acme.vehiclerouting.domain.VehicleRoutePlan;
@@ -395,9 +395,9 @@ class VehicleRoutePlanConstraintProviderTest {
 
     @Test
     void vehicleCapacity() {
-        Vehicle vehicle = new Vehicle("1", 10, new Location(51.00, 3.65), DAY_START.withHour(7));
-        Visit visit1 = aVisit("1", new Location(51.01, 3.66), 5);
-        Visit visit2 = aVisit("2", new Location(51.02, 3.68), 8);
+        Vehicle vehicle = new Vehicle("1", 10, Location.of(51.00, 3.65), DAY_START.withHour(7));
+        Visit visit1 = aVisit("1", Location.of(51.01, 3.66), 5);
+        Visit visit2 = aVisit("2", Location.of(51.02, 3.68), 8);
         vehicle.getVisits().addAll(List.of(visit1, visit2));
 
         // Three over capacity: 5 + 8 of 10.
@@ -590,7 +590,7 @@ Create the `src/main/java/org/acme/vehiclerouting/domain/LocationAware.java` int
 ----
 package org.acme.vehiclerouting.domain;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
 
 public interface LocationAware {
 

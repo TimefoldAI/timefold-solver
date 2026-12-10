@@ -1,6 +1,6 @@
 package ai.timefold.solver.service.maps.service.client.impl.recording;
 
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceOptions;
+import ai.timefold.solver.service.maps.definition.internal.MapServiceOptions;
 
 /**
  * The map service calls that are recorded. A run makes each of them at most once per transport type, so the kind and

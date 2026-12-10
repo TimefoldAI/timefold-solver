@@ -14,8 +14,8 @@ import ai.timefold.solver.service.definition.api.metrics.InputMetricsAware;
 import ai.timefold.solver.service.definition.api.metrics.ModelInputMetrics;
 import ai.timefold.solver.service.definition.api.metrics.ModelOutputMetrics;
 import ai.timefold.solver.service.definition.api.metrics.OutputMetricsAware;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.service.integration.api.LocationsAwareSolverModel;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.LocationsAwareSolverModel;
 
 @PlanningSolution
 public class SampleModel implements LocationsAwareSolverModel<HardSoftScore>, InputMetricsAware<ModelInputMetrics>,
