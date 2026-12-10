@@ -1,9 +1,9 @@
 package ai.timefold.solver.service.maps.service.client.impl;
 
+import ai.timefold.solver.service.maps.definition.internal.MapManagementApi;
+import ai.timefold.solver.service.maps.definition.internal.MapServiceApi;
+import ai.timefold.solver.service.maps.definition.internal.MapServiceHealthCheckApi;
 import ai.timefold.solver.service.maps.service.client.impl.error.MapServiceExceptionMapper;
-import ai.timefold.solver.service.maps.service.integration.internal.MapManagementApi;
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceApi;
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceHealthCheckApi;
 
 import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;

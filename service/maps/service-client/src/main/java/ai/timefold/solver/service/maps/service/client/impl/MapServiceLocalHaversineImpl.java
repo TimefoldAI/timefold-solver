@@ -8,17 +8,16 @@ import java.util.Set;
 
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.definition.internal.provider.WaypointsProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
-import ai.timefold.solver.service.maps.service.client.api.model.TravelTimesByTimeframeWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.SingleTimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
-import ai.timefold.solver.service.maps.service.integration.internal.provider.WaypointsProvider;
+import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 
 public class MapServiceLocalHaversineImpl implements MapService {
 
