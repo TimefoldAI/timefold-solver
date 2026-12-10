@@ -273,7 +273,12 @@ public abstract class AbstractIndexedIfExistsNode<LeftTuple_ extends Tuple, Righ
                 indexerRight.remove(oldCompositeKey, entry);
             }
             if (!isFiltering) {
-                forEachLeftCounter(rightTuple, oldCompositeKey, this::decrementCounterRight);
+                if (rightTuple.getIndictmentSource() == IndictmentSource.DISABLED) {
+                    forEachLeftCounter(rightTuple, oldCompositeKey, this::decrementCounterRight);
+                } else {
+                    forEachLeftCounter(rightTuple, oldCompositeKey,
+                            counter -> decrementCounterRightUpdatingIndictment(counter, rightTuple));
+                }
             } else {
                 clearRightTrackerList(rightTuple);
             }
