@@ -1,6 +1,5 @@
 package ai.timefold.solver.core.impl.bavet.uni;
 
-import ai.timefold.solver.core.impl.bavet.common.AbstractRootNode;
 import ai.timefold.solver.core.impl.bavet.common.tuple.TupleLifecycle;
 import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
 
@@ -13,6 +12,7 @@ public final class ForEachUnfilteredUniNode<A>
 
     private final TupleLifecycle<UniTuple<A>> nextNodesTupleLifecycle;
     private boolean isActive;
+    private int factCount = 0;
 
     public ForEachUnfilteredUniNode(Class<A> forEachClass, TupleLifecycle<UniTuple<A>> nextNodesTupleLifecycle,
             boolean indictmentsEnabled, int outputStoreSize) {
@@ -22,7 +22,7 @@ public final class ForEachUnfilteredUniNode<A>
 
     @Override
     public void afterAllFactsInserted(boolean unused) {
-        isActive = !tupleMap.isEmpty();
+        isActive = factCount > 0;
         nextNodesTupleLifecycle.afterAllFactsInserted(isActive);
     }
 
@@ -32,18 +32,21 @@ public final class ForEachUnfilteredUniNode<A>
     }
 
     @Override
-    public void update(@Nullable A a) {
-        var tuple = tupleMap.get(a);
-        if (tuple == null) {
-            throw new IllegalStateException("The fact (%s) was never inserted."
-                    .formatted(a));
-        }
-        updateExisting(a, tuple);
+    public UniTuple<A> insertFact(@Nullable A a) {
+        factCount++;
+        return insertTuple(a);
     }
 
     @Override
-    public boolean supports(AbstractRootNode.LifecycleOperation lifecycleOperation) {
-        return true;
+    public UniTuple<A> updateFact(@Nullable A a, @Nullable UniTuple<A> tuple) {
+        updateExisting(a, tuple);
+        return tuple;
+    }
+
+    @Override
+    public void retractFact(@Nullable A a, @Nullable UniTuple<A> tuple) {
+        factCount--;
+        retractExisting(a, tuple);
     }
 
 }

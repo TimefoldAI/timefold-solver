@@ -15,6 +15,7 @@ import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.stream.Constraint;
 import ai.timefold.solver.core.api.score.stream.ConstraintMetaModel;
 import ai.timefold.solver.core.enterprise.TimefoldSolverEnterpriseService;
+import ai.timefold.solver.core.impl.bavet.AbstractSession;
 import ai.timefold.solver.core.impl.bavet.common.AbstractRootNode;
 import ai.timefold.solver.core.impl.bavet.common.BavetAbstractConstraintStream;
 import ai.timefold.solver.core.impl.bavet.common.InnerConstraintProfiler;
@@ -38,11 +39,19 @@ public final class BavetConstraintSessionFactory<Solution_, Score_ extends Score
     private final SolutionDescriptor<Solution_> solutionDescriptor;
     private final ConstraintMetaModel constraintMetaModel;
     private final @Nullable InnerConstraintProfiler constraintProfiler;
+    /**
+     * Entities with declarative shadow variables receive many updates per move,
+     * so the session defers their updates; see {@link AbstractSession}.
+     */
+    private final Set<Class<?>> deferredUpdateClassSet;
 
     public BavetConstraintSessionFactory(SolutionDescriptor<Solution_> solutionDescriptor,
             ConstraintMetaModel constraintMetaModel, boolean profilingEnabled) {
         this.solutionDescriptor = Objects.requireNonNull(solutionDescriptor);
         this.constraintMetaModel = Objects.requireNonNull(constraintMetaModel);
+        this.deferredUpdateClassSet = solutionDescriptor.getDeclarativeShadowVariableDescriptors().stream()
+                .map(descriptor -> descriptor.getEntityDescriptor().getEntityClass())
+                .collect(Collectors.toUnmodifiableSet());
         this.constraintProfiler = profilingEnabled
                 ? TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.CONSTRAINT_PROFILING)
                         .buildConstraintProfiler()
@@ -117,7 +126,8 @@ public final class BavetConstraintSessionFactory<Solution_, Score_ extends Score
         }
         return new BavetConstraintSession<>(scoreInliner,
                 buildNodeNetwork(workingSolution, consistencyTracker, constraintStreamSet, scoreInliner, constraintProfiler,
-                        constraintMatchPolicy.isIndictmentsEnabled(), scoreDirectorDerived));
+                        constraintMatchPolicy.isIndictmentsEnabled(), scoreDirectorDerived),
+                deferredUpdateClassSet);
     }
 
     private ConstraintStreamsBavetNodeNetwork buildNodeNetwork(Solution_ workingSolution,
