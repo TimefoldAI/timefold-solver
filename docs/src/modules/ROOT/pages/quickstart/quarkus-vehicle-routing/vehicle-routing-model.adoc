@@ -11,7 +11,7 @@ image::quickstart/vehicle-routing/vehicleRoutingClassDiagramPure.png[]
 
 Every location in the model, whether a vehicle's home location or a visit's destination,
 is an `ai.timefold.solver.service.maps.definition.api.model.Location`.
-This class comes with the `timefold-solver-service-with-maps` dependency, so you do not create it yourself.
+This interface comes with the `timefold-solver-service-with-maps` dependency, so you do not create it yourself.
 
 A `Location` holds a latitude and a longitude.
 Its `getTravelTimeTo(Location)` method returns the driving time to another location.
