@@ -1,0 +1,199 @@
+[
+  {
+    "extension": "revapi.differences",
+    "configuration": {
+      "differences": [
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "interface ai.timefold.solver.service.maps.api.IndexableDistanceMatrix",
+          "justification": "Does not belong to a public API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.api.LocationDeduplicator",
+          "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.api.UniqueLocationAccumulator",
+          "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "class ai.timefold.solver.service.maps.api.model.Waypoints",
+          "justification": "Moved to a preview API"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::<init>()",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::<init>(double, double)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.nowAbstract",
+          "old": "method ai.timefold.solver.service.maps.api.model.travel.TravelDistance ai.timefold.solver.service.maps.api.model.Location::getDistanceTo(ai.timefold.solver.service.maps.api.model.Location)",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelDistance ai.timefold.solver.service.maps.api.model.Location::getDistanceTo(ai.timefold.solver.service.maps.api.model.Location)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.nowAbstract",
+          "old": "method ai.timefold.solver.service.maps.api.model.travel.TravelDistance ai.timefold.solver.service.maps.api.model.Location::getDistanceTo(ai.timefold.solver.service.maps.api.model.Location, java.time.OffsetDateTime)",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelDistance ai.timefold.solver.service.maps.api.model.Location::getDistanceTo(ai.timefold.solver.service.maps.api.model.Location, java.time.OffsetDateTime)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelDistance ai.timefold.solver.service.maps.api.model.Location::getDistanceTo(ai.timefold.solver.service.maps.api.model.Location, ai.timefold.solver.service.maps.api.model.TransportType)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelDistance ai.timefold.solver.service.maps.api.model.Location::getDistanceTo(ai.timefold.solver.service.maps.api.model.Location, java.time.OffsetDateTime, ai.timefold.solver.service.maps.api.model.TransportType)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getDrivingTimeTo(ai.timefold.solver.service.maps.api.model.Location)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method short ai.timefold.solver.service.maps.api.model.Location::getIndex(ai.timefold.solver.service.maps.api.DistanceMatrix)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.nowAbstract",
+          "old": "method double ai.timefold.solver.service.maps.api.model.Location::getLatitude()",
+          "new": "method double ai.timefold.solver.service.maps.api.model.Location::getLatitude()",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.nowAbstract",
+          "old": "method double ai.timefold.solver.service.maps.api.model.Location::getLongitude()",
+          "new": "method double ai.timefold.solver.service.maps.api.model.Location::getLongitude()",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.nowAbstract",
+          "old": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getTravelTimeTo(ai.timefold.solver.service.maps.api.model.Location)",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getTravelTimeTo(ai.timefold.solver.service.maps.api.model.Location)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.nowAbstract",
+          "old": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getTravelTimeTo(ai.timefold.solver.service.maps.api.model.Location, java.time.OffsetDateTime)",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getTravelTimeTo(ai.timefold.solver.service.maps.api.model.Location, java.time.OffsetDateTime)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getTravelTimeTo(ai.timefold.solver.service.maps.api.model.Location, ai.timefold.solver.service.maps.api.model.TransportType)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.service.maps.api.model.travel.TravelTime ai.timefold.solver.service.maps.api.model.Location::getTravelTimeTo(ai.timefold.solver.service.maps.api.model.Location, java.time.OffsetDateTime, ai.timefold.solver.service.maps.api.model.TransportType)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setDistanceMatrices(ai.timefold.solver.service.maps.api.DistanceMatrix[], java.util.function.ToIntFunction<java.time.OffsetDateTime>)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setDistanceMatrix(ai.timefold.solver.service.maps.api.DistanceMatrix)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setIndex(ai.timefold.solver.service.maps.api.DistanceMatrix, short)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setLatitude(double)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setLongitude(double)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setTravelTimeMatrices(ai.timefold.solver.service.maps.api.DistanceMatrix[], java.util.function.ToIntFunction<java.time.OffsetDateTime>)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method void ai.timefold.solver.service.maps.api.model.Location::setTravelTimeMatrix(ai.timefold.solver.service.maps.api.DistanceMatrix)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.kindChanged",
+          "old": "class ai.timefold.solver.service.maps.api.model.Location",
+          "new": "interface ai.timefold.solver.service.maps.api.model.Location",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.nowAbstract",
+          "old": "class ai.timefold.solver.service.maps.api.model.Location",
+          "new": "interface ai.timefold.solver.service.maps.api.model.Location",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.annotation.added",
+          "old": "class ai.timefold.solver.service.maps.api.model.Location",
+          "new": "interface ai.timefold.solver.service.maps.api.model.Location",
+          "annotation": "@com.fasterxml.jackson.databind.annotation.JsonDeserialize(as = ai.timefold.solver.service.maps.impl.model.DefaultLocation.class)",
+          "justification": "Location becomes an interface"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.removed",
+          "old": "method ai.timefold.solver.service.maps.api.DistanceMatrix ai.timefold.solver.service.maps.api.DistanceMatrix::fromMaps(java.util.List<ai.timefold.solver.service.maps.api.model.Location>, java.util.Map<ai.timefold.solver.service.maps.api.model.Location, java.lang.Long>[])",
+          "justification": "Moved to test API where it belongs"
+        },
+        {
+          "ignore": true,
+          "code": "java.class.removed",
+          "old": "interface ai.timefold.solver.service.maps.api.DistanceMatrix",
+          "justification": "Moved to internal package"
+        }
+      ]
+    }
+  }
+]

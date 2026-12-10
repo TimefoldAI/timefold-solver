@@ -9,12 +9,12 @@ import ai.timefold.solver.service.definition.api.dto.dataset.Metadata;
 import ai.timefold.solver.service.definition.internal.events.BestSolutionEvent;
 import ai.timefold.solver.service.definition.internal.events.FinalBestSolutionEvent;
 import ai.timefold.solver.service.definition.internal.events.InitSolutionEvent;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.api.model.Waypoints;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.preview.api.Waypoints;
 import ai.timefold.solver.service.maps.service.client.util.MapServiceInvocationCounter;
 import ai.timefold.solver.service.maps.service.client.util.RemoteMapServiceConfigurationProfile;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
-import ai.timefold.solver.service.maps.service.test.api.MapServiceApiWiremockExtensions;
+import ai.timefold.solver.service.maps.service.test.preview.api.MapServiceApiWiremockExtensions;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,8 +42,8 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testRemoteConnectionWithMapServer() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         Metadata<?> metadata = new Metadata<>();
 
@@ -58,7 +58,7 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testOneLocationShouldReturnEmptyWaypoints() {
-        Location l1 = new Location(0, 0);
+        Location l1 = Location.of(0, 0);
 
         Metadata<?> metadata = new Metadata<>();
         SampleModel sampleModel = new SampleModel(List.of(l1));
@@ -73,8 +73,8 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testRemoteConnectionWithMapServerCalculateOnChangeOnly() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
         Metadata<?> metadata = new Metadata<>();
 
@@ -116,11 +116,11 @@ public class WaypointsServiceImplTest {
 
     @Test
     void testRemoteConnectionWithMapServerCalculateOnChangeOnlyFiltered() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
 
-        Location l3 = new Location(2, 2);
-        Location l4 = new Location(3, 3);
+        Location l3 = Location.of(2, 2);
+        Location l4 = Location.of(3, 3);
 
         Metadata<?> metadata = new Metadata<>();
         SampleModel sampleModel = new SampleModel(List.of(l1, l2, l3, l4));

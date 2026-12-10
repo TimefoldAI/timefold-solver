@@ -285,7 +285,11 @@ class TimefoldModelDescriptorProcessor {
     void generateValidationForModel(CombinedIndexBuildItem combinedIndex,
             ModelInfoBuildItem modelInfo, ModelComponentsBuildItem modelComponentsBuildItem,
             RestComponentsBuildItem restComponentsBuildItem,
-            SingleOpenApiDocumentBuildItem openApiDoc, OutputTargetBuildItem out,
+            SingleOpenApiDocumentBuildItem openApiDoc,
+            // To define the correct order between build steps producing additional files inside the model descriptor
+            // directory structure.
+            List<AdditionalDescriptorFilesBuildItem> additionalDescriptorFilesBuildItem,
+            OutputTargetBuildItem out,
             BuildProducer<ModelArchiveBuildItem> producer,
             BuildProducer<GeneratedResourceBuildItem> resourceBuildItemBuildProducer,
             BuildProducer<NativeImageResourceBuildItem> nativeImageResourcesProducer,
@@ -347,7 +351,9 @@ class TimefoldModelDescriptorProcessor {
     void generateBuildTimeInfoBean(ModelBuildInfoRecorder recorder,
             OutputTargetBuildItem out,
             List<InfoBuildTimeValuesBuildItem> infobuildTimeItems,
-            BuildProducer<SyntheticBeanBuildItem> syntheticBeanBuildItemBuildProducer) throws Exception {
+            BuildProducer<SyntheticBeanBuildItem> syntheticBeanBuildItemBuildProducer,
+            BuildProducer<AdditionalDescriptorFilesBuildItem> additionalDescriptorFilesBuildItemBuildProducer)
+            throws Exception {
 
         Map<String, InfoBuildTimeValuesBuildItem> infoItemsByName =
                 infobuildTimeItems.stream().collect(Collectors.toMap(InfoBuildTimeValuesBuildItem::getName, info -> info));
@@ -388,6 +394,9 @@ class TimefoldModelDescriptorProcessor {
                         .unremovable()
                         .supplier(recorder.create(modelBuildInfo))
                         .done());
+
+        additionalDescriptorFilesBuildItemBuildProducer.produce(
+                new AdditionalDescriptorFilesBuildItem(buildInfoFile));
     }
 
     /*
