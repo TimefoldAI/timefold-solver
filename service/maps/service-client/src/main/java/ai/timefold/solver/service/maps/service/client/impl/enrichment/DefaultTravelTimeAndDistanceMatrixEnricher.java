@@ -18,7 +18,6 @@ import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.TimefoldRuntimeException;
 import ai.timefold.solver.service.definition.internal.platform.PlatformEnvironment;
 import ai.timefold.solver.service.definition.internal.platform.PodPoolClaimed;
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.definition.api.TravelTimeAndDistanceMatrixEnricher;
 import ai.timefold.solver.service.maps.definition.api.model.Location;
 import ai.timefold.solver.service.maps.definition.api.model.LocationsAwareSolverModel;
