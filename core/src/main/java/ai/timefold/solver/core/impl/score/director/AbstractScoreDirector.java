@@ -593,7 +593,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         }
         variableSupport.afterVariableChanged(variableDescriptor, entity);
         neighborhoodsElementUpdateNotifier.accept(entity);
-        solutionValidator.afterVariableChanged(entity);
+        solutionValidator.afterVariableChanged(variableDescriptor, entity);
     }
 
     @Override
