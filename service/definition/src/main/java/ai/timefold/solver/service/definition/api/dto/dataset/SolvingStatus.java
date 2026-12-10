@@ -17,6 +17,9 @@ package ai.timefold.solver.service.definition.api.dto.dataset;
  * <p>
  * Use case 4: an invalid dataset is submitted.
  * In this case, the status will be DATASET_CREATED, DATASET_INVALID.
+ * <p>
+ * Use case 5: dataset is canceled before it started.
+ * In this case, the status will be SOLVING_CANCELED
  */
 public enum SolvingStatus {
     DATASET_CREATED,
@@ -28,5 +31,6 @@ public enum SolvingStatus {
     SOLVING_ACTIVE,
     SOLVING_COMPLETED,
     SOLVING_INCOMPLETE,
-    SOLVING_FAILED
+    SOLVING_FAILED,
+    SOLVING_CANCELED
 }

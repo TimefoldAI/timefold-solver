@@ -334,7 +334,8 @@ public class SolverWorker {
         if (metadata.getSolverStatus() == SolvingStatus.DATASET_INVALID
                 || metadata.getSolverStatus() == SolvingStatus.SOLVING_FAILED
                 || metadata.getSolverStatus() == SolvingStatus.SOLVING_COMPLETED
-                || metadata.getSolverStatus() == SolvingStatus.SOLVING_INCOMPLETE) {
+                || metadata.getSolverStatus() == SolvingStatus.SOLVING_INCOMPLETE
+                || metadata.getSolverStatus() == SolvingStatus.SOLVING_CANCELED) {
             shutdownExecutor.scheduleShutdown(Duration.ofSeconds(1), 0);
             return;
         }

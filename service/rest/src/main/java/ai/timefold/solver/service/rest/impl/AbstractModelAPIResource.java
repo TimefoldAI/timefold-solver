@@ -490,7 +490,8 @@ public abstract class AbstractModelAPIResource<ModelInput_ extends ModelInput, M
         if (metadata.getSolverStatus() == SolvingStatus.DATASET_INVALID
                 || metadata.getSolverStatus() == SolvingStatus.SOLVING_COMPLETED
                 || metadata.getSolverStatus() == SolvingStatus.SOLVING_INCOMPLETE
-                || metadata.getSolverStatus() == SolvingStatus.SOLVING_FAILED) {
+                || metadata.getSolverStatus() == SolvingStatus.SOLVING_FAILED
+                || metadata.getSolverStatus() == SolvingStatus.SOLVING_CANCELED) {
             throw new WebApplicationException(
                     "Dataset " + id + " is already in final state " + metadata.getSolverStatus(),
                     Response.Status.GONE);
@@ -500,17 +501,18 @@ public abstract class AbstractModelAPIResource<ModelInput_ extends ModelInput, M
 
         return datasetLifeCycleEvents.select().where(item -> item != null && !finalEventProcessed.get())
                 .onFailure().recoverWithCompletion()
+                .filter(event -> event.getId().equals(id))
                 .map(event -> {
 
                     SolvingStatus status = event.getSolverStatus();
                     if (status == SolvingStatus.SOLVING_COMPLETED
                             || status == SolvingStatus.SOLVING_INCOMPLETE
-                            || status == SolvingStatus.SOLVING_FAILED) {
+                            || status == SolvingStatus.SOLVING_FAILED
+                            || status == SolvingStatus.SOLVING_CANCELED) {
                         finalEventProcessed.set(true);
                     }
                     return event;
                 })
-                .filter(event -> event.getId().equals(id))
                 .filter(event -> statusFilter == null || statusFilter.isEmpty()
                         || statusFilter.contains(event.getSolverStatus()));
     }
