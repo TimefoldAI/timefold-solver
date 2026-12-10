@@ -257,14 +257,14 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void duplicateLocationsAreRequestedOnceAndEveryInstanceGetsTheMatrices() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
-        Location l1Copy = new Location(0, 0);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l1Copy = Location.of(0, 0);
         StubMapService stub = new StubMapService(null,
                 new TravelTimeAndDistanceWithMetadata(
                         new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of()));
-        TravelTimeMatrixEnricher enricher =
-                new TravelTimeMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), false);
+        TravelTimeAndDistanceMatrixEnricher enricher =
+                new DefaultTravelTimeAndDistanceMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), false);
 
         enricher.enrich(new StubLocationsModel(List.of(l1, l2, l1Copy, l2)));
 
@@ -275,16 +275,16 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void everyInstanceOfALocationNotInTheMapIsReported() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
-        Location l1Copy = new Location(0, 0);
-        Location l2Copy = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l1Copy = Location.of(0, 0);
+        Location l2Copy = Location.of(1, 1);
         // The map service gets (l1, l2), so the index 1 is l2.
         StubMapService stub = new StubMapService(null,
                 new TravelTimeAndDistanceWithMetadata(
                         new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of(1)));
-        TravelTimeMatrixEnricher enricher =
-                new TravelTimeMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), false);
+        TravelTimeAndDistanceMatrixEnricher enricher =
+                new DefaultTravelTimeAndDistanceMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), false);
         StubLocationsModel model = new StubLocationsModel(List.of(l1, l1Copy, l2, l2Copy));
 
         enricher.enrich(model);
@@ -296,14 +296,14 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
 
     @Test
     void duplicateLocationsAreRequestedOnceForAllTimeframes() {
-        Location l1 = new Location(0, 0);
-        Location l2 = new Location(1, 1);
-        Location l2Copy = new Location(1, 1);
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l2Copy = Location.of(1, 1);
         StubMapService stub = new StubMapService(new TravelTimesByTimeframeWithMetadata(
                 new DistanceMatrix[] { matrixOf(l1, l2, 75L) }, new DistanceMatrix[] { matrixOf(l1, l2, 750L) },
                 List.of(l2), t -> 0), null);
-        TravelTimeMatrixEnricher enricher =
-                new TravelTimeMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), true);
+        TravelTimeAndDistanceMatrixEnricher enricher =
+                new DefaultTravelTimeAndDistanceMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), true);
         StubLocationsModel model = new StubLocationsModel(List.of(l1, l2, l2Copy));
 
         enricher.enrich(model);
