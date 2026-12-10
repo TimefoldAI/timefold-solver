@@ -125,6 +125,7 @@ public class MapsPackageMigrationRecipe extends AbstractRecipe {
                     if (!(visited instanceof J.NewClass nc) || nc.getBody() != null || !CONSTRUCTOR_MATCHER.matches(nc)) {
                         return visited;
                     }
+                    maybeAddImport(LOCATION);
                     return JavaTemplate.builder("Location.of(#{any(double)}, #{any(double)})")
                             .imports(LOCATION)
                             .javaParser(JavaParser.fromJavaVersion()

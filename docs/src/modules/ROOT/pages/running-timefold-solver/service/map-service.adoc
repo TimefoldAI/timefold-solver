@@ -27,9 +27,9 @@ a latitude and a longitude:
 
 [source,java]
 ----
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
 
-Location location = new Location(51.01, 3.66); // latitude, longitude
+Location location = Location.of(51.01, 3.66); // latitude, longitude
 ----
 
 A `Location` is more than a coordinate pair: once the map extension has enriched it, it carries a
@@ -397,9 +397,9 @@ are easy to verify by hand:
 ----
 class VehicleRoutingConstraintProviderTest {
 
-    private static final Location LOCATION_1 = new Location(51.01, 3.66);
-    private static final Location LOCATION_2 = new Location(51.02, 3.68);
-    private static final Location DISTANT_LOCATION = new Location(50.85, 4.35);
+    private static final Location LOCATION_1 = Location.of(51.01, 3.66);
+    private static final Location LOCATION_2 = Location.of(51.02, 3.68);
+    private static final Location DISTANT_LOCATION = Location.of(50.85, 4.35);
 
     @BeforeAll
     static void initDistanceMaps() {
@@ -419,7 +419,7 @@ class VehicleRoutingConstraintProviderTest {
 }
 ----
 
-`TestDistanceCalculator` lives in `ai.timefold.solver.service.maps.service.test.api`.
+`TestDistanceCalculator` lives in `ai.timefold.solver.service.maps.service.test.preview.api`.
 
 To test with more realistic values instead, use the Haversine provider and pass in all the locations in the `PlanningSolution`:
 
@@ -443,7 +443,7 @@ numbers:
 [source,java]
 ----
 long expectedSeconds = PROVIDER.calculateTravelTime(
-        new Location(51.01, 3.66), new Location(51.02, 3.68));
+        Location.of(51.01, 3.66), Location.of(51.02, 3.68));
 ----
 
 Add the test support artifact for `TestDistanceCalculator`:

@@ -4,14 +4,14 @@
     "configuration": {
       "elements": {
         "include": [
-          "class ai\\.timefold\\.solver\\.service\\.maps\\.api.*",
-          "interface ai\\.timefold\\.solver\\.service\\.maps\\.api.*",
-          "@interface ai\\.timefold\\.solver\\.service\\.maps\\.api.*",
-          "enum ai\\.timefold\\.solver\\.service\\.maps\\.api.*",
-          "class ai\\.timefold\\.solver\\.service\\.maps\\.internal.*",
-          "interface ai\\.timefold\\.solver\\.service\\.maps\\.internal.*",
-          "@interface ai\\.timefold\\.solver\\.service\\.maps\\.internal.*",
-          "enum ai\\.timefold\\.solver\\.service\\.maps\\.internal.*"
+          "class ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.api.*",
+          "interface ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.api.*",
+          "@interface ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.api.*",
+          "enum ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.api.*",
+          "class ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.internal.*",
+          "interface ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.internal.*",
+          "@interface ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.internal.*",
+          "enum ai\\.timefold\\.solver\\.service\\.maps\\.definition\\.internal.*"
         ]
       }
     }

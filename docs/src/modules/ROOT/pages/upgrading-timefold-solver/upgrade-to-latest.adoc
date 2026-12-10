@@ -339,6 +339,22 @@ Use it together with the `service-with-maps` facade.
 If a model injects `TravelTimeAndDistanceMatrixEnricher` or implements `WaypointsExtractor` and the maps service client is not on the classpath, the Quarkus build fails with an unsatisfied dependency.
 ====
 
+icon:info-circle[role=yellow,set=fas] Timefold Solver 2.10.0 turns `Location` into an interface and moves some maps types to preview API
+[%collapsible%open]
+====
+Replace `new Location(latitude, longitude)` with `Location.of(latitude, longitude)`,
+and the deprecated `getDrivingTimeTo(Location)` with `getTravelTimeTo(Location)`.
+The no-arg `Location` constructor and the `Location` setters were removed without a replacement.
+
+These types became preview API:
+
+- `LocationDeduplicator`, `UniqueLocationAccumulator` and `Waypoints` moved to `ai.timefold.solver.service.maps.definition.preview.api`.
+- `TestDistanceCalculator` and `MapServiceApiWiremockExtensions` moved to `ai.timefold.solver.service.maps.service.test.preview.api`.
+- `LocationsAwareSolverModel` moved to `ai.timefold.solver.service.maps.definition.api.model`.
+
+The OpenRewrite recipe migrates all of the above, except the removed no-arg constructor and setters.
+====
+
 icon:info-circle[role=yellow,set=fas] Timefold Solver 2.9.0 moves phase-level `neighborhoodProviderClass` into the `neighborhoods` element
 [%collapsible%open]
 ====
