@@ -255,6 +255,66 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
                 .hasMessageContaining("auto-select");
     }
 
+    @Test
+    void duplicateLocationsAreRequestedOnceAndEveryInstanceGetsTheMatrices() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l1Copy = Location.of(0, 0);
+        StubMapService stub = new StubMapService(null,
+                new TravelTimeAndDistanceWithMetadata(
+                        new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of()));
+        TravelTimeAndDistanceMatrixEnricher enricher =
+                new DefaultTravelTimeAndDistanceMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), false);
+
+        enricher.enrich(new StubLocationsModel(List.of(l1, l2, l1Copy, l2)));
+
+        assertThat(stub.lastLocations).containsExactly(l1, l2);
+        assertThat(l1Copy.getTravelTimeTo(l2)).isEqualTo(TravelTime.of(75L));
+        assertThat(l1Copy.getDistanceTo(l2)).isEqualTo(TravelDistance.of(750L));
+    }
+
+    @Test
+    void everyInstanceOfALocationNotInTheMapIsReported() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l1Copy = Location.of(0, 0);
+        Location l2Copy = Location.of(1, 1);
+        // The map service gets (l1, l2), so the index 1 is l2.
+        StubMapService stub = new StubMapService(null,
+                new TravelTimeAndDistanceWithMetadata(
+                        new TravelTimeAndDistance(matrixOf(l1, l2, 75L), matrixOf(l1, l2, 750L)), List.of(1)));
+        TravelTimeAndDistanceMatrixEnricher enricher =
+                new DefaultTravelTimeAndDistanceMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), false);
+        StubLocationsModel model = new StubLocationsModel(List.of(l1, l1Copy, l2, l2Copy));
+
+        enricher.enrich(model);
+
+        assertThat(model.getLocationsNotInMap()).satisfiesExactly(
+                first -> assertThat(first).isSameAs(l2),
+                second -> assertThat(second).isSameAs(l2Copy));
+    }
+
+    @Test
+    void duplicateLocationsAreRequestedOnceForAllTimeframes() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location l2Copy = Location.of(1, 1);
+        StubMapService stub = new StubMapService(new TravelTimesByTimeframeWithMetadata(
+                new DistanceMatrix[] { matrixOf(l1, l2, 75L) }, new DistanceMatrix[] { matrixOf(l1, l2, 750L) },
+                List.of(l2), t -> 0), null);
+        TravelTimeAndDistanceMatrixEnricher enricher =
+                new DefaultTravelTimeAndDistanceMatrixEnricher(stub, optionsSupplier, new MapEnrichmentContext(), true);
+        StubLocationsModel model = new StubLocationsModel(List.of(l1, l2, l2Copy));
+
+        enricher.enrich(model);
+
+        assertThat(stub.lastLocations).containsExactly(l1, l2);
+        assertThat(l2Copy.getTravelTimeTo(l1)).isEqualTo(TravelTime.of(75L));
+        assertThat(model.getLocationsNotInMap()).satisfiesExactly(
+                first -> assertThat(first).isSameAs(l2),
+                second -> assertThat(second).isSameAs(l2Copy));
+    }
+
     private static MapServiceOptionsSupplier autoSelectOptionsSupplier(String allowedTransportTypes) {
         return optionsSupplierOf("auto-select", allowedTransportTypes);
     }
@@ -291,6 +351,7 @@ class TravelTimeAndDistanceMatrixEnricherTrafficTest {
         public TravelTimeAndDistanceWithMetadata getTravelTimeAndDistance(List<Location> locations, String options) {
             singleInvocationCount.incrementAndGet();
             singleInvocationOptions.add(options);
+            lastLocations = locations;
             if (singleResult == null) {
                 throw new UnsupportedOperationException("single matrix result not configured");
             }
