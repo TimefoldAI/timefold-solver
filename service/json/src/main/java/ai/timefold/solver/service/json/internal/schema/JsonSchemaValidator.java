@@ -16,6 +16,7 @@ import ai.timefold.solver.service.definition.internal.validation.schema.Validato
 import ai.timefold.solver.service.json.api.schema.LocalDateTimeFormat;
 import ai.timefold.solver.service.json.api.schema.OffsetDateTimeFormat;
 import ai.timefold.solver.service.json.api.schema.ZoneIdFormat;
+import ai.timefold.solver.service.json.impl.schema.ext.DurationConstraintKeyword;
 import ai.timefold.solver.service.json.impl.schema.ext.UniqueItemsWithPropertyKeyword;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -55,6 +56,8 @@ public class JsonSchemaValidator implements Validator<ObjectNode> {
                 .keyword(new NonValidationKeyword("readOnly"))
                 .keyword(new NonValidationKeyword("x-uniqueItemsProperty"))
                 .keyword(new UniqueItemsWithPropertyKeyword())
+                .keyword(new DurationConstraintKeyword(DurationConstraintKeyword.NON_NEGATIVE_DURATION, true))
+                .keyword(new DurationConstraintKeyword(DurationConstraintKeyword.POSITIVE_DURATION, false))
                 // accept also LocalDateTime values, extending what default JSON Schema accepts
                 .format(new LocalDateTimeFormat())
                 .format(new OffsetDateTimeFormat())
