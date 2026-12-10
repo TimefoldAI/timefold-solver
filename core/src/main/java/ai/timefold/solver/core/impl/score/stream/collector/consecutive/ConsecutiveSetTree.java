@@ -150,7 +150,8 @@ public final class ConsecutiveSetTree<Value_, Point_ extends Comparable<Point_>,
         var endOfBeforeSequenceIndex = endOfBeforeSequenceItem.index();
         if (isInNaturalOrderAndHashOrderIfEqual(valueIndex, value, endOfBeforeSequenceIndex,
                 endOfBeforeSequenceItem.value())) {
-            // Item is already in the bag; do nothing
+            // Item is inside the bag, so only the memorized calculations change.
+            prevBag.invalidate();
             return;
         }
         // Item is outside the bag
@@ -319,6 +320,7 @@ public final class ConsecutiveSetTree<Value_, Point_ extends Comparable<Point_>,
         var firstBeforeItem = bag.getComparableItems().lowerKey(item);
         if (isFirstSuccessorOfSecond(firstAfterItem, firstBeforeItem)) {
             // Bag is not split since the next two items are still close enough
+            bag.invalidate();
             return;
         }
 
