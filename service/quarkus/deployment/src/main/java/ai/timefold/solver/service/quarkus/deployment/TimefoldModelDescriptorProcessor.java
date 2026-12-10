@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -72,6 +73,9 @@ import ai.timefold.solver.service.quarkus.deployment.builditem.SingleOpenApiDocu
 import ai.timefold.solver.service.quarkus.deployment.config.VisualizationPagesConfig;
 import ai.timefold.solver.service.quarkus.deployment.descriptor.DefaultConstraintGroupDescriptorFactory;
 import ai.timefold.solver.service.quarkus.deployment.descriptor.ResourceIdPathResolver;
+import ai.timefold.solver.service.quarkus.deployment.openapi.MetricMetadataResolver;
+import ai.timefold.solver.service.quarkus.deployment.openapi.MetricMetadataResolver.MetricDefinition;
+import ai.timefold.solver.service.quarkus.deployment.openapi.MetricOpenApiFilter;
 import ai.timefold.solver.service.quarkus.deployment.openapi.SchemaPostProcessor;
 import ai.timefold.solver.service.quarkus.deployment.openapi.SchemaUtils;
 
@@ -123,6 +127,7 @@ import io.quarkus.deployment.pkg.builditem.ArtifactResultBuildItem;
 import io.quarkus.deployment.pkg.builditem.OutputTargetBuildItem;
 import io.quarkus.fs.util.ZipUtils;
 import io.quarkus.info.deployment.spi.InfoBuildTimeValuesBuildItem;
+import io.quarkus.smallrye.openapi.deployment.spi.AddToOpenAPIDefinitionBuildItem;
 import io.quarkus.smallrye.openapi.deployment.spi.OpenApiDocumentBuildItem;
 import io.smallrye.config.common.utils.StringUtil;
 import io.smallrye.openapi.api.SmallRyeOpenAPI;
@@ -261,6 +266,29 @@ class TimefoldModelDescriptorProcessor {
             } catch (Exception e) {
                 throw new UncheckedException(e);
             }
+        }
+    }
+
+    @BuildStep
+    void registerMetricOpenApiFilter(CombinedIndexBuildItem combinedIndex,
+            ModelComponentsBuildItem modelComponentsBuildItem,
+            BuildProducer<AddToOpenAPIDefinitionBuildItem> openApiDefinitionProducer) {
+        Map<String, List<MetricDefinition>> metricsBySchemaName = new LinkedHashMap<>();
+        collectSchemaMetrics(combinedIndex.getIndex(), modelComponentsBuildItem.getModelInputMetrics(),
+                metricsBySchemaName);
+        collectSchemaMetrics(combinedIndex.getIndex(), modelComponentsBuildItem.getModelOutputMetrics(),
+                metricsBySchemaName);
+        if (!metricsBySchemaName.isEmpty()) {
+            openApiDefinitionProducer
+                    .produce(new AddToOpenAPIDefinitionBuildItem(new MetricOpenApiFilter(metricsBySchemaName)));
+        }
+    }
+
+    private static void collectSchemaMetrics(IndexView index, @Nullable ClassInfo metricsClass,
+            Map<String, List<MetricDefinition>> metricsBySchemaName) {
+        List<MetricDefinition> metrics = MetricMetadataResolver.resolveMetrics(index, metricsClass);
+        if (!metrics.isEmpty() && metricsClass != null) {
+            metricsBySchemaName.put(MetricMetadataResolver.resolveSchemaName(metricsClass), metrics);
         }
     }
 
@@ -629,7 +657,7 @@ class TimefoldModelDescriptorProcessor {
         descriptor.setImageRefNative(origValues[0] + nativeImageSuffix.orElse("") + ":" + origValues[1]);
 
         List<InputMetricDescriptor> inputMetricDescriptors =
-                inputMetricsFromClassInfo(modelComponentsBuildItem.getModelInputMetrics());
+                inputMetricsFromClassInfo(combinedIndex.getIndex(), modelComponentsBuildItem.getModelInputMetrics());
         descriptor.setInputMetricDescriptors(inputMetricDescriptors);
 
         List<OutputMetricDescriptor> metrics =
@@ -1336,90 +1364,54 @@ class TimefoldModelDescriptorProcessor {
         return null;
     }
 
-    private List<InputMetricDescriptor> inputMetricsFromClassInfo(ClassInfo classInfo) {
-        List<InputMetricDescriptor> inputMetricDescriptors = new ArrayList<>();
-
-        for (FieldInfo fieldInfo : classInfo.fields()) {
-            InputMetricDescriptor inputMetricDescriptor = inputMetricDescriptorFromField(fieldInfo);
-            if (inputMetricDescriptor != null) {
-                inputMetricDescriptors.add(inputMetricDescriptor);
-            }
-        }
-        inputMetricDescriptors.sort(Comparator.comparing(InputMetricDescriptor::priority));
-        return inputMetricDescriptors;
-    }
-
-    private InputMetricDescriptor inputMetricDescriptorFromField(FieldInfo field) {
-        if (isConstantField(field)) {
-            return null;
-        }
-
-        Optional<AnnotationInstance> schemaAnnotationOptional = getSchemaAnnotation(field);
-        if (schemaAnnotationOptional.isEmpty()) {
-            return new InputMetricDescriptor(field.name(), field.name(), "", DataFormat.fromString(field.type().toString()), 1,
-                    "", "");
-        }
-
-        AnnotationInstance schemaAnnotation = schemaAnnotationOptional.get();
-
-        String name = valueOfAnnotationAttributeOrDefault(schemaAnnotation.value("name"), field.name());
-        String title = valueOfAnnotationAttributeOrDefault(schemaAnnotation.value("title"), field.name());
-        String description = valueOfAnnotationAttributeOrDefault(schemaAnnotation.value("description"), "");
-        String type = valueOfAnnotationAttributeOrDefault(schemaAnnotation.value("format"),
-                valueOfAnnotationAttributeOrDefault(schemaAnnotation.value("type"), field.type().toString()).toLowerCase());
-        String example = valueOfAnnotationAttributeOrDefault(schemaAnnotation.value("example"), "");
-        int priority = 1;
-        String exampleFormated = "";
-
-        AnnotationValue extensions = schemaAnnotation.value("extensions");
-
-        if (extensions != null) {
-            AnnotationInstance[] extensionAnnotations = extensions.asNestedArray();
-            if (extensionAnnotations != null && extensionAnnotations.length > 0) {
-                for (AnnotationInstance extensionAnnotation : extensionAnnotations) {
-                    AnnotationValue value = extensionAnnotation.value("name");
-                    if (value != null && value.asString().equalsIgnoreCase("x-tf-priority")) {
-                        priority =
-                                Integer.parseInt(valueOfAnnotationAttributeOrDefault(extensionAnnotation.value("value"), "1"));
-                    }
-                    if (value != null && value.asString().equalsIgnoreCase("x-tf-example")) {
-                        exampleFormated = valueOfAnnotationAttributeOrDefault(extensionAnnotation.value("value"), "");
-                    }
-                }
-            }
-        }
-        return new InputMetricDescriptor(name, title, description, DataFormat.fromString(type), priority, example,
-                exampleFormated);
+    private List<InputMetricDescriptor> inputMetricsFromClassInfo(IndexView index, ClassInfo classInfo) {
+        return metricsFromClassInfo(index, classInfo, false, InputMetricDescriptor::new,
+                Comparator.comparing(InputMetricDescriptor::priority));
     }
 
     private List<OutputMetricDescriptor> outputMetricsFromClassInfo(IndexView index, ClassInfo classInfo) {
-        List<OutputMetricDescriptor> outputMetricDescriptors = new ArrayList<>();
+        return metricsFromClassInfo(index, classInfo, true, OutputMetricDescriptor::new,
+                Comparator.comparing(OutputMetricDescriptor::priority));
+    }
 
-        for (FieldInfo field : classInfo.fields()) {
-
-            OutputMetricDescriptor metric = outputMetricDescriptorFromField(field);
-            if (metric != null) {
-                outputMetricDescriptors.add(metric);
-            }
+    private <T> List<T> metricsFromClassInfo(IndexView index, @Nullable ClassInfo classInfo, boolean includeSuperclass,
+            MetricDescriptorFactory<T> factory, Comparator<T> comparator) {
+        List<T> metricDescriptors = new ArrayList<>();
+        List<MetricDefinition> metricDefinitions = MetricMetadataResolver.resolveMetrics(index, classInfo);
+        var resolvedMembers = metricDefinitions.stream()
+                .map(MetricDefinition::memberName)
+                .collect(Collectors.toSet());
+        for (MetricDefinition metric : metricDefinitions) {
+            metricDescriptors.add(factory.create(metric.propertyName(), metric.title(),
+                    metric.description(), DataFormat.fromString(metric.format()), metric.priority(),
+                    metric.example(), metric.example()));
         }
-        DotName superClassName = classInfo.superName();
 
-        if (superClassName != null && !superClassName.local().equals(Object.class.getName())) {
-            // process fields of super class
-
-            ClassInfo superClassInfo = index.getClassByName(superClassName);
-            if (superClassInfo != null) {
-                for (FieldInfo field : superClassInfo.fields()) {
-
-                    OutputMetricDescriptor metric = outputMetricDescriptorFromField(field);
-                    if (metric != null) {
-                        outputMetricDescriptors.add(metric);
-                    }
+        if (classInfo != null) {
+            addFallbackSchemaMetrics(classInfo, resolvedMembers, factory, metricDescriptors);
+            DotName superClassName = classInfo.superName();
+            if (includeSuperclass && superClassName != null && !DotName.OBJECT_NAME.equals(superClassName)) {
+                ClassInfo superClassInfo = index.getClassByName(superClassName);
+                if (superClassInfo != null) {
+                    addFallbackSchemaMetrics(superClassInfo, resolvedMembers, factory, metricDescriptors);
                 }
             }
         }
-        outputMetricDescriptors.sort(Comparator.comparing(OutputMetricDescriptor::priority));
-        return outputMetricDescriptors;
+        metricDescriptors.sort(comparator);
+        return metricDescriptors;
+    }
+
+    private <T> void addFallbackSchemaMetrics(ClassInfo classInfo, Set<String> resolvedMembers,
+            MetricDescriptorFactory<T> factory, List<T> metricDescriptors) {
+        for (FieldInfo field : classInfo.fields()) {
+            if (resolvedMembers.contains(field.name())) {
+                continue;
+            }
+            T metric = metricDescriptorFromField(field, factory);
+            if (metric != null) {
+                metricDescriptors.add(metric);
+            }
+        }
     }
 
     public static boolean isConstantField(FieldInfo field) {
@@ -1427,14 +1419,20 @@ class TimefoldModelDescriptorProcessor {
                 Modifier.isFinal(field.flags());
     }
 
-    private OutputMetricDescriptor outputMetricDescriptorFromField(FieldInfo field) {
+    @FunctionalInterface
+    private interface MetricDescriptorFactory<T> {
+        T create(String id, String name, String description, DataFormat type, Integer priority, String example,
+                String exampleFormatted);
+    }
+
+    private <T> @Nullable T metricDescriptorFromField(FieldInfo field, MetricDescriptorFactory<T> factory) {
         if (isConstantField(field)) {
             return null;
         }
 
         Optional<AnnotationInstance> schemaAnnotationOptional = getSchemaAnnotation(field);
         if (schemaAnnotationOptional.isEmpty()) {
-            return new OutputMetricDescriptor(field.name(), field.name(), "", DataFormat.fromString(field.type().toString()), 1,
+            return factory.create(field.name(), field.name(), "", DataFormat.fromString(field.type().toString()), 1,
                     "", "");
         }
 
@@ -1456,18 +1454,18 @@ class TimefoldModelDescriptorProcessor {
             if (extensionAnnotations != null && extensionAnnotations.length > 0) {
                 for (AnnotationInstance extensionAnnotation : extensionAnnotations) {
                     AnnotationValue value = extensionAnnotation.value("name");
-                    if (value != null && value.asString().equalsIgnoreCase("x-tf-priority")) {
+                    if (value != null && value.asString().equalsIgnoreCase(MetricOpenApiFilter.X_TF_PRIORITY)) {
                         priority =
                                 Integer.parseInt(valueOfAnnotationAttributeOrDefault(extensionAnnotation.value("value"), "1"));
                     }
-                    if (value != null && value.asString().equalsIgnoreCase("x-tf-example")) {
+                    if (value != null && value.asString().equalsIgnoreCase(MetricOpenApiFilter.X_TF_EXAMPLE)) {
                         exampleFormated = valueOfAnnotationAttributeOrDefault(extensionAnnotation.value("value"), "");
                     }
                 }
             }
         }
 
-        return new OutputMetricDescriptor(name, title, description, DataFormat.fromString(type), priority, example,
+        return factory.create(name, title, description, DataFormat.fromString(type), priority, example,
                 exampleFormated);
     }
 
