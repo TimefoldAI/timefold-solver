@@ -103,12 +103,20 @@ public class Location {
     }
 
     public void setTravelTimeMatrix(DistanceMatrix travelTimeMatrix) {
+        if (this.travelTimeMatrix != travelTimeMatrix) {
+            // The cached index is only valid in the matrix that gave it.
+            travelTimeMatrixIndex = IndexableDistanceMatrix.EMPTY_INDEX;
+        }
         this.travelTimeMatrix = travelTimeMatrix;
         // if applicable, cache the index when distance matrix is set to avoid updating the cached value during multi-thread solving
         updateIndex(this.travelTimeMatrix);
     }
 
     public void setDistanceMatrix(DistanceMatrix distanceMatrix) {
+        if (this.distanceMatrix != distanceMatrix) {
+            // The cached index is only valid in the matrix that gave it.
+            distanceMatrixIndex = IndexableDistanceMatrix.EMPTY_INDEX;
+        }
         this.distanceMatrix = distanceMatrix;
         // if applicable, cache the index when distance matrix is set to avoid updating the cached value during multi-thread solving
         updateIndex(this.distanceMatrix);

@@ -2,6 +2,7 @@ package ai.timefold.solver.service.maps.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -11,6 +12,7 @@ import java.util.function.DoubleFunction;
 import ai.timefold.solver.service.maps.api.DistanceMatrix;
 import ai.timefold.solver.service.maps.api.IndexableDistanceMatrix;
 import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.api.model.travel.TravelTime;
 
 import org.junit.jupiter.api.Test;
 
@@ -87,6 +89,27 @@ public class LongArrayDistanceMatrixTest {
         assertThat((int) b.getIndex(distanceMatrix)).isEqualTo(1);
         assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
         assertThat(distanceMatrix.get(b, a)).isEqualTo(9L);
+    }
+
+    @Test
+    void cacheShortIndexInLocationMovedToAnotherMatrix() {
+        Location a = new Location(0.0, 1.0);
+        Location b = new Location(1.0, 0.0);
+        LongArrayDistanceMatrix priorMatrix = new LongArrayDistanceMatrix(2);
+        a.setTravelTimeMatrix(priorMatrix);
+        b.setTravelTimeMatrix(priorMatrix);
+        // The ids of a and b in this matrix are the reverse of their ids in the prior matrix.
+        LongArrayDistanceMatrix travelTimeMatrix = new LongArrayDistanceMatrix(2);
+        travelTimeMatrix.put(b, a, 5L);
+        travelTimeMatrix.put(a, b, 3L);
+
+        a.setTravelTimeMatrix(travelTimeMatrix);
+        b.setTravelTimeMatrix(travelTimeMatrix);
+
+        assertThat((int) a.getIndex(travelTimeMatrix)).isEqualTo(1);
+        assertThat((int) b.getIndex(travelTimeMatrix)).isZero();
+        assertThat(a.getTravelTimeTo(b)).isEqualTo(TravelTime.of(3L));
+        assertThat(b.getTravelTimeTo(a)).isEqualTo(TravelTime.of(5L));
     }
 
     @Test
@@ -302,6 +325,22 @@ public class LongArrayDistanceMatrixTest {
         assertThat(distanceMatrix.get(b, a)).isEqualTo(9L);
         assertThat(distanceMatrix.getNumberOfOriginLocations()).isEqualTo(2);
         assertThat(distanceMatrix.getNumberOfDestinationLocations()).isEqualTo(2);
+    }
+
+    @Test
+    void bulkWriterRegistersALocationMovedFromAnotherMatrix() {
+        LongArrayDistanceMatrix priorMatrix = new LongArrayDistanceMatrix(3);
+        priorMatrix.put(new Location(1.0, 0.0), new Location(0.25, 0.75), 1L);
+        Location a = new Location(0.0, 1.0);
+        a.setDistanceMatrix(priorMatrix);
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        a.setDistanceMatrix(distanceMatrix);
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(List.of(a), List.of(a));
+        writer.put(0, 0, 7L);
+
+        assertThat(distanceMatrix.getLocationToId()).containsOnly(entry(a, (short) 0));
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(7L);
     }
 
     @Test
