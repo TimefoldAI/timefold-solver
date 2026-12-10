@@ -840,6 +840,7 @@ but `Neighbor_` can be either a planning value or a planning entity.
 Distances can be asymmetric: on one-way streets, the trip from A to B can take longer than the trip back.
 Return only the distance from `moved` to `neighbor`.
 Where a move also needs the trip back, the solver calls the meter with the neighbor as the moved item.
+A list change or sub-list change to a neighbor value measures only the trip back, because the move puts the moved item right after the neighbor.
 In those calls, the neighbor must be an instance of `Moved_`.
 Otherwise, solving fails.
 
