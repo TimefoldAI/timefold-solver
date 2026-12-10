@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 public final class SingleDirectionalParentVariableReferenceGraph<Solution_> implements VariableReferenceGraph {
 
     private final Set<VariableMetaModel<?, ?, ?>> monitoredSourceVariableSet;
-    private final VariableUpdaterInfo<Solution_>[] sortedVariableUpdaterInfos;
+    private final DefaultVariableUpdater<Solution_>[] sortedVariableUpdaters;
     // Positions are only consistent when updateChanged is called, not during a move.
     private final ListVariableState<Solution_, Object, Object> listVariableState;
     private final ListVariableDescriptor<Solution_> listVariableDescriptor;
@@ -43,7 +43,7 @@ public final class SingleDirectionalParentVariableReferenceGraph<Solution_> impl
             boolean canTerminateEarly,
             Object[] entities) {
         monitoredEntityClass = sortedDeclarativeShadowVariableDescriptors.getFirst().getEntityDescriptor().getEntityClass();
-        sortedVariableUpdaterInfos = new VariableUpdaterInfo[sortedDeclarativeShadowVariableDescriptors.size()];
+        sortedVariableUpdaters = new DefaultVariableUpdater[sortedDeclarativeShadowVariableDescriptors.size()];
         monitoredSourceVariableSet = new HashSet<>();
         changedEntities = new LinkedIdentityHashSet<>();
         isUpdating = false;
@@ -62,14 +62,14 @@ public final class SingleDirectionalParentVariableReferenceGraph<Solution_> impl
         var updaterIndex = 0;
         for (var variableDescriptor : sortedDeclarativeShadowVariableDescriptors) {
             var variableMetaModel = variableDescriptor.getVariableMetaModel();
-            var variableUpdaterInfo = new VariableUpdaterInfo<>(
+            var variableUpdater = new DefaultVariableUpdater<>(
                     variableMetaModel,
                     updaterIndex,
                     variableDescriptor,
                     entityConsistencyState,
                     variableDescriptor.getMemberAccessor(),
                     variableDescriptor.getCalculator());
-            sortedVariableUpdaterInfos[updaterIndex++] = variableUpdaterInfo;
+            sortedVariableUpdaters[updaterIndex++] = variableUpdater;
 
             for (var source : variableDescriptor.getSources()) {
                 for (var sourceReference : source.variableSourceReferences()) {
@@ -124,7 +124,7 @@ public final class SingleDirectionalParentVariableReferenceGraph<Solution_> impl
         var previousIndex = index;
         while (current != null) {
             var anyChanged = false;
-            for (var updater : sortedVariableUpdaterInfos) {
+            for (var updater : sortedVariableUpdaters) {
                 anyChanged |= updater.updateIfChanged(current, changedVariableNotifier);
             }
             // We cannot look ahead by 1 in the cannot terminate early case;
