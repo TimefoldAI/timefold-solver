@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.OptionalLong;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -19,6 +20,8 @@ import jakarta.inject.Inject;
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.TimefoldRuntimeException;
 import ai.timefold.solver.service.definition.internal.platform.EnvironmentVars;
+import ai.timefold.solver.service.definition.internal.platform.PlatformEnvironment;
+import ai.timefold.solver.service.definition.internal.platform.PodPoolClaimed;
 import ai.timefold.solver.service.worker.impl.SolverWorker;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -29,6 +32,7 @@ import com.sun.management.HotSpotDiagnosticMXBean;
 import com.sun.management.HotSpotDiagnosticMXBean.ThreadDumpFormat;
 
 import io.quarkus.arc.Unremovable;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 
 /**
@@ -58,6 +62,9 @@ public class GcOverheadMonitoring {
 
     private long prevGcTime = 0;
 
+    private ScheduledFuture<?> scheduledHandle;
+    private ScheduledFuture<?> scheduledWatchdogHandle;
+
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "timefold-gc-monitor");
         thread.setPriority(Thread.MAX_PRIORITY);
@@ -86,11 +93,37 @@ public class GcOverheadMonitoring {
     }
 
     public void onStart(@Observes StartupEvent event) {
-        String id = System.getenv(EnvironmentVars.ENV_TIMEFOLD_JOB_ID);
+        start();
+    }
 
-        if (System.getenv(EnvironmentVars.ENV_TIMEFOLD_JOB_ID) != null) {
+    public void onShutdown(@Observes ShutdownEvent event) {
+        cancelExecutorHandles();
+    }
 
-            executor.scheduleAtFixedRate(() -> {
+    private void cancelExecutorHandles() {
+        if (scheduledHandle != null) {
+            scheduledHandle.cancel(true);
+            scheduledHandle = null;
+        }
+        if (scheduledWatchdogHandle != null) {
+            scheduledWatchdogHandle.cancel(true);
+            scheduledWatchdogHandle = null;
+        }
+    }
+
+    public void onPodPoolClaimed(@Observes PodPoolClaimed event) {
+
+        cancelExecutorHandles();
+        start();
+    }
+
+    private void start() {
+        String id = PlatformEnvironment.getOrNull(EnvironmentVars.ENV_TIMEFOLD_JOB_ID);
+
+        if (id != null) {
+            prevGcTime = getTotalGcTime();
+
+            scheduledHandle = executor.scheduleAtFixedRate(() -> {
 
                 long currGcTime = getTotalGcTime();
                 long gcDelta = currGcTime - prevGcTime;
@@ -132,7 +165,7 @@ public class GcOverheadMonitoring {
             return;
         }
         LOGGER.info("Memory watchdog enabled: dumping and failing the run at {}% memory usage", memoryThresholdPct);
-        executor.scheduleAtFixedRate(() -> {
+        scheduledWatchdogHandle = executor.scheduleAtFixedRate(() -> {
             try {
                 checkMemory(id, containerLimitOpt.getAsLong());
             } catch (Throwable e) {

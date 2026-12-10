@@ -18,6 +18,8 @@ public class MapServiceOptions {
 
     public static final String TENANT_ID = "tenantId";
 
+    public static final String ORGANIZATION_ID = "organizationId";
+
     public static final String LOCATION_SET_NAME = "locationSetName";
 
     public static final String MAX_DISTANCE_FROM_ROAD = "maxDistanceFromRoad";
@@ -92,6 +94,13 @@ public class MapServiceOptions {
             return "";
         }
         return TENANT_ID + ":" + tenantId;
+    }
+
+    public static String getOrganizationIdOption(String organizationId) {
+        if (organizationId == null) {
+            return "";
+        }
+        return ORGANIZATION_ID + ":" + organizationId;
     }
 
     public static String getLocationSetNameOption(String locationSetName) {

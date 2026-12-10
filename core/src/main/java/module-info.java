@@ -22,6 +22,7 @@ module ai.timefold.solver.core {
     exports ai.timefold.solver.core.api.score.calculator;
     exports ai.timefold.solver.core.api.solver;
     exports ai.timefold.solver.core.api.solver.change;
+    exports ai.timefold.solver.core.api.solver.evaluator;
     exports ai.timefold.solver.core.api.solver.event;
     exports ai.timefold.solver.core.api.solver.phase;
     exports ai.timefold.solver.core.api.solver.termination;
