@@ -4,6 +4,7 @@ import ai.timefold.solver.core.config.heuristic.selector.SelectorConfig;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionOrder;
 import ai.timefold.solver.core.impl.AbstractFromConfigFactory;
+import ai.timefold.solver.core.impl.heuristic.HeuristicConfigPolicy;
 
 public abstract class AbstractSelectorFactory<Solution_, SelectorConfig_ extends SelectorConfig<SelectorConfig_>>
         extends AbstractFromConfigFactory<Solution_, SelectorConfig_> {
@@ -13,16 +14,24 @@ public abstract class AbstractSelectorFactory<Solution_, SelectorConfig_ extends
     }
 
     /**
-     * A cache fills at the start of a step or phase, before the recorder selects anything to replay.
+     * A cache fills at the start of a step or phase.
+     * A replaying selector under that cache only has a value if its recorder is iterated inside the same cache.
      */
-    public static void validateMimicReplayingNotCached(SelectorConfig<?> config, String mimicSelectorRef,
-            SelectionCacheType minimumCacheType) {
-        if (minimumCacheType.isCached()) {
+    public static void validateMimicReplayingCache(HeuristicConfigPolicy<?> configPolicy, SelectorConfig<?> config,
+            String mimicSelectorRef, Object mimicRecorder, SelectionCacheType minimumCacheType) {
+        if (mimicRecorder == null || minimumCacheType.isNotCached()) {
+            return;
+        }
+        var recorderCacheType = configPolicy.getMimicRecorderCacheType(mimicRecorder);
+        // shortcut: compares cache levels, not cache instances; a recorder and its replay under two different caches
+        // of the same level pass. Track the cache instance if such a configuration needs a fail-fast.
+        if (recorderCacheType != null && recorderCacheType != minimumCacheType) {
             throw new IllegalArgumentException("""
-                    The selectorConfig (%s) with mimicSelectorRef (%s) is under a cached selector (minimumCacheType %s).
-                    A replaying selector cannot be cached, because it only has a value after its recorder selects one.
-                    Maybe remove the cacheType from the selectors above it."""
-                    .formatted(config, mimicSelectorRef, minimumCacheType));
+                    The selectorConfig (%s) with mimicSelectorRef (%s) is under a cached selector (minimumCacheType %s), \
+                    but its recorder is not under the same cache (minimumCacheType %s).
+                    A replaying selector only has a value after its recorder selects one, which happens after the cache fills.
+                    Maybe set the cacheType on a selector that contains both the recorder and the replaying selector."""
+                    .formatted(config, mimicSelectorRef, minimumCacheType, recorderCacheType));
         }
     }
 

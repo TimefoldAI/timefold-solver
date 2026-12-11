@@ -37,8 +37,8 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
             EntitySelector<Solution_> entitySelector, SelectionCacheType minimumCacheType,
             SelectionOrder inheritedSelectionOrder) {
         if (config.getMimicSelectorRef() != null) {
-            AbstractSelectorFactory.validateMimicReplayingNotCached(config, config.getMimicSelectorRef(),
-                    minimumCacheType);
+            AbstractSelectorFactory.validateMimicReplayingCache(configPolicy, config, config.getMimicSelectorRef(),
+                    configPolicy.getSubListMimicRecorder(config.getMimicSelectorRef()), minimumCacheType);
             return buildMimicReplaying(configPolicy);
         }
         if (inheritedSelectionOrder != SelectionOrder.RANDOM) {
@@ -58,7 +58,7 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
         var subListSelector =
                 applyNearbySelection(configPolicy, minimumCacheType, inheritedSelectionOrder, baseSubListSelector);
 
-        subListSelector = applyMimicRecording(configPolicy, subListSelector);
+        subListSelector = applyMimicRecording(configPolicy, minimumCacheType, subListSelector);
 
         return subListSelector;
     }
@@ -84,6 +84,7 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
     }
 
     private SubListSelector<Solution_> applyMimicRecording(HeuristicConfigPolicy<Solution_> configPolicy,
+            SelectionCacheType minimumCacheType,
             SubListSelector<Solution_> subListSelector) {
         var id = config.getId();
         if (id != null) {
@@ -93,6 +94,7 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
             }
             var mimicRecordingSubListSelector = new MimicRecordingSubListSelector<>(subListSelector);
             configPolicy.addSubListMimicRecorder(id, mimicRecordingSubListSelector);
+            configPolicy.addMimicRecorderCacheType(mimicRecordingSubListSelector, minimumCacheType);
             subListSelector = mimicRecordingSubListSelector;
         }
         return subListSelector;

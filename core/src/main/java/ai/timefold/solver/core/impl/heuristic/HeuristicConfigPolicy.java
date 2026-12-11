@@ -2,11 +2,13 @@ package ai.timefold.solver.core.impl.heuristic;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Supplier;
 
+import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.entity.EntitySorterManner;
 import ai.timefold.solver.core.config.heuristic.selector.value.ValueSorterManner;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
@@ -54,6 +56,7 @@ public class HeuristicConfigPolicy<Solution_> {
     private final Map<String, EntityMimicRecorder<Solution_>> entityMimicRecorderMap = new HashMap<>();
     private final Map<String, SubListMimicRecorder<Solution_>> subListMimicRecorderMap = new HashMap<>();
     private final Map<String, ValueMimicRecorder<Solution_>> valueMimicRecorderMap = new HashMap<>();
+    private final Map<Object, SelectionCacheType> mimicRecorderCacheTypeMap = new IdentityHashMap<>();
 
     private HeuristicConfigPolicy(Builder<Solution_> builder) {
         this.previewFeatureSet = builder.previewFeatureSet;
@@ -232,6 +235,21 @@ public class HeuristicConfigPolicy<Solution_> {
                             Maybe specify a variable name for the mimicking selector in situations with multiple variables on the same entity?"""
                             .formatted(EntityMimicRecorder.class.getSimpleName(), EntitySelector.class.getSimpleName(), id));
         }
+    }
+
+    /**
+     * @param mimicRecorder the recorder, as registered with one of the add*MimicRecorder methods
+     * @param minimumCacheType the minimumCacheType that the recorder was built with
+     */
+    public void addMimicRecorderCacheType(Object mimicRecorder, SelectionCacheType minimumCacheType) {
+        mimicRecorderCacheTypeMap.put(mimicRecorder, minimumCacheType);
+    }
+
+    /**
+     * @return null if the recorder was registered without a minimumCacheType
+     */
+    public SelectionCacheType getMimicRecorderCacheType(Object mimicRecorder) {
+        return mimicRecorderCacheTypeMap.get(mimicRecorder);
     }
 
     public EntityMimicRecorder<Solution_> getEntityMimicRecorder(String id) {
