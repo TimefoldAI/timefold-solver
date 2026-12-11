@@ -12,6 +12,20 @@ public abstract class AbstractSelectorFactory<Solution_, SelectorConfig_ extends
         super(selectorConfig);
     }
 
+    /**
+     * A cache fills at the start of a step or phase, before the recorder selects anything to replay.
+     */
+    public static void validateMimicReplayingNotCached(SelectorConfig<?> config, String mimicSelectorRef,
+            SelectionCacheType minimumCacheType) {
+        if (minimumCacheType.isCached()) {
+            throw new IllegalArgumentException("""
+                    The selectorConfig (%s) with mimicSelectorRef (%s) is under a cached selector (minimumCacheType %s).
+                    A replaying selector cannot be cached, because it only has a value after its recorder selects one.
+                    Maybe remove the cacheType from the selectors above it."""
+                    .formatted(config, mimicSelectorRef, minimumCacheType));
+        }
+    }
+
     protected void validateCacheTypeVersusSelectionOrder(SelectionCacheType resolvedCacheType,
             SelectionOrder resolvedSelectionOrder, boolean hasEntityRange) {
         switch (resolvedSelectionOrder) {

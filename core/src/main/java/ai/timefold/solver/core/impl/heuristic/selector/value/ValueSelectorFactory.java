@@ -99,6 +99,7 @@ public class ValueSelectorFactory<Solution_>
         var variableDescriptor = deduceGenuineVariableDescriptor(downcastEntityDescriptor(configPolicy, entityDescriptor),
                 config.getVariableName());
         if (config.getMimicSelectorRef() != null) {
+            validateMimicReplayingNotCached(config, config.getMimicSelectorRef(), minimumCacheType);
             var valueSelector = buildMimicReplaying(configPolicy);
             valueSelector =
                     applyReinitializeVariableFiltering(applyReinitializeVariableFiltering, variableDescriptor, valueSelector);

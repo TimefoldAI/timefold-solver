@@ -26,6 +26,16 @@ import org.junit.jupiter.api.Test;
 class EntitySelectorFactoryTest {
 
     @Test
+    void failFastOnCachedMimicReplaying() {
+        var entitySelectorConfig = new EntitySelectorConfig().withMimicSelectorRef("recorder");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> EntitySelectorFactory.<TestdataSolution> create(entitySelectorConfig)
+                        .buildEntitySelector(buildHeuristicConfigPolicy(), SelectionCacheType.STEP, SelectionOrder.ORIGINAL))
+                .withMessageContaining("mimicSelectorRef (recorder)")
+                .withMessageContaining("cannot be cached");
+    }
+
+    @Test
     void phaseOriginal() {
         EntitySelectorConfig entitySelectorConfig = new EntitySelectorConfig()
                 .withCacheType(SelectionCacheType.PHASE)

@@ -79,6 +79,13 @@ class MimicReplayingEntitySelectorTest {
         verify(childEntitySelector, times(3)).iterator();
     }
 
+    @Test
+    void replayEndsEvenIfRecorderNeverEnds() {
+        var recorder = mock(EntityMimicRecorder.class);
+        when(recorder.isNeverEnding()).thenReturn(true);
+        assertThat(new MimicReplayingEntitySelector(recorder).isNeverEnding()).isFalse();
+    }
+
     private void runOriginalAsserts(MimicRecordingEntitySelector recordingEntitySelector,
             MimicReplayingEntitySelector replayingEntitySelector) {
         Iterator<Object> recordingIterator = recordingEntitySelector.iterator();

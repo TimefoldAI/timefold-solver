@@ -86,6 +86,7 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
             SelectionCacheType minimumCacheType, SelectionOrder inheritedSelectionOrder,
             ValueRangeRecorderId valueRangeRecorderId) {
         if (config.getMimicSelectorRef() != null) {
+            validateMimicReplayingNotCached(config, config.getMimicSelectorRef(), minimumCacheType);
             return buildMimicReplaying(configPolicy);
         }
         var entityDescriptor = deduceEntityDescriptor(configPolicy, config.getEntityClass());

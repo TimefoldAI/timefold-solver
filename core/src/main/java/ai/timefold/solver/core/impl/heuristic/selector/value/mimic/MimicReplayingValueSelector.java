@@ -57,7 +57,8 @@ public class MimicReplayingValueSelector<Solution_>
 
     @Override
     public boolean isNeverEnding() {
-        return valueMimicRecorder.isNeverEnding();
+        // Each replay ends after the current recording.
+        return false;
     }
 
     @Override

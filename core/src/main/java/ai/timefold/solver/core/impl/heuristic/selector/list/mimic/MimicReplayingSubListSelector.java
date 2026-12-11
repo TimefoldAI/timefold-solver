@@ -57,7 +57,8 @@ public class MimicReplayingSubListSelector<Solution_> extends AbstractSelector<S
 
     @Override
     public boolean isNeverEnding() {
-        return subListMimicRecorder.isNeverEnding();
+        // Each replay ends after the current recording.
+        return false;
     }
 
     @Override

@@ -60,7 +60,7 @@ public class MimicReplayingEntitySelector<Solution_>
 
     @Override
     public boolean isNeverEnding() {
-        // A replay contains at most the one entity that was recorded.
+        // Each replay ends after the current recording.
         return false;
     }
 
