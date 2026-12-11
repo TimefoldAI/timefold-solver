@@ -69,16 +69,12 @@ public final class SelectedCountLimitEntitySelector<Solution_>
 
     private List<Object> buildLimitedList() {
         if (randomSelection) {
-            throw new IllegalStateException("The selector (" + this
-                    + ") does not support a ListIterator with randomSelection (" + randomSelection + ").");
+            throw new IllegalStateException("""
+                    The selector (%s) does not support a ListIterator with randomSelection (%s).
+                    Maybe use selectionOrder ORIGINAL.""".formatted(this, randomSelection));
         }
         var limitedList = new ArrayList<Object>();
-        for (Object entity : childEntitySelector) {
-            if (limitedList.size() >= selectedCountLimit) {
-                break;
-            }
-            limitedList.add(entity);
-        }
+        iterator().forEachRemaining(limitedList::add);
         return limitedList;
     }
 

@@ -1,8 +1,6 @@
 package ai.timefold.solver.core.impl.heuristic.selector.entity.mimic;
 
-import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.List;
 import java.util.ListIterator;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -141,20 +139,19 @@ public class MimicReplayingEntitySelector<Solution_>
 
     @Override
     public ListIterator<Object> listIterator() {
-        return buildRecordedList().listIterator();
+        throw createListIteratorException();
     }
 
     @Override
     public ListIterator<Object> listIterator(int index) {
-        return buildRecordedList().listIterator(index);
+        throw createListIteratorException();
     }
 
-    private List<Object> buildRecordedList() {
-        var recordedList = new ArrayList<Object>(1);
-        if (hasRecordingCreated && hasRecording && recordingCreated) {
-            recordedList.add(recording);
-        }
-        return recordedList;
+    private IllegalStateException createListIteratorException() {
+        return new IllegalStateException("""
+                The selector (%s) does not support a ListIterator, because its replay changes with each recording.
+                Maybe set selectionOrder RANDOM on the move selector that uses this replaying selector."""
+                .formatted(this));
     }
 
     @Override

@@ -6,9 +6,12 @@ import static ai.timefold.solver.core.testutil.PlannerAssert.verifyPhaseLifecycl
 import static ai.timefold.solver.core.testutil.PlannerTestUtils.mockSolverScope;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import ai.timefold.solver.core.impl.heuristic.selector.SelectorTestUtils;
 import ai.timefold.solver.core.impl.heuristic.selector.entity.EntitySelector;
@@ -136,6 +139,23 @@ class SelectedCountLimitEntitySelectorTest {
         verifyPhaseLifecycle(childEntitySelector, 1, 2, 5);
         verify(childEntitySelector, times(5)).iterator();
         verify(childEntitySelector, times(5)).getSize();
+    }
+
+    @Test
+    void listIterator() {
+        var e1 = new TestdataEntity("e1");
+        var e2 = new TestdataEntity("e2");
+        var e3 = new TestdataEntity("e3");
+        EntitySelector childEntitySelector = SelectorTestUtils.mockEntitySelector(TestdataEntity.class, e1, e2, e3);
+        EntitySelector entitySelector = new SelectedCountLimitEntitySelector(childEntitySelector, false, 2L);
+        assertThat(entitySelector.listIterator()).toIterable().containsExactly(e1, e2);
+        assertThat(entitySelector.listIterator(1)).toIterable().containsExactly(e2);
+
+        // The limit stops the child before it reads past the limit.
+        var childIterator = spy(List.<Object> of(e1, e2, e3).iterator());
+        when(childEntitySelector.iterator()).thenReturn(childIterator);
+        entitySelector.listIterator();
+        verify(childIterator, times(2)).next();
     }
 
     @Test
