@@ -85,11 +85,12 @@ final class ListVariableStateCarrier<Solution_> {
         var unassignedValueSet = CollectionUtils.newIdentityHashSet(initialUnassignedCount);
 
         if (shouldUnassignElements) {
-            for (var unassignedValue : (Iterable<Object>) scoreDirector.getValueRangeManager().getFromSolution(
-                    sourceVariableDescriptor.getValueRangeDescriptor(),
-                    scoreDirector.getWorkingSolution())::createOriginalIterator) {
-                unassignedValueSet.add(unassignedValue);
-            }
+            // Every element with shadow variables is an entity, and every entity is in an entity collection.
+            scoreDirector.getSolutionDescriptor().visitEntitiesByEntityClass(scoreDirector.getWorkingSolution(),
+                    sourceVariableDescriptor.getElementType(), element -> {
+                        unassignedValueSet.add(element);
+                        return false; // Visit all of them.
+                    });
         }
 
         // Without the position map, nothing else detects an element assigned more than once.

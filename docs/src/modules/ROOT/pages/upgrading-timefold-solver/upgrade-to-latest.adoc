@@ -127,10 +127,10 @@ For example, appending one element to the end of a list is `beforeListVariableCh
 icon:eye[set=far] Assigned planning entities must be in an entity collection
 [%collapsible%open]
 ====
-Every planning entity of a solution must be in a `@PlanningEntityCollectionProperty` or a `@PlanningEntityProperty`.
+Every planning entity of a solution, genuine or shadow, must be in a `@PlanningEntityCollectionProperty` or a `@PlanningEntityProperty`.
 This rule is not new, but the solver did not enforce it for a planning value that is itself a planning entity.
 For example, a solution could hold the visits of a list variable only in a value range.
-The solver never updated the declarative shadow variables of such an entity, and `forEach()` in constraints did not include it.
+The solver never updated the declarative shadow variables of such an entity, and `forEach()` did not include it either.
 The solver, `SolutionManager` and `ConstraintVerifier` now fail fast on such a solution with `IllegalStateException`.
 If this affects you, put the values in an entity collection.
 You can use the same collection as the value range.

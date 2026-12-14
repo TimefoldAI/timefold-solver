@@ -532,6 +532,7 @@ class ListVariableStateNeighborCheckTest {
             listVariableDescriptor.setValue(b, new ArrayList<>(values.subList(SIZE, SIZE + 3)));
             var solution = domain.solutionFactory().apply(new ArrayList<>(List.of(a, b)), values);
             scoreDirector = mock(InnerScoreDirector.class);
+            when(scoreDirector.getSolutionDescriptor()).thenReturn(solutionDescriptor);
             when(scoreDirector.getValueRangeManager()).thenReturn(ValueRangeManager.of(solutionDescriptor, solution));
             when(scoreDirector.getWorkingSolution()).thenReturn(solution);
             state.resetWorkingSolution(scoreDirector);

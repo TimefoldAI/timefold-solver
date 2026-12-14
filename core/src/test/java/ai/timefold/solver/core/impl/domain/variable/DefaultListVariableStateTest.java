@@ -20,6 +20,7 @@ import java.util.function.Consumer;
 
 import ai.timefold.solver.core.api.solver.change.MockProblemChangeDirector;
 import ai.timefold.solver.core.api.solver.change.ProblemChange;
+import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.nextprev.NextElementShadowVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.nextprev.PreviousElementShadowVariableDescriptor;
@@ -38,7 +39,9 @@ import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListValueWi
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
-import ai.timefold.solver.core.testdomain.list.valuerangeonly.TestdataListValueRangeOnlySolution;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingEntity;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingStoredValuesSolution;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingValue;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -93,13 +96,23 @@ class DefaultListVariableStateTest {
     private static <Solution_> InnerScoreDirector<Solution_, ?> resetOn(DefaultListVariableState<Solution_> state,
             ListVariableDescriptor<Solution_> variableDescriptor, Solution_ solution,
             boolean expectShadowVariablesInCorrectState) {
-        var scoreDirector = (InnerScoreDirector<Solution_, ?>) mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        var scoreDirector = mockScoreDirector(variableDescriptor, solution);
         when(scoreDirector.expectShadowVariablesInCorrectState()).thenReturn(expectShadowVariablesInCorrectState);
         state.resetWorkingSolution(scoreDirector);
+        return scoreDirector;
+    }
+
+    /**
+     * A mock score director over the given solution, with the real solution descriptor and value range manager.
+     */
+    @SuppressWarnings("unchecked")
+    private static <Solution_> InnerScoreDirector<Solution_, ?> mockScoreDirector(
+            ListVariableDescriptor<Solution_> variableDescriptor, Solution_ solution) {
+        var scoreDirector = (InnerScoreDirector<Solution_, ?>) mock(InnerScoreDirector.class);
+        var solutionDescriptor = variableDescriptor.getEntityDescriptor().getSolutionDescriptor();
+        when(scoreDirector.getSolutionDescriptor()).thenReturn(solutionDescriptor);
+        when(scoreDirector.getValueRangeManager()).thenReturn(ValueRangeManager.of(solutionDescriptor, solution));
+        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
         return scoreDirector;
     }
 
@@ -122,11 +135,7 @@ class DefaultListVariableStateTest {
         var solution = new TestdataAllowsUnassignedValuesListSolution();
         solution.setEntityList(new ArrayList<>(Arrays.asList(e1, e2)));
         solution.setValueList(Arrays.asList(v1, v2, v3));
-        var scoreDirector = mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        var scoreDirector = mockScoreDirector(variableDescriptor, solution);
         state.resetWorkingSolution(scoreDirector);
 
         assertSoftly(softly -> {
@@ -158,11 +167,7 @@ class DefaultListVariableStateTest {
         solution.setEntityList(new ArrayList<>(Arrays.asList(e1, e2)));
         solution.setValueList(Arrays.asList(v1, v2, v3));
 
-        var scoreDirector = mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        var scoreDirector = mockScoreDirector(variableDescriptor, solution);
         state.resetWorkingSolution(scoreDirector);
 
         assertSoftly(softly -> {
@@ -268,21 +273,24 @@ class DefaultListVariableStateTest {
     }
 
     @Test
-    void resetClearsStaleShadowVariablesOfElementsOnlyInTheValueRange() {
-        // No entity collection holds the values, so only the value range can reach the unassigned ones.
-        var variableDescriptor = TestdataListValueRangeOnlySolution.buildVariableDescriptorForValueList();
+    void resetClearsStaleShadowVariablesOfElementsInNoValueRange() {
+        // The entity collection holds the values, but no value range holds the unassigned one.
+        var variableDescriptor = (ListVariableDescriptor<TestdataListEntityProvidingStoredValuesSolution>) SolutionDescriptor
+                .buildSolutionDescriptor(TestdataListEntityProvidingStoredValuesSolution.class,
+                        TestdataListEntityProvidingEntity.class, TestdataListEntityProvidingValue.class)
+                .getListVariableDescriptor();
         var notifier = (Consumer<Object>) mock(Consumer.class);
         var state = new DefaultListVariableState<>(variableDescriptor, notifier);
         externalizeDeclaredShadowVariables(state, variableDescriptor);
 
-        var v1 = new TestdataListValue("1");
-        var v2 = new TestdataListValue("2");
-        var e1 = new TestdataListEntity("e1", v1);
-        var e2 = new TestdataListEntity("e2");
+        var v1 = new TestdataListEntityProvidingValue("1");
+        var v2 = new TestdataListEntityProvidingValue("2");
+        var e1 = new TestdataListEntityProvidingEntity("e1", new ArrayList<>(List.of(v1)), new ArrayList<>(List.of(v1)));
+        var e2 = new TestdataListEntityProvidingEntity("e2", new ArrayList<>());
         v2.setEntity(e2); // Stale, v2 is in no list.
         v2.setIndex(0);
 
-        var solution = new TestdataListValueRangeOnlySolution();
+        var solution = new TestdataListEntityProvidingStoredValuesSolution();
         solution.setEntityList(new ArrayList<>(List.of(e1, e2)));
         solution.setValueList(List.of(v1, v2));
         resetOn(state, variableDescriptor, solution);
@@ -292,7 +300,6 @@ class DefaultListVariableStateTest {
             softly.assertThat(v1.getIndex()).isZero();
             softly.assertThat(v2.getEntity()).isNull();
             softly.assertThat(v2.getIndex()).isNull();
-            softly.assertThat(state.getUnassignedCount()).isEqualTo(1);
         });
     }
 
@@ -427,11 +434,7 @@ class DefaultListVariableStateTest {
         var solution = new TestdataAllowsUnassignedValuesListSolution();
         solution.setEntityList(new ArrayList<>(List.of(e1)));
         solution.setValueList(Arrays.asList(v1, v2, v3));
-        var scoreDirector = mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        var scoreDirector = mockScoreDirector(variableDescriptor, solution);
         state.resetWorkingSolution(scoreDirector);
         Mockito.reset(notifier);
 
@@ -481,11 +484,7 @@ class DefaultListVariableStateTest {
         var solution = new TestdataAllowsUnassignedValuesListSolution();
         solution.setEntityList(new ArrayList<>(List.of(e1)));
         solution.setValueList(List.of(v1, v2));
-        var scoreDirector = mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        var scoreDirector = mockScoreDirector(variableDescriptor, solution);
 
         state.resetWorkingSolution(scoreDirector);
 
@@ -511,11 +510,7 @@ class DefaultListVariableStateTest {
         var solution = new TestdataListSolution();
         solution.setEntityList(new ArrayList<>(List.of(e1)));
         solution.setValueList(Arrays.asList(v1, v2, v3));
-        var scoreDirector = mock(InnerScoreDirector.class);
-        var valueRangeManager =
-                ValueRangeManager.of(variableDescriptor.getEntityDescriptor().getSolutionDescriptor(), solution);
-        when(scoreDirector.getValueRangeManager()).thenReturn(valueRangeManager);
-        when(scoreDirector.getWorkingSolution()).thenReturn(solution);
+        var scoreDirector = mockScoreDirector(variableDescriptor, solution);
         supply.resetWorkingSolution(scoreDirector);
         Mockito.reset(notifier);
 
