@@ -54,7 +54,6 @@ final class SolutionValidator<Solution_> {
     // Filled by the entity pass of the latest working solution, emptied when checked.
     private @Nullable Set<Object> seenEntitySet;
     private @Nullable Map<Object, AssignedEntityValue> assignedEntityValueMap;
-    private @Nullable Map<Object, String> entityRangeEntityValueMap;
 
     /**
      * @param assertValueRange whether setting a solution checks that every assigned planning value is in its value range
@@ -122,7 +121,6 @@ final class SolutionValidator<Solution_> {
         if (validateEntityTracking && (!entityValuedBasicVariableDescriptorList.isEmpty() || isListVariableEntityValued)) {
             seenEntitySet = CollectionUtils.newIdentityHashSet(0);
             assignedEntityValueMap = new IdentityHashMap<>();
-            entityRangeEntityValueMap = new IdentityHashMap<>();
             entityValidator = entityValidator.andThen(this::collectEntityAndAssignedEntityValues);
         }
         if (!assertValueRange) {
@@ -140,16 +138,6 @@ final class SolutionValidator<Solution_> {
         for (var variableDescriptor : entityDescriptor.getBasicVariableDescriptorList()) {
             if (entityValuedBasicVariableDescriptorList.contains(variableDescriptor)) {
                 collectAssignedEntityValue(entity, variableDescriptor.getVariableName(), variableDescriptor.getValue(entity));
-                if (!variableDescriptor.canExtractValueRangeFromSolution()) {
-                    var valueRange = scoreDirector.getValueRangeManager()
-                            .getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity, null);
-                    for (var value : (Iterable<Object>) valueRange::createOriginalIterator) {
-                        if (isEntity(value)) {
-                            Objects.requireNonNull(entityRangeEntityValueMap).putIfAbsent(value,
-                                    variableDescriptor.getVariableName());
-                        }
-                    }
-                }
             }
         }
         if (isListVariableEntityValued && Objects.requireNonNull(listVariableDescriptor).getEntityDescriptor()
@@ -196,38 +184,27 @@ final class SolutionValidator<Solution_> {
                 validateValueRangeEntitiesArePresent(listDescriptor.getVariableName(),
                         scoreDirector.getValueRangeManager().getFromSolution(listDescriptor.getValueRangeDescriptor()));
             }
+            // The value range from the solution is the union of all entity value ranges, if the range comes from entities.
             for (var variableDescriptor : entityValuedBasicVariableDescriptorList) {
-                if (variableDescriptor.canExtractValueRangeFromSolution()) {
-                    validateValueRangeEntitiesArePresent(variableDescriptor.getVariableName(),
-                            scoreDirector.getValueRangeManager().getFromSolution(variableDescriptor.getValueRangeDescriptor()));
-                }
-            }
-            for (var entry : Objects.requireNonNull(entityRangeEntityValueMap).entrySet()) {
-                failIfValueRangeEntityIsMissing(entry.getValue(), entry.getKey());
+                validateValueRangeEntitiesArePresent(variableDescriptor.getVariableName(),
+                        scoreDirector.getValueRangeManager().getFromSolution(variableDescriptor.getValueRangeDescriptor()));
             }
         } finally {
             seenEntitySet = null;
             assignedEntityValueMap = null;
-            entityRangeEntityValueMap = null;
         }
     }
 
     @SuppressWarnings("unchecked")
     private void validateValueRangeEntitiesArePresent(String variableName, ValueRange<?> valueRange) {
         for (var value : (Iterable<Object>) ((ValueRange<Object>) valueRange)::createOriginalIterator) {
-            if (isEntity(value)) {
-                failIfValueRangeEntityIsMissing(variableName, value);
+            if (isEntity(value) && !Objects.requireNonNull(seenEntitySet).contains(value)) {
+                throw new IllegalStateException("""
+                        The value (%s) in the value range of the planning variable (%s) is a planning entity, \
+                        but it is not in the solution's entity collections.
+                        Maybe add it to a @%s of the solution?"""
+                        .formatted(value, variableName, PlanningEntityCollectionProperty.class.getSimpleName()));
             }
-        }
-    }
-
-    private void failIfValueRangeEntityIsMissing(String variableName, Object value) {
-        if (!Objects.requireNonNull(seenEntitySet).contains(value)) {
-            throw new IllegalStateException("""
-                    The value (%s) in the value range of the planning variable (%s) is a planning entity, \
-                    but it is not in the solution's entity collections.
-                    Maybe add it to a @%s of the solution?"""
-                    .formatted(value, variableName, PlanningEntityCollectionProperty.class.getSimpleName()));
         }
     }
 
