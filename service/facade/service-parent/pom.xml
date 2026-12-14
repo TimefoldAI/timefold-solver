@@ -111,7 +111,7 @@
     <version.openapi-diff.plugin>2.1.7</version.openapi-diff.plugin>
     <version.openapi-generator.plugin>7.28.0</version.openapi-generator.plugin>
     <version.spotless.plugin>3.12.0</version.spotless.plugin>
-    <version.surefire.plugin>3.6.1</version.surefire.plugin>
+    <version.surefire.plugin>3.7.0</version.surefire.plugin>
 
     <!-- ************************************************************************ -->
     <!-- Plugins Configuration -->
