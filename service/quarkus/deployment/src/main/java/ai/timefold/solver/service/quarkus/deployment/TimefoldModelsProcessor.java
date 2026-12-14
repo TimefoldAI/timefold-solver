@@ -1,19 +1,17 @@
 package ai.timefold.solver.service.quarkus.deployment;
 
-import static ai.timefold.solver.service.quarkus.deployment.util.ProcessorUtils.excludeType;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningScore;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.stream.ConstraintMetaModel;
 import ai.timefold.solver.quarkus.deployment.api.ConstraintMetaModelBuildItem;
-import ai.timefold.solver.service.definition.api.AbstractSimpleModel;
 import ai.timefold.solver.service.definition.api.SolverModel;
 import ai.timefold.solver.service.definition.api.dto.dataset.ModelConfigOverrides;
 import ai.timefold.solver.service.definition.api.dto.dataset.ModelInput;
@@ -33,16 +31,19 @@ import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.Type;
+import org.objectweb.asm.ClassVisitor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.IndexDependencyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyIgnoreWarningBuildItem;
+import io.quarkus.gizmo.Gizmo;
 
 class TimefoldModelsProcessor {
     private static final Logger LOGGER = LoggerFactory.getLogger(TimefoldModelsProcessor.class);
@@ -69,8 +70,6 @@ class TimefoldModelsProcessor {
 
     private static final DotName ABSTRACT_ISSUE = DotName.createSimple(AbstractIssue.class.getName());
 
-    private static final DotName ABSTRACT_SIMPLE_MODEL = DotName.createSimple(AbstractSimpleModel.class.getName());
-
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
@@ -82,11 +81,30 @@ class TimefoldModelsProcessor {
             BuildProducer<ModelComponentsBuildItem> modelComponentsProducer) {
 
         ClassInfo solverModel = ProcessorUtils.findRequiredLastInHierarchyType(SOLVER_MODEL,
-                excludeType(combinedIndex.getIndex()::getAllKnownImplementations, ABSTRACT_SIMPLE_MODEL));
-        ClassInfo modelInput = ProcessorUtils.findRequiredLastInHierarchyType(MODEL_INPUT,
-                excludeType(combinedIndex.getIndex()::getAllKnownImplementations, ABSTRACT_SIMPLE_MODEL));
-        ClassInfo modelOutput = ProcessorUtils.findRequiredLastInHierarchyType(MODEL_OUTPUT,
-                excludeType(combinedIndex.getIndex()::getAllKnownImplementations, ABSTRACT_SIMPLE_MODEL));
+                combinedIndex.getIndex()::getAllKnownImplementations);
+        var modelInputDetected = ProcessorUtils.findLastInHierarchyType(MODEL_INPUT,
+                combinedIndex.getIndex()::getAllKnownImplementations);
+        var modelOutputDetected = ProcessorUtils.findLastInHierarchyType(MODEL_OUTPUT,
+                combinedIndex.getIndex()::getAllKnownImplementations);
+
+        ClassInfo modelInput;
+        ClassInfo modelOutput;
+        if (modelInputDetected.isEmpty() && modelOutputDetected.isEmpty()) { // Assume the solver model is also the input and output
+            modelInput = solverModel;
+            modelOutput = solverModel;
+        } else {
+            if (modelInputDetected.isEmpty()) {
+                throw new IllegalStateException(missingModelInputOrOutputMessage(MODEL_INPUT, MODEL_OUTPUT,
+                        modelOutputDetected.get(), solverModel));
+            }
+            if (modelOutputDetected.isEmpty()) {
+                throw new IllegalStateException(missingModelInputOrOutputMessage(MODEL_OUTPUT, MODEL_INPUT,
+                        modelInputDetected.get(), solverModel));
+            }
+            modelInput = modelInputDetected.get();
+            modelOutput = modelOutputDetected.get();
+        }
+
         ClassInfo modelConfig = ProcessorUtils.findLastInHierarchyType(MODEL_CONFIG_OVERRIDES, combinedIndex.getIndex());
         ClassInfo modelInputMetrics = ProcessorUtils.findLastInHierarchyType(MODEL_INPUT_METRICS, combinedIndex.getIndex());
         ClassInfo modelOutputMetrics = ProcessorUtils.findLastInHierarchyType(MODEL_OUTPUT_METRICS, combinedIndex.getIndex());
@@ -119,6 +137,88 @@ class TimefoldModelsProcessor {
                         constraintMetaModel);
         LOGGER.debug("Detected model components: {}", modelComponentsBuildItem);
         modelComponentsProducer.produce(modelComponentsBuildItem);
+    }
+
+    private static String missingModelInputOrOutputMessage(DotName missingType, DotName presentType,
+            ClassInfo presentImplementor, ClassInfo solverModel) {
+        return """
+                There is no implementor of %s, but the class (%s) implements %s.
+                Maybe implement %s too, or implement neither of them to use the solver model (%s) as both the model input and the model output."""
+                .formatted(missingType.withoutPackagePrefix(), presentImplementor.name(), presentType.withoutPackagePrefix(),
+                        missingType.withoutPackagePrefix(), solverModel.name());
+    }
+
+    /**
+     * When the solver model is also the model input and the model output,
+     * adds {@link ModelInput} and {@link ModelOutput} to the interfaces of the solver model class.
+     * <p>
+     * The generic service types bound their type parameters to {@link ModelInput} and {@link ModelOutput}.
+     * Type erasure makes these bounds the runtime types of the constructor and method parameters,
+     * so the solver model class must implement both interfaces at runtime.
+     */
+    @BuildStep
+    void addModelInputAndOutputInterfacesToSolverModel(ModelComponentsBuildItem modelComponentsBuildItem,
+            BuildProducer<BytecodeTransformerBuildItem> bytecodeTransformerProducer) {
+        var solverModel = modelComponentsBuildItem.getSolverModel();
+        if (!solverModel.equals(modelComponentsBuildItem.getModelInput())
+                || !solverModel.equals(modelComponentsBuildItem.getModelOutput())) {
+            return;
+        }
+
+        // Check if the class implementing the SolverModel already implements some of the target interfaces.
+        var implementsModelInput = false;
+        var implementsModelOutput = false;
+        for (var interfaceName : solverModel.interfaceNames()) {
+            if (interfaceName.equals(MODEL_INPUT)) {
+                implementsModelInput = true;
+            }
+            if (interfaceName.equals(MODEL_OUTPUT)) {
+                implementsModelOutput = true;
+            }
+        }
+
+        if (implementsModelInput && implementsModelOutput) {
+            return; // Nothing more to do.
+        }
+
+        if (implementsModelInput && !implementsModelOutput || implementsModelOutput && !implementsModelInput) {
+            throw new IllegalStateException("""
+                    The %s implementing class (%s) must either implement both %s and %s or none of them."""
+                    .formatted(SOLVER_MODEL, solverModel.name().withoutPackagePrefix(),
+                            MODEL_INPUT.withoutPackagePrefix(), MODEL_OUTPUT.withoutPackagePrefix()));
+        }
+
+        var missingInterfaces = Stream.of(MODEL_INPUT, MODEL_OUTPUT)
+                .map(interfaceName -> interfaceName.toString().replace('.', '/'))
+                .toList();
+        LOGGER.debug("Adding interfaces ({}) to the solver model ({}).", missingInterfaces, solverModel.name());
+        bytecodeTransformerProducer.produce(new BytecodeTransformerBuildItem.Builder()
+                .setClassToTransform(solverModel.name().toString())
+                .setVisitorFunction((className, classVisitor) -> new AddInterfacesClassVisitor(classVisitor, missingInterfaces))
+                .build());
+    }
+
+    private static final class AddInterfacesClassVisitor extends ClassVisitor {
+
+        private final List<String> addedInterfaces;
+
+        private AddInterfacesClassVisitor(ClassVisitor classVisitor, List<String> addedInterfaces) {
+            super(Gizmo.ASM_API_VERSION, classVisitor);
+            this.addedInterfaces = addedInterfaces;
+        }
+
+        @Override
+        public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
+            var newInterfaces = Stream.concat(Stream.of(interfaces), addedInterfaces.stream())
+                    .distinct()
+                    .toArray(String[]::new);
+            // A generic class lists its interfaces in the signature too; keep both lists consistent.
+            var newSignature = signature == null ? null
+                    : signature + addedInterfaces.stream()
+                            .map(interfaceName -> "L" + interfaceName + ";")
+                            .collect(Collectors.joining());
+            super.visit(version, access, name, newSignature, superName, newInterfaces);
+        }
     }
 
     private ClassInfo detectValidationIssueSuperType(IndexView indexView) {
@@ -191,21 +291,17 @@ class TimefoldModelsProcessor {
     }
 
     private Optional<Type> lookupScoreClass(CombinedIndexBuildItem combinedIndex) {
-        Collection<AnnotationInstance> planningSolutions = combinedIndex.getIndex().getAnnotations(PlanningSolution.class)
-                .stream().filter(planningSolution -> !planningSolution.target().asClass().name()
-                        .equals(ABSTRACT_SIMPLE_MODEL))
-                .toList();
+        Collection<AnnotationInstance> planningSolutions = combinedIndex.getIndex().getAnnotations(PlanningSolution.class);
 
         if (planningSolutions.isEmpty()) {
-            // if no planning solutions found, use AbstractSimpleModel's score
-            return abstractSimpleModelScoreType(combinedIndex);
+            return Optional.empty();
         }
         if (planningSolutions.size() == 1) {
             // look up for planning score class used within planning solution
             ClassInfo planningSolution = planningSolutions.iterator().next().target().asClass();
             return detectScoreClass(combinedIndex, planningSolution);
         } else {
-            // more than 1 planning solutions found other than AbstractSimpleModel
+            // more than 1 planning solutions found
             List<Type> planningScoreTypes =
                     planningSolutions.stream().map(planningSolution -> detectScoreClass(combinedIndex,
                             planningSolution.target().asClass())).filter(Optional::isPresent).map(Optional::get)
@@ -221,11 +317,6 @@ class TimefoldModelsProcessor {
 
             return planningScoreTypes.stream().findFirst();
         }
-    }
-
-    private Optional<Type> abstractSimpleModelScoreType(CombinedIndexBuildItem combinedIndex) {
-        ClassInfo simpleModelClass = combinedIndex.getIndex().getClassByName(ABSTRACT_SIMPLE_MODEL);
-        return detectScoreClass(combinedIndex, simpleModelClass);
     }
 
     private Optional<Type> detectScoreClass(CombinedIndexBuildItem combinedIndex, ClassInfo planningSolution) {
