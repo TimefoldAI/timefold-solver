@@ -86,8 +86,6 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
             SelectionCacheType minimumCacheType, SelectionOrder inheritedSelectionOrder,
             ValueRangeRecorderId valueRangeRecorderId) {
         if (config.getMimicSelectorRef() != null) {
-            validateMimicReplayingCache(configPolicy, config, config.getMimicSelectorRef(),
-                    configPolicy.getEntityMimicRecorder(config.getMimicSelectorRef()), minimumCacheType);
             return buildMimicReplaying(configPolicy);
         }
         var entityDescriptor = deduceEntityDescriptor(configPolicy, config.getEntityClass());
@@ -107,7 +105,6 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
         // baseEntitySelector and lower should be SelectionOrder.ORIGINAL if they are going to get cached completely
         var baseRandomSelection = determineBaseRandomSelection(entityDescriptor, resolvedCacheType, resolvedSelectionOrder);
         var baseSelectionCacheType = SelectionCacheType.max(minimumCacheType, resolvedCacheType);
-        var enclosingCacheScope = configPolicy.enterCacheScope(resolvedCacheType.compareTo(minimumCacheType) > 0);
         var entitySelector = buildBaseEntitySelector(entityDescriptor, baseSelectionCacheType,
                 baseRandomSelection);
         var instanceCache = configPolicy.getClassInstanceCache();
@@ -134,7 +131,6 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
         entitySelector = applyShuffling(resolvedCacheType, resolvedSelectionOrder, entitySelector);
         entitySelector = applyCaching(resolvedCacheType, resolvedSelectionOrder, entitySelector);
         entitySelector = applySelectedLimit(resolvedSelectionOrder, entitySelector);
-        configPolicy.restoreCacheScope(enclosingCacheScope);
         entitySelector = applyMimicRecording(configPolicy, entitySelector);
         return entitySelector;
     }
@@ -431,7 +427,6 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
             }
             var mimicRecordingEntitySelector = new MimicRecordingEntitySelector<>(entitySelector);
             configPolicy.addEntityMimicRecorder(id, mimicRecordingEntitySelector);
-            configPolicy.addMimicRecorderCacheScope(mimicRecordingEntitySelector);
             entitySelector = mimicRecordingEntitySelector;
         }
         return entitySelector;

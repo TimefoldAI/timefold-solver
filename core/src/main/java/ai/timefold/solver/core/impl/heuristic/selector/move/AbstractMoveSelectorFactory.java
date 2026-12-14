@@ -63,7 +63,6 @@ public abstract class AbstractMoveSelectorFactory<Solution_, MoveSelectorConfig_
 
         boolean randomMoveSelection = determineBaseRandomSelection(resolvedCacheType, resolvedSelectionOrder);
         SelectionCacheType selectionCacheType = SelectionCacheType.max(minimumCacheType, resolvedCacheType);
-        var enclosingCacheScope = configPolicy.enterCacheScope(resolvedCacheType.compareTo(minimumCacheType) > 0);
         MoveSelector<Solution_> moveSelector = buildBaseMoveSelector(configPolicy, selectionCacheType, randomMoveSelection);
         validateResolvedCacheType(resolvedCacheType, moveSelector);
 
@@ -73,7 +72,6 @@ public abstract class AbstractMoveSelectorFactory<Solution_, MoveSelectorConfig_
         moveSelector = applyShuffling(resolvedCacheType, resolvedSelectionOrder, moveSelector);
         moveSelector = applyCaching(resolvedCacheType, resolvedSelectionOrder, moveSelector);
         moveSelector = applySelectedLimit(moveSelector);
-        configPolicy.restoreCacheScope(enclosingCacheScope);
         return moveSelector;
     }
 

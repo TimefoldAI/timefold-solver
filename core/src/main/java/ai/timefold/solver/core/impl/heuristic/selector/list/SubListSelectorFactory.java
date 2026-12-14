@@ -11,7 +11,6 @@ import ai.timefold.solver.core.enterprise.TimefoldSolverEnterpriseService;
 import ai.timefold.solver.core.impl.AbstractFromConfigFactory;
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.heuristic.HeuristicConfigPolicy;
-import ai.timefold.solver.core.impl.heuristic.selector.AbstractSelectorFactory;
 import ai.timefold.solver.core.impl.heuristic.selector.entity.EntitySelector;
 import ai.timefold.solver.core.impl.heuristic.selector.list.mimic.MimicRecordingSubListSelector;
 import ai.timefold.solver.core.impl.heuristic.selector.list.mimic.MimicReplayingSubListSelector;
@@ -37,8 +36,6 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
             EntitySelector<Solution_> entitySelector, SelectionCacheType minimumCacheType,
             SelectionOrder inheritedSelectionOrder) {
         if (config.getMimicSelectorRef() != null) {
-            AbstractSelectorFactory.validateMimicReplayingCache(configPolicy, config, config.getMimicSelectorRef(),
-                    configPolicy.getSubListMimicRecorder(config.getMimicSelectorRef()), minimumCacheType);
             return buildMimicReplaying(configPolicy);
         }
         if (inheritedSelectionOrder != SelectionOrder.RANDOM) {
@@ -93,7 +90,6 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
             }
             var mimicRecordingSubListSelector = new MimicRecordingSubListSelector<>(subListSelector);
             configPolicy.addSubListMimicRecorder(id, mimicRecordingSubListSelector);
-            configPolicy.addMimicRecorderCacheScope(mimicRecordingSubListSelector);
             subListSelector = mimicRecordingSubListSelector;
         }
         return subListSelector;

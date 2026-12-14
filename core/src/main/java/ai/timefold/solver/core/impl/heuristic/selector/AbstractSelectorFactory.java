@@ -4,30 +4,12 @@ import ai.timefold.solver.core.config.heuristic.selector.SelectorConfig;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.common.SelectionOrder;
 import ai.timefold.solver.core.impl.AbstractFromConfigFactory;
-import ai.timefold.solver.core.impl.heuristic.HeuristicConfigPolicy;
 
 public abstract class AbstractSelectorFactory<Solution_, SelectorConfig_ extends SelectorConfig<SelectorConfig_>>
         extends AbstractFromConfigFactory<Solution_, SelectorConfig_> {
 
     protected AbstractSelectorFactory(SelectorConfig_ selectorConfig) {
         super(selectorConfig);
-    }
-
-    /**
-     * A cache fills at the start of a step or phase.
-     * A replaying selector under that cache only has a value if its recorder is iterated inside the same cache.
-     */
-    public static void validateMimicReplayingCache(HeuristicConfigPolicy<?> configPolicy, SelectorConfig<?> config,
-            String mimicSelectorRef, Object mimicRecorder, SelectionCacheType minimumCacheType) {
-        if (mimicRecorder == null || minimumCacheType.isNotCached() || configPolicy.isInCurrentCacheScope(mimicRecorder)) {
-            return;
-        }
-        throw new IllegalArgumentException("""
-                The selectorConfig (%s) with mimicSelectorRef (%s) is under a cached selector (minimumCacheType %s), \
-                but its recorder is not under the same cached selector.
-                A replaying selector only has a value after its recorder selects one, which happens after the cache fills.
-                Maybe set the cacheType on a selector that contains both the recorder and the replaying selector."""
-                .formatted(config, mimicSelectorRef, minimumCacheType));
     }
 
     protected void validateCacheTypeVersusSelectionOrder(SelectionCacheType resolvedCacheType,

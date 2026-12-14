@@ -54,13 +54,6 @@ public class PillarSelectorFactory<Solution_>
                     + ") must not be higher than " + SelectionCacheType.STEP
                     + " because the pillars change every step.");
         }
-        if (config.getEntitySelectorConfig() != null && config.getEntitySelectorConfig().getMimicSelectorRef() != null) {
-            throw new IllegalArgumentException("""
-                    The pillarSelectorConfig (%s) has an entitySelectorConfig with mimicSelectorRef (%s).
-                    A pillar selector caches its entities when each step starts, before the recorder selects one.
-                    Maybe remove the mimicSelectorRef.""".formatted(config,
-                    config.getEntitySelectorConfig().getMimicSelectorRef()));
-        }
         boolean subPillarEnabled = subPillarType != SubPillarType.NONE;
         // EntitySelector uses SelectionOrder.ORIGINAL because a DefaultPillarSelector STEP caches the values
         EntitySelectorConfig entitySelectorConfig =

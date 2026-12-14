@@ -99,8 +99,6 @@ public class ValueSelectorFactory<Solution_>
         var variableDescriptor = deduceGenuineVariableDescriptor(downcastEntityDescriptor(configPolicy, entityDescriptor),
                 config.getVariableName());
         if (config.getMimicSelectorRef() != null) {
-            validateMimicReplayingCache(configPolicy, config, config.getMimicSelectorRef(),
-                    configPolicy.getValueMimicRecorder(config.getMimicSelectorRef()), minimumCacheType);
             var valueSelector = buildMimicReplaying(configPolicy);
             valueSelector =
                     applyReinitializeVariableFiltering(applyReinitializeVariableFiltering, variableDescriptor, valueSelector);
@@ -123,7 +121,6 @@ public class ValueSelectorFactory<Solution_>
         var randomSelection = determineBaseRandomSelection(resolvedCacheType, resolvedSelectionOrder);
         var instanceCache = configPolicy.getClassInstanceCache();
         var sorter = determineSorter(variableDescriptor, resolvedSelectionOrder, instanceCache);
-        var enclosingCacheScope = configPolicy.enterCacheScope(resolvedCacheType.compareTo(minimumCacheType) > 0);
         var valueSelector = buildBaseValueSelector(variableDescriptor, sorter,
                 SelectionCacheType.max(minimumCacheType, resolvedCacheType), randomSelection);
         if (nearbySelectionConfig != null) {
@@ -145,7 +142,6 @@ public class ValueSelectorFactory<Solution_>
         valueSelector = applyCaching(resolvedCacheType, resolvedSelectionOrder, valueSelector);
         valueSelector = applySelectedLimit(valueSelector);
         valueSelector = applyListValueFiltering(configPolicy, listValueFilteringType, variableDescriptor, valueSelector);
-        configPolicy.restoreCacheScope(enclosingCacheScope);
         valueSelector = applyMimicRecording(configPolicy, valueSelector);
         valueSelector =
                 applyReinitializeVariableFiltering(applyReinitializeVariableFiltering, variableDescriptor, valueSelector);
@@ -450,7 +446,6 @@ public class ValueSelectorFactory<Solution_>
             var mimicRecordingValueSelector =
                     new MimicRecordingValueSelector<>((IterableValueSelector<Solution_>) valueSelector);
             configPolicy.addValueMimicRecorder(id, mimicRecordingValueSelector);
-            configPolicy.addMimicRecorderCacheScope(mimicRecordingValueSelector);
             valueSelector = mimicRecordingValueSelector;
         }
         return valueSelector;
