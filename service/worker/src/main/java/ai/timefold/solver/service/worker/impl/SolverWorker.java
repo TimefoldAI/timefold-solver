@@ -406,10 +406,12 @@ public class SolverWorker {
 
             postProcessOutput(id, modelOutput, solverModel);
 
+            var problemSizeStatistics = solutionManager.computeProblemSizeStatistics(solverModel);
+
             sendEvent(datasetOutputsComputedEmitter,
                     new DatasetComputedEvent(metadata, solverModel, planName(), tenantName(), solveRequested,
                             mapEnrichmentContext.getResolvedMapLocation(), configuredCores(configuration),
-                            configuredMemory(configuration)));
+                            configuredMemory(configuration), problemSizeStatistics));
         } catch (Throwable e) {
             notifyOnFailure(id, e);
         }

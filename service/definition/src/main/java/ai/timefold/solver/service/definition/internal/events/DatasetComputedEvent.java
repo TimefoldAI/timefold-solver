@@ -1,5 +1,6 @@
 package ai.timefold.solver.service.definition.internal.events;
 
+import ai.timefold.solver.core.api.solver.ProblemSizeStatistics;
 import ai.timefold.solver.service.definition.api.SolverModel;
 import ai.timefold.solver.service.definition.api.dto.dataset.Metadata;
 
@@ -31,13 +32,20 @@ public final class DatasetComputedEvent extends SolverWorkerEvent {
 
     private final Integer configuredMemory;
 
+    /**
+     * {@link ProblemSizeStatistics} of the dataset that was computed.
+     */
+    private final ProblemSizeStatistics problemSizeStatistics;
+
     public DatasetComputedEvent(Metadata metadata, SolverModel solverModel, String planName, String tenantName,
-            boolean solveRequested, String resolvedMapLocation, Integer configuredCores, Integer configuredMemory) {
+            boolean solveRequested, String resolvedMapLocation, Integer configuredCores,
+            Integer configuredMemory, ProblemSizeStatistics problemSizeStatistics) {
         super(metadata, solverModel, null, planName, tenantName, null);
         this.solveRequested = solveRequested;
         this.resolvedMapLocation = resolvedMapLocation;
         this.configuredCores = configuredCores;
         this.configuredMemory = configuredMemory;
+        this.problemSizeStatistics = problemSizeStatistics;
     }
 
     public boolean isSolveRequested() {
@@ -54,5 +62,9 @@ public final class DatasetComputedEvent extends SolverWorkerEvent {
 
     public Integer getConfiguredMemory() {
         return configuredMemory;
+    }
+
+    public ProblemSizeStatistics getProblemSizeStatistics() {
+        return problemSizeStatistics;
     }
 }
