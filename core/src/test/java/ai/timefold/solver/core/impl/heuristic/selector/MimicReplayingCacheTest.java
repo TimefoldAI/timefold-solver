@@ -1,9 +1,7 @@
 package ai.timefold.solver.core.impl.heuristic.selector;
 
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
-import java.time.Duration;
 import java.util.List;
 
 import ai.timefold.solver.core.api.solver.SolverFactory;
@@ -31,10 +29,12 @@ import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProv
 import ai.timefold.solver.core.testutil.PlannerTestUtils;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 /**
  * A mimic replay works under a cache only if its recorder is iterated inside that cache.
  */
+@Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class MimicReplayingCacheTest {
 
     private static LocalSearchPhaseConfig localSearch(MoveSelectorConfig<?> moveSelectorConfig) {
@@ -46,10 +46,6 @@ class MimicReplayingCacheTest {
     private static SolverConfig basicConfig(MoveSelectorConfig<?> moveSelectorConfig) {
         return PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
                 .withPhases(new ConstructionHeuristicPhaseConfig(), localSearch(moveSelectorConfig));
-    }
-
-    private static <Solution_> void assertSolves(SolverConfig solverConfig, Solution_ problem) {
-        assertTimeoutPreemptively(Duration.ofSeconds(30), () -> PlannerTestUtils.solve(solverConfig, problem));
     }
 
     private static void assertFailsAtBuild(SolverConfig solverConfig) {
@@ -77,7 +73,7 @@ class MimicReplayingCacheTest {
                 null)
                 .withCacheType(SelectionCacheType.STEP)
                 .withSelectionOrder(SelectionOrder.SHUFFLED);
-        assertSolves(basicConfig(moveSelectorConfig), TestdataSolution.generateSolution(3, 3));
+        PlannerTestUtils.solve(basicConfig(moveSelectorConfig), TestdataSolution.generateSolution(3, 3));
     }
 
     @Test
@@ -103,14 +99,17 @@ class MimicReplayingCacheTest {
 
     @Test
     void cachedMoveSelectorInPlacerReplayingThePlacer() {
-        var solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
-                .withPhases(new ConstructionHeuristicPhaseConfig()
-                        .withEntityPlacerConfig(new QueuedEntityPlacerConfig()
-                                .withEntitySelectorConfig(new EntitySelectorConfig().withId("recorder"))
-                                .withMoveSelectorConfigList(List.<MoveSelectorConfig> of(new ChangeMoveSelectorConfig()
-                                        .withCacheType(SelectionCacheType.STEP)
-                                        .withEntitySelectorConfig(replay())))));
-        assertFailsAtBuild(solverConfig);
+        // PHASE is also the placer's own cache level.
+        for (var cacheType : new SelectionCacheType[] { SelectionCacheType.STEP, SelectionCacheType.PHASE }) {
+            var solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
+                    .withPhases(new ConstructionHeuristicPhaseConfig()
+                            .withEntityPlacerConfig(new QueuedEntityPlacerConfig()
+                                    .withEntitySelectorConfig(new EntitySelectorConfig().withId("recorder"))
+                                    .withMoveSelectorConfigList(List.<MoveSelectorConfig> of(new ChangeMoveSelectorConfig()
+                                            .withCacheType(cacheType)
+                                            .withEntitySelectorConfig(replay())))));
+            assertFailsAtBuild(solverConfig);
+        }
     }
 
     @Test
@@ -124,7 +123,7 @@ class MimicReplayingCacheTest {
                     TestdataListEntityProvidingEntity.class, TestdataListEntityProvidingValue.class)
                     .withEasyScoreCalculatorClass(TestdataListEntityProvidingScoreCalculator.class)
                     .withPhases(new ConstructionHeuristicPhaseConfig(), localSearch(moveSelectorConfig));
-            assertSolves(solverConfig, TestdataListEntityProvidingSolution.generateSolution());
+            PlannerTestUtils.solve(solverConfig, TestdataListEntityProvidingSolution.generateSolution());
         }
     }
 }

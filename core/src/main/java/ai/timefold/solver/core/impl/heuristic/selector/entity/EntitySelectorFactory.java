@@ -107,6 +107,7 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
         // baseEntitySelector and lower should be SelectionOrder.ORIGINAL if they are going to get cached completely
         var baseRandomSelection = determineBaseRandomSelection(entityDescriptor, resolvedCacheType, resolvedSelectionOrder);
         var baseSelectionCacheType = SelectionCacheType.max(minimumCacheType, resolvedCacheType);
+        var enclosingCacheScope = configPolicy.enterCacheScope(resolvedCacheType.compareTo(minimumCacheType) > 0);
         var entitySelector = buildBaseEntitySelector(entityDescriptor, baseSelectionCacheType,
                 baseRandomSelection);
         var instanceCache = configPolicy.getClassInstanceCache();
@@ -133,7 +134,8 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
         entitySelector = applyShuffling(resolvedCacheType, resolvedSelectionOrder, entitySelector);
         entitySelector = applyCaching(resolvedCacheType, resolvedSelectionOrder, entitySelector);
         entitySelector = applySelectedLimit(resolvedSelectionOrder, entitySelector);
-        entitySelector = applyMimicRecording(configPolicy, minimumCacheType, entitySelector);
+        configPolicy.restoreCacheScope(enclosingCacheScope);
+        entitySelector = applyMimicRecording(configPolicy, entitySelector);
         return entitySelector;
     }
 
@@ -421,7 +423,6 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
     }
 
     private EntitySelector<Solution_> applyMimicRecording(HeuristicConfigPolicy<Solution_> configPolicy,
-            SelectionCacheType minimumCacheType,
             EntitySelector<Solution_> entitySelector) {
         var id = config.getId();
         if (id != null) {
@@ -430,7 +431,7 @@ public class EntitySelectorFactory<Solution_> extends AbstractSelectorFactory<So
             }
             var mimicRecordingEntitySelector = new MimicRecordingEntitySelector<>(entitySelector);
             configPolicy.addEntityMimicRecorder(id, mimicRecordingEntitySelector);
-            configPolicy.addMimicRecorderCacheType(mimicRecordingEntitySelector, minimumCacheType);
+            configPolicy.addMimicRecorderCacheScope(mimicRecordingEntitySelector);
             entitySelector = mimicRecordingEntitySelector;
         }
         return entitySelector;

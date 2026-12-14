@@ -123,6 +123,7 @@ public class ValueSelectorFactory<Solution_>
         var randomSelection = determineBaseRandomSelection(resolvedCacheType, resolvedSelectionOrder);
         var instanceCache = configPolicy.getClassInstanceCache();
         var sorter = determineSorter(variableDescriptor, resolvedSelectionOrder, instanceCache);
+        var enclosingCacheScope = configPolicy.enterCacheScope(resolvedCacheType.compareTo(minimumCacheType) > 0);
         var valueSelector = buildBaseValueSelector(variableDescriptor, sorter,
                 SelectionCacheType.max(minimumCacheType, resolvedCacheType), randomSelection);
         if (nearbySelectionConfig != null) {
@@ -144,7 +145,8 @@ public class ValueSelectorFactory<Solution_>
         valueSelector = applyCaching(resolvedCacheType, resolvedSelectionOrder, valueSelector);
         valueSelector = applySelectedLimit(valueSelector);
         valueSelector = applyListValueFiltering(configPolicy, listValueFilteringType, variableDescriptor, valueSelector);
-        valueSelector = applyMimicRecording(configPolicy, minimumCacheType, valueSelector);
+        configPolicy.restoreCacheScope(enclosingCacheScope);
+        valueSelector = applyMimicRecording(configPolicy, valueSelector);
         valueSelector =
                 applyReinitializeVariableFiltering(applyReinitializeVariableFiltering, variableDescriptor, valueSelector);
         valueSelector = applyDowncasting(valueSelector);
@@ -432,7 +434,6 @@ public class ValueSelectorFactory<Solution_>
     }
 
     private ValueSelector<Solution_> applyMimicRecording(HeuristicConfigPolicy<Solution_> configPolicy,
-            SelectionCacheType minimumCacheType,
             ValueSelector<Solution_> valueSelector) {
         var id = config.getId();
         if (id != null) {
@@ -449,7 +450,7 @@ public class ValueSelectorFactory<Solution_>
             var mimicRecordingValueSelector =
                     new MimicRecordingValueSelector<>((IterableValueSelector<Solution_>) valueSelector);
             configPolicy.addValueMimicRecorder(id, mimicRecordingValueSelector);
-            configPolicy.addMimicRecorderCacheType(mimicRecordingValueSelector, minimumCacheType);
+            configPolicy.addMimicRecorderCacheScope(mimicRecordingValueSelector);
             valueSelector = mimicRecordingValueSelector;
         }
         return valueSelector;

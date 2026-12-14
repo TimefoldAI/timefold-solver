@@ -19,20 +19,15 @@ public abstract class AbstractSelectorFactory<Solution_, SelectorConfig_ extends
      */
     public static void validateMimicReplayingCache(HeuristicConfigPolicy<?> configPolicy, SelectorConfig<?> config,
             String mimicSelectorRef, Object mimicRecorder, SelectionCacheType minimumCacheType) {
-        if (mimicRecorder == null || minimumCacheType.isNotCached()) {
+        if (mimicRecorder == null || minimumCacheType.isNotCached() || configPolicy.isInCurrentCacheScope(mimicRecorder)) {
             return;
         }
-        var recorderCacheType = configPolicy.getMimicRecorderCacheType(mimicRecorder);
-        // shortcut: compares cache levels, not cache instances; a recorder and its replay under two different caches
-        // of the same level pass. Track the cache instance if such a configuration needs a fail-fast.
-        if (recorderCacheType != null && recorderCacheType != minimumCacheType) {
-            throw new IllegalArgumentException("""
-                    The selectorConfig (%s) with mimicSelectorRef (%s) is under a cached selector (minimumCacheType %s), \
-                    but its recorder is not under the same cache (minimumCacheType %s).
-                    A replaying selector only has a value after its recorder selects one, which happens after the cache fills.
-                    Maybe set the cacheType on a selector that contains both the recorder and the replaying selector."""
-                    .formatted(config, mimicSelectorRef, minimumCacheType, recorderCacheType));
-        }
+        throw new IllegalArgumentException("""
+                The selectorConfig (%s) with mimicSelectorRef (%s) is under a cached selector (minimumCacheType %s), \
+                but its recorder is not under the same cached selector.
+                A replaying selector only has a value after its recorder selects one, which happens after the cache fills.
+                Maybe set the cacheType on a selector that contains both the recorder and the replaying selector."""
+                .formatted(config, mimicSelectorRef, minimumCacheType));
     }
 
     protected void validateCacheTypeVersusSelectionOrder(SelectionCacheType resolvedCacheType,

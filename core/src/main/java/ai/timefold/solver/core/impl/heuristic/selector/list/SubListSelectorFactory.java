@@ -58,7 +58,7 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
         var subListSelector =
                 applyNearbySelection(configPolicy, minimumCacheType, inheritedSelectionOrder, baseSubListSelector);
 
-        subListSelector = applyMimicRecording(configPolicy, minimumCacheType, subListSelector);
+        subListSelector = applyMimicRecording(configPolicy, subListSelector);
 
         return subListSelector;
     }
@@ -84,7 +84,6 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
     }
 
     private SubListSelector<Solution_> applyMimicRecording(HeuristicConfigPolicy<Solution_> configPolicy,
-            SelectionCacheType minimumCacheType,
             SubListSelector<Solution_> subListSelector) {
         var id = config.getId();
         if (id != null) {
@@ -94,7 +93,7 @@ public final class SubListSelectorFactory<Solution_> extends AbstractFromConfigF
             }
             var mimicRecordingSubListSelector = new MimicRecordingSubListSelector<>(subListSelector);
             configPolicy.addSubListMimicRecorder(id, mimicRecordingSubListSelector);
-            configPolicy.addMimicRecorderCacheType(mimicRecordingSubListSelector, minimumCacheType);
+            configPolicy.addMimicRecorderCacheScope(mimicRecordingSubListSelector);
             subListSelector = mimicRecordingSubListSelector;
         }
         return subListSelector;

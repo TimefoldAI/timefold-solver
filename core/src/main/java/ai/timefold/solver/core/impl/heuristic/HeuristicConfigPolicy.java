@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.Supplier;
 
-import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
 import ai.timefold.solver.core.config.heuristic.selector.entity.EntitySorterManner;
 import ai.timefold.solver.core.config.heuristic.selector.value.ValueSorterManner;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
@@ -56,7 +55,8 @@ public class HeuristicConfigPolicy<Solution_> {
     private final Map<String, EntityMimicRecorder<Solution_>> entityMimicRecorderMap = new HashMap<>();
     private final Map<String, SubListMimicRecorder<Solution_>> subListMimicRecorderMap = new HashMap<>();
     private final Map<String, ValueMimicRecorder<Solution_>> valueMimicRecorderMap = new HashMap<>();
-    private final Map<Object, SelectionCacheType> mimicRecorderCacheTypeMap = new IdentityHashMap<>();
+    private final Map<Object, @Nullable Object> mimicRecorderCacheScopeMap = new IdentityHashMap<>();
+    private @Nullable Object cacheScope = null;
 
     private HeuristicConfigPolicy(Builder<Solution_> builder) {
         this.previewFeatureSet = builder.previewFeatureSet;
@@ -238,18 +238,36 @@ public class HeuristicConfigPolicy<Solution_> {
     }
 
     /**
-     * @param mimicRecorder the recorder, as registered with one of the add*MimicRecorder methods
-     * @param minimumCacheType the minimumCacheType that the recorder was built with
+     * A cache scope holds the selectors that a cached selector iterates when it fills its cache.
+     *
+     * @param newCache true if the selector being built fills its own cache
+     * @return the enclosing scope, to give to {@link #restoreCacheScope(Object)} after the selector's children are built
      */
-    public void addMimicRecorderCacheType(Object mimicRecorder, SelectionCacheType minimumCacheType) {
-        mimicRecorderCacheTypeMap.put(mimicRecorder, minimumCacheType);
+    public @Nullable Object enterCacheScope(boolean newCache) {
+        var enclosingScope = cacheScope;
+        if (newCache) {
+            cacheScope = new Object();
+        }
+        return enclosingScope;
+    }
+
+    public void restoreCacheScope(@Nullable Object enclosingScope) {
+        cacheScope = enclosingScope;
     }
 
     /**
-     * @return null if the recorder was registered without a minimumCacheType
+     * @param mimicRecorder the recorder, as registered with one of the add*MimicRecorder methods
      */
-    public SelectionCacheType getMimicRecorderCacheType(Object mimicRecorder) {
-        return mimicRecorderCacheTypeMap.get(mimicRecorder);
+    public void addMimicRecorderCacheScope(Object mimicRecorder) {
+        mimicRecorderCacheScopeMap.put(mimicRecorder, cacheScope);
+    }
+
+    /**
+     * @return true if the recorder is in the current cache scope, or if it was registered without a cache scope
+     */
+    public boolean isInCurrentCacheScope(Object mimicRecorder) {
+        return !mimicRecorderCacheScopeMap.containsKey(mimicRecorder)
+                || mimicRecorderCacheScopeMap.get(mimicRecorder) == cacheScope;
     }
 
     public EntityMimicRecorder<Solution_> getEntityMimicRecorder(String id) {
