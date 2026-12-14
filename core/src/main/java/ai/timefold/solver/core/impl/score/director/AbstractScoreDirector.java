@@ -131,7 +131,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                 : null;
         this.valueRangeManager = new ValueRangeManager<>(solutionDescriptor);
         this.solutionValidator =
-                new SolutionValidator<>(this, builder.assertValueRange, builder.validateSolution, environmentMode);
+                new SolutionValidator<>(this, builder.assertValueRange, builder.validateSolution,
+                        builder.validateEntityTracking, environmentMode);
         setAllChangesWillBeUndoneBeforeStepEnds(false); // Make sure the notifier is correctly initialized.
     }
 
@@ -528,8 +529,9 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             case MOVE_THREAD -> {
                 var childThreadScoreDirector =
                         scoreDirectorFactory.createScoreDirectorBuilder(environmentMode).withLookUpEnabled(true)
-                                // The working solution is a clone of this one, whose value ranges are already validated.
+                                // The working solution is a clone of this one, which is already validated.
                                 .withAssertValueRange(false)
+                                .withEntityTrackingValidation(false)
                                 .withConstraintMatchPolicy(constraintMatchPolicy)
                                 .withForceAllowInconsistentSolutions(!ignoreInconsistentSolutions)
                                 .buildDerived();
@@ -948,6 +950,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         protected boolean lookUpEnabled = false;
         protected boolean assertValueRange = true;
         protected boolean validateSolution = true;
+        protected boolean validateEntityTracking = true;
         protected boolean expectShadowVariablesInCorrectState = true;
         protected boolean forceAllowInconsistentSolutions = false;
 
@@ -988,6 +991,16 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         @SuppressWarnings("unchecked")
         public Builder_ withSolutionValidation(boolean validateSolution) {
             this.validateSolution = validateSolution;
+            return (Builder_) this;
+        }
+
+        /**
+         * When false, setting a solution does not check that the solver tracks every planning entity.
+         * Only for a solution cloned from one that was already checked.
+         */
+        @SuppressWarnings("unchecked")
+        public Builder_ withEntityTrackingValidation(boolean validateEntityTracking) {
+            this.validateEntityTracking = validateEntityTracking;
             return (Builder_) this;
         }
 

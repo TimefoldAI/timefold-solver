@@ -48,6 +48,7 @@ final class SolutionValidator<Solution_> {
     private final boolean assertValueRange;
     private final boolean isValueRangeAssertedOnChange;
     private final boolean isAssertClonedSolution;
+    private final boolean validateEntityTracking;
     private final List<BasicVariableDescriptor<Solution_>> entityValuedBasicVariableDescriptorList;
     private final boolean isListVariableEntityValued;
     // Filled by the entity pass of the latest working solution, emptied when checked.
@@ -59,11 +60,13 @@ final class SolutionValidator<Solution_> {
      * @param assertValueRange whether setting a solution checks that every assigned planning value is in its value range
      * @param validateSolution false to run only the checks that protect the score, which overrides assertValueRange;
      *        only {@code ConstraintVerifier} disables it
+     * @param validateEntityTracking false to skip the check that the solver tracks every planning entity,
+     *        for a solution cloned from one that was already checked
      * @param environmentMode decides whether every change is checked against the value ranges,
      *        and whether every cloned solution is checked
      */
     SolutionValidator(InnerScoreDirector<Solution_, ?> scoreDirector, boolean assertValueRange, boolean validateSolution,
-            EnvironmentMode environmentMode) {
+            boolean validateEntityTracking, EnvironmentMode environmentMode) {
         this.scoreDirector = scoreDirector;
         this.solutionDescriptor = scoreDirector.getSolutionDescriptor();
         this.listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
@@ -71,6 +74,7 @@ final class SolutionValidator<Solution_> {
         this.assertValueRange = assertValueRange && validateSolution;
         this.isValueRangeAssertedOnChange = validateSolution && environmentMode.isStepAssertOrMore();
         this.isAssertClonedSolution = environmentMode.isFullyAsserted();
+        this.validateEntityTracking = validateEntityTracking;
         this.entityValuedBasicVariableDescriptorList = solutionDescriptor.getEntityDescriptors().stream()
                 .flatMap(entityDescriptor -> entityDescriptor.getBasicVariableDescriptorList().stream())
                 .filter(variableDescriptor -> canHoldEntity(variableDescriptor.getVariablePropertyType()))
@@ -101,7 +105,9 @@ final class SolutionValidator<Solution_> {
      * @return a visitor to chain into the single pass of the score director over the entities
      */
     Consumer<Object> createEntityValidator() {
-        solutionDescriptor.assertNoEntityInProblemFacts(Objects.requireNonNull(scoreDirector.getWorkingSolution()));
+        if (validateEntityTracking) {
+            solutionDescriptor.assertNoEntityInProblemFacts(Objects.requireNonNull(scoreDirector.getWorkingSolution()));
+        }
         // No two entities in the same solution may be equal.
         var entityClassToEntitySetMap = new HashMap<Class<?>, Set<Object>>();
         Consumer<Object> entityValidator = entity -> {
@@ -113,7 +119,7 @@ final class SolutionValidator<Solution_> {
             }
             validateDuplicatedEntity(entityClassToEntitySetMap, entityDescriptor, entity);
         };
-        if (!entityValuedBasicVariableDescriptorList.isEmpty() || isListVariableEntityValued) {
+        if (validateEntityTracking && (!entityValuedBasicVariableDescriptorList.isEmpty() || isListVariableEntityValued)) {
             seenEntitySet = CollectionUtils.newIdentityHashSet(0);
             assignedEntityValueMap = new IdentityHashMap<>();
             entityRangeEntityValueMap = new IdentityHashMap<>();

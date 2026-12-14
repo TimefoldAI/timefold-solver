@@ -441,6 +441,19 @@ class ScoreDirectorValueRangeValidationTest {
     }
 
     @Test
+    void moveThreadScoreDirectorDoesNotValidateEntityTracking() {
+        // A move thread only gets clones of a checked solution, so it does not check them again.
+        var solutionDescriptor = TestdataListSolution.buildSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, false, true)) {
+            scoreDirector.setWorkingSolution(TestdataListSolution.generateUninitializedSolution(2, 2));
+            try (var childScoreDirector = scoreDirector.createChildThreadScoreDirector(ChildThreadType.MOVE_THREAD)) {
+                assertThatCode(() -> childScoreDirector.setWorkingSolution(generateListSolutionWithValueOutsideOfValueRange()))
+                        .doesNotThrowAnyException();
+            }
+        }
+    }
+
+    @Test
     void setWorkingSolutionWithoutSolutionValidationFailsOnEntityValueNotInSolution() {
         var solution = generateListSolutionWithValueOutsideOfValueRange();
         try (var scoreDirector = buildScoreDirectorWithoutSolutionValidation(TestdataListSolution.buildSolutionDescriptor())) {
