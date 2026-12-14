@@ -466,14 +466,7 @@ public final class SolutionDescriptor<Solution_> {
         } else {
             throw new IllegalStateException("Impossible situation with annotationClass (" + annotationClass + ").");
         }
-        if (problemFactType.isAnnotationPresent(PlanningEntity.class)) {
-            throw new IllegalStateException("""
-                    The solutionClass (%s) has a @%s-annotated member (%s) that returns a @%s.
-                    Maybe use @%s instead?""".formatted(solutionClass, annotationClass.getSimpleName(),
-                    memberAccessor.getName(), PlanningEntity.class.getSimpleName(),
-                    ((annotationClass == ProblemFactProperty.class) ? PlanningEntityProperty.class.getSimpleName()
-                            : PlanningEntityCollectionProperty.class.getSimpleName())));
-        }
+        // Checked after all entity classes are known, as an unannotated subclass of an entity class is an entity too.
         problemFactTypeMap.put(memberAccessor, problemFactType);
     }
 
@@ -536,6 +529,7 @@ public final class SolutionDescriptor<Solution_> {
         }
         problemFactOrEntityClassSet = collectEntityAndProblemFactClasses();
         listVariableDescriptor = findListVariableDescriptor();
+        assertNoProblemFactMemberReturnsEntity();
         entityCompatibleProblemFactMemberAccessorList = problemFactTypeMap.entrySet().stream()
                 .filter(entry -> entityDescriptorMap.keySet().stream().anyMatch(entry.getValue()::isAssignableFrom))
                 .map(Map.Entry::getKey)
@@ -943,6 +937,22 @@ public final class SolutionDescriptor<Solution_> {
                 }
 
             }
+        }
+    }
+
+    private void assertNoProblemFactMemberReturnsEntity() {
+        for (var entry : problemFactTypeMap.entrySet()) {
+            if (findEntityDescriptor(entry.getValue()) == null) {
+                continue;
+            }
+            var memberAccessor = entry.getKey();
+            var isProperty = problemFactMemberAccessorMap.containsValue(memberAccessor);
+            throw new IllegalStateException("""
+                    The solutionClass (%s) has a @%s-annotated member (%s) that returns a @%s.
+                    Maybe use @%s instead?""".formatted(solutionClass,
+                    (isProperty ? ProblemFactProperty.class : ProblemFactCollectionProperty.class).getSimpleName(),
+                    memberAccessor.getName(), PlanningEntity.class.getSimpleName(),
+                    (isProperty ? PlanningEntityProperty.class : PlanningEntityCollectionProperty.class).getSimpleName()));
         }
     }
 

@@ -16,6 +16,14 @@ import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
+import ai.timefold.solver.core.impl.domain.valuerange.BigDecimalValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.BigIntegerValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.BooleanValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.EmptyValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.IntValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.LongValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.NullAllowingValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.TemporalValueRange;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
@@ -84,8 +92,10 @@ final class SolutionValidator<Solution_> {
     }
 
     private boolean canHoldEntity(Class<?> valueType) {
-        return solutionDescriptor.getEntityDescriptors().stream()
-                .anyMatch(entityDescriptor -> valueType.isAssignableFrom(entityDescriptor.getEntityClass()));
+        // An unannotated subclass of an entity class is an entity too.
+        return solutionDescriptor.findEntityDescriptor(valueType) != null
+                || solutionDescriptor.getEntityDescriptors().stream()
+                        .anyMatch(entityDescriptor -> valueType.isAssignableFrom(entityDescriptor.getEntityClass()));
     }
 
     boolean isAssertValueRange() {
@@ -197,6 +207,12 @@ final class SolutionValidator<Solution_> {
 
     @SuppressWarnings("unchecked")
     private void validateValueRangeEntitiesArePresent(String variableName, ValueRange<?> valueRange) {
+        if (valueRange instanceof NullAllowingValueRange<?> nullAllowingValueRange) {
+            valueRange = nullAllowingValueRange.getChildValueRange();
+        }
+        if (isBuiltByValueRangeFactory(valueRange)) {
+            return; // Holds only numbers, dates or booleans, possibly too many to iterate.
+        }
         for (var value : (Iterable<Object>) ((ValueRange<Object>) valueRange)::createOriginalIterator) {
             if (isEntity(value) && !Objects.requireNonNull(seenEntitySet).contains(value)) {
                 throw new IllegalStateException("""
@@ -206,6 +222,13 @@ final class SolutionValidator<Solution_> {
                         .formatted(value, variableName, PlanningEntityCollectionProperty.class.getSimpleName()));
             }
         }
+    }
+
+    private static boolean isBuiltByValueRangeFactory(ValueRange<?> valueRange) {
+        return valueRange instanceof IntValueRange || valueRange instanceof LongValueRange
+                || valueRange instanceof BigIntegerValueRange || valueRange instanceof BigDecimalValueRange
+                || valueRange instanceof TemporalValueRange || valueRange instanceof BooleanValueRange
+                || valueRange instanceof EmptyValueRange;
     }
 
     private record AssignedEntityValue(Object entity, String variableName) {

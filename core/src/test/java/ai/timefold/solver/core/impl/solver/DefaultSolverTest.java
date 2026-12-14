@@ -2,6 +2,7 @@ package ai.timefold.solver.core.impl.solver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
@@ -123,6 +124,7 @@ import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnass
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
 import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingEntity;
 import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingSolution;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingStoredValuesSolution;
 import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingValue;
 import ai.timefold.solver.core.testdomain.list.valuerange.unassignedvar.TestdataListUnassignedEntityProvidingEntity;
 import ai.timefold.solver.core.testdomain.list.valuerange.unassignedvar.TestdataListUnassignedEntityProvidingScoreCalculator;
@@ -455,6 +457,34 @@ class DefaultSolverTest {
         var summary = solver.solveAndSummarize(TestdataSolution.generateUninitializedSolution(2, 2));
         assertThat(summary.terminatedEarly()).isTrue();
         assertThat(summary.termination()).isNull();
+    }
+
+    @Test
+    void problemChangeFailsOnEntityOnlyInValueRange() {
+        var solverConfig = PlannerTestUtils.buildSolverConfig(TestdataListEntityProvidingStoredValuesSolution.class,
+                TestdataListEntityProvidingEntity.class, TestdataListEntityProvidingValue.class)
+                .withPhases(new ConstructionHeuristicPhaseConfig());
+        var solver = (DefaultSolver<TestdataListEntityProvidingStoredValuesSolution>) SolverFactory
+                .<TestdataListEntityProvidingStoredValuesSolution> create(solverConfig).buildSolver();
+        var added = new AtomicBoolean();
+        solver.addPhaseLifecycleListener(new PhaseLifecycleListenerAdapter<>() {
+            @Override
+            public void solvingEnded(SolverScope<TestdataListEntityProvidingStoredValuesSolution> solverScope) {
+                if (added.compareAndSet(false, true)) {
+                    // The new value is in the value range, but in no entity collection.
+                    solver.addProblemChange((workingSolution, problemChangeDirector) -> problemChangeDirector
+                            .changeProblemProperty(workingSolution.getEntityList().get(0),
+                                    entity -> entity.getValueRange().add(new TestdataListEntityProvidingValue("y"))));
+                }
+            }
+        });
+        var x = new TestdataListEntityProvidingValue("x");
+        var solution = new TestdataListEntityProvidingStoredValuesSolution();
+        solution.setEntityList(List.of(new TestdataListEntityProvidingEntity("e1", new ArrayList<>(List.of(x)))));
+        solution.setValueList(List.of(x));
+        assertThatIllegalStateException()
+                .isThrownBy(() -> solver.solve(solution))
+                .withMessageContaining("The value (y) in the value range of the planning variable (valueList)");
     }
 
     @Test

@@ -9,6 +9,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import ai.timefold.solver.core.api.domain.entity.PlanningEntity;
+import ai.timefold.solver.core.api.domain.solution.PlanningEntityCollectionProperty;
+import ai.timefold.solver.core.api.domain.solution.PlanningScore;
+import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
+import ai.timefold.solver.core.api.domain.solution.ProblemFactCollectionProperty;
+import ai.timefold.solver.core.api.domain.valuerange.ValueRangeProvider;
+import ai.timefold.solver.core.api.score.SimpleScore;
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
@@ -18,6 +25,8 @@ import ai.timefold.solver.core.testdomain.collection.TestdataArrayBasedSolution;
 import ai.timefold.solver.core.testdomain.collection.TestdataSetBasedSolution;
 import ai.timefold.solver.core.testdomain.immutable.enumeration.TestdataEnumSolution;
 import ai.timefold.solver.core.testdomain.immutable.record.TestdataRecordSolution;
+import ai.timefold.solver.core.testdomain.inheritance.entity.single.baseannotated.classes.childnot.TestdataChildNotAnnotatedBaseEntity;
+import ai.timefold.solver.core.testdomain.inheritance.entity.single.baseannotated.classes.childnot.TestdataChildNotAnnotatedChildEntity;
 import ai.timefold.solver.core.testdomain.inheritance.solution.baseannotated.childtoo.TestdataBothAnnotatedExtendedSolution;
 import ai.timefold.solver.core.testdomain.invalid.badfactcollection.TestdataBadFactCollectionSolution;
 import ai.timefold.solver.core.testdomain.invalid.constraintweightoverrides.TestdataInvalidConstraintWeightOverridesSolution;
@@ -264,5 +273,31 @@ class SolutionDescriptorTest {
         assertThatIllegalStateException()
                 .isThrownBy(() -> solutionDescriptor.assertNoEntityInProblemFacts(solution))
                 .withMessageContaining("has a problem fact member (otherProblemFactList) that holds a planning entity (e1)");
+    }
+
+    @Test
+    void problemFactCollectionOfUnannotatedEntitySubclassFails() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> SolutionDescriptor.buildSolutionDescriptor(EntitySubclassAsFactSolution.class,
+                        TestdataChildNotAnnotatedBaseEntity.class))
+                .withMessageContaining("has a @ProblemFactCollectionProperty-annotated member (childFactList)")
+                .withMessageContaining("returns a @PlanningEntity");
+    }
+
+    /**
+     * The child class has no {@link PlanningEntity} annotation, but it is an entity, because its parent class is one.
+     */
+    @PlanningSolution
+    public static class EntitySubclassAsFactSolution {
+
+        @ValueRangeProvider(id = "valueRange")
+        @ProblemFactCollectionProperty
+        public List<String> valueList;
+        @ProblemFactCollectionProperty
+        public List<TestdataChildNotAnnotatedChildEntity> childFactList;
+        @PlanningEntityCollectionProperty
+        public List<TestdataChildNotAnnotatedBaseEntity> entityList;
+        @PlanningScore
+        public SimpleScore score;
     }
 }

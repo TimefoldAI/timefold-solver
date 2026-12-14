@@ -102,11 +102,15 @@ For the trip back, the solver calls your meter with the neighbor as the moved it
 The same random seed can give different results than in earlier versions.
 ====
 
+'''
+
 icon:eye[set=far] Deprecation of `@ShadowVariableInconsistent`
 [%collapsible%open]
 ====
 The solver can optionally increase the performance of shadow variable processing on dense variable graphs, in exchange for the user removing the `@ShadowVariableInconsistent` from their domain model. See the xref:upgrading-timefold-solver/migration-guides/shadow-variables-inconsistent-to-structural-score.adoc[detailed migration guide].
 ====
+
+'''
 
 icon:eye[set=far] Custom moves must declare exactly the list variable range they change
 [%collapsible%open]
@@ -124,6 +128,8 @@ If your move now fails, make its range cover everything it changes.
 For example, appending one element to the end of a list is `beforeListVariableChanged(entity, "valueList", size, size)` followed by `afterListVariableChanged(entity, "valueList", size, size + 1)`.
 ====
 
+'''
+
 icon:eye[set=far] Every planning entity must be in an entity collection
 [%collapsible%open]
 ====
@@ -136,6 +142,8 @@ If this affects you, put the values in an entity collection.
 You can use the same collection as the value range.
 A `@ProblemFactCollectionProperty` or a `@ProblemFactProperty` must not hold a planning entity, and the solver now fails fast on that too.
 ====
+
+'''
 
 icon:eye[set=far] New methods on `Solver`, `SolverJob` and `FinalBestSolutionEvent`
 [%collapsible%open]
