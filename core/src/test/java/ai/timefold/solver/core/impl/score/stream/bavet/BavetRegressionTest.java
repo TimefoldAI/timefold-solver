@@ -21,6 +21,7 @@ import ai.timefold.solver.core.impl.score.director.stream.BavetConstraintStreamS
 import ai.timefold.solver.core.impl.score.stream.common.AbstractConstraintStreamTest;
 import ai.timefold.solver.core.testdomain.TestdataEntity;
 import ai.timefold.solver.core.testdomain.TestdataSolution;
+import ai.timefold.solver.core.testdomain.TestdataValue;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -2629,6 +2630,53 @@ final class BavetRegressionTest extends AbstractConstraintStreamTest {
 
             assertScore(scoreDirector);
         }
+    }
+
+    /**
+     * {@link Joiners#containing} with an element twice in the left collection.
+     * The left tuple must count each right tuple once, else its counter drifts below the true count.
+     * Every entity contains its own value, so nothing may ever be penalized.
+     */
+    @TestTemplate
+    void ifNotExistsContainingDuplicateKey() {
+        var solution = TestdataSolution.generateSolution(2, 2);
+        var value1 = solution.getValueList().get(0);
+        var value2 = solution.getValueList().get(1);
+        var entity1 = solution.getEntityList().get(0);
+        var entity2 = solution.getEntityList().get(1);
+        entity1.setValue(value1);
+        entity2.setValue(value2);
+
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataEntity.class)
+                        .ifNotExists(TestdataEntity.class,
+                                Joiners.containing(a -> List.of(a.getValue(), a.getValue()), TestdataEntity::getValue))
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector);
+
+            // entity1 joins entity2 in the value2 bucket, then entity2 leaves it.
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity1, value2);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity2, value1);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity2, value2);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity1, null);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity2, null);
+        }
+    }
+
+    private void changeValueWithoutMatch(InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector,
+            TestdataSolution solution, ConstraintProvider constraintProvider, TestdataEntity entity,
+            TestdataValue value) {
+        scoreDirector.beforeVariableChanged(entity, TestdataEntity.VALUE_FIELD);
+        entity.setValue(value);
+        scoreDirector.afterVariableChanged(entity, TestdataEntity.VALUE_FIELD);
+        assertScore(scoreDirector);
+        assertScoreMatchesFromScratch(scoreDirector, solution, constraintProvider);
     }
 
     /**

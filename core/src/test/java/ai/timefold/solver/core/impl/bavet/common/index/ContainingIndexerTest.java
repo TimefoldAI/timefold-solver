@@ -3,6 +3,7 @@ package ai.timefold.solver.core.impl.bavet.common.index;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -11,6 +12,7 @@ import ai.timefold.solver.core.impl.bavet.bi.joiner.DefaultBiJoiner;
 import ai.timefold.solver.core.impl.bavet.common.joiner.JoinerType;
 import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
 import ai.timefold.solver.core.impl.neighborhood.stream.joiner.DefaultBiNeighborhoodsJoiner;
+import ai.timefold.solver.core.impl.util.ScalingSequencedSet;
 
 import org.junit.jupiter.api.Test;
 
@@ -60,6 +62,48 @@ class ContainingIndexerTest extends AbstractIndexerTest {
 
         assertSize(indexer, null, "1").isEqualTo(0);
         assertSize(indexer, "X", "1").isEqualTo(2);
+    }
+
+    @Test
+    void duplicateStoredKeys() {
+        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var compositeKey = CompositeKey.ofMany(List.of("X", "X"), "1");
+        var ann = UniTuple.of("Ann", 0);
+        var annEntry = indexer.put(compositeKey, ann);
+
+        assertSize(indexer, "X", "1").isEqualTo(1);
+        assertForEach(indexer, "X", "1").containsExactly(ann);
+
+        indexer.remove(compositeKey, annEntry);
+        assertThat(indexer.isRemovable()).isTrue();
+        assertSize(indexer, "X", "1").isEqualTo(0);
+    }
+
+    @Test
+    void duplicateStoredKeysAboveScanThreshold() {
+        var indexer = new IndexerFactory<>(joiner).buildIndexer(true);
+        var keys = new ArrayList<String>();
+        for (var i = 0; i < ScalingSequencedSet.LIST_SIZE_THRESHOLD; i++) {
+            keys.add("K" + i);
+        }
+        keys.add("K0");
+        var compositeKey = CompositeKey.ofMany(keys, "1");
+        var ann = UniTuple.of("Ann", 0);
+        var annEntry = indexer.put(compositeKey, ann);
+
+        assertSize(indexer, "K0", "1").isEqualTo(1);
+        assertForEach(indexer, "K0", "1").containsExactly(ann);
+
+        indexer.remove(compositeKey, annEntry);
+        assertThat(indexer.isRemovable()).isTrue();
+    }
+
+    @Test
+    void uniqueRandomIteratorDuplicateStoredKeys() {
+        var indexer = new IndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
+        var ann = putContainingIndexer(indexer, List.of("X", "X"));
+
+        assertThat(uniqueRandomIterableForQuery(indexer, "X")).containsExactly(ann);
     }
 
     @Test

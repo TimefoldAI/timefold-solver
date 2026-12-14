@@ -1,10 +1,12 @@
 package ai.timefold.solver.core.impl.bavet.common.index;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -18,6 +20,7 @@ import java.util.random.RandomGenerator;
 import ai.timefold.solver.core.api.score.stream.Joiners;
 import ai.timefold.solver.core.impl.util.ElementAwareArrayList;
 import ai.timefold.solver.core.impl.util.ListEntry;
+import ai.timefold.solver.core.impl.util.ScalingSequencedSet;
 import ai.timefold.solver.core.impl.util.Triple;
 
 import org.jspecify.annotations.NullMarked;
@@ -59,8 +62,9 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
     static <T, Key_, KeyCollection_ extends SequencedCollection<Key_>> ListEntry<T> put(Object modifyCompositeKey,
             Map<Key_, Indexer<T>> downstreamIndexerMap, Supplier<Indexer<T>> downstreamIndexerSupplier, T tuple,
             KeyCollection_ indexKeyCollection) {
-        var children = new ArrayList<Triple<Key_, Indexer<T>, ListEntry<T>>>(indexKeyCollection.size());
-        for (var indexKey : indexKeyCollection) {
+        var distinctIndexKeyCollection = distinct(indexKeyCollection);
+        var children = new ArrayList<Triple<Key_, Indexer<T>, ListEntry<T>>>(distinctIndexKeyCollection.size());
+        for (var indexKey : distinctIndexKeyCollection) {
             // Avoids computeIfAbsent in order to not create lambdas on the hot path.
             var downstreamIndexer = downstreamIndexerMap.get(indexKey);
             if (downstreamIndexer == null) {
@@ -77,22 +81,44 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
         return new CompositeListEntry<>(tuple, children);
     }
 
+    /**
+     * A key collection can contain a duplicated key; nothing upstream guarantees uniqueness.
+     * Up to {@link ScalingSequencedSet#LIST_SIZE_THRESHOLD} keys, a linear scan finds duplicates without an allocation;
+     * beyond that, a hash set keeps the cost linear.
+     */
+    private static <Key_> Collection<Key_> distinct(SequencedCollection<Key_> indexKeyCollection) {
+        if (indexKeyCollection.size() < 2 || indexKeyCollection instanceof Set<?>) {
+            return indexKeyCollection;
+        }
+        if (indexKeyCollection.size() <= ScalingSequencedSet.LIST_SIZE_THRESHOLD
+                && indexKeyCollection instanceof List<Key_> indexKeyList
+                && !containsDuplicate(indexKeyList)) {
+            return indexKeyList;
+        }
+        return new HashSet<>(indexKeyCollection);
+    }
+
+    private static boolean containsDuplicate(List<?> indexKeyList) {
+        for (var last = indexKeyList.size() - 1; last > 0; last--) {
+            var indexKey = indexKeyList.get(last);
+            for (var i = 0; i < last; i++) {
+                if (Objects.equals(indexKey, indexKeyList.get(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public void remove(Object modifyCompositeKey, ListEntry<T> entry) {
         unremovedSize--;
-        var indexKeyCollection = modifyKeyUnpacker.apply(modifyCompositeKey);
-        remove(modifyCompositeKey, downstreamIndexerMap, entry, indexKeyCollection);
+        remove(modifyCompositeKey, downstreamIndexerMap, entry);
     }
 
-    static <T, Key_, KeyCollection_ extends SequencedCollection<Key_>> void remove(Object modifyCompositeKey,
-            Map<Key_, Indexer<T>> downstreamIndexerMap, ListEntry<T> entry, KeyCollection_ indexKeyCollection) {
+    static <T, Key_> void remove(Object modifyCompositeKey, Map<Key_, Indexer<T>> downstreamIndexerMap,
+            ListEntry<T> entry) {
         var children = ((CompositeListEntry<Key_, T>) entry).children();
-        if (indexKeyCollection.size() != children.size()) {
-            throw new IllegalStateException("""
-                    Impossible state: the tuple (%s) with composite key (%s) has a different number of children (%d) \
-                    than the index key collection size (%d)."""
-                    .formatted(entry, modifyCompositeKey, children.size(), indexKeyCollection.size()));
-        }
         for (var i = 0; i < children.size(); i++) { // Avoids creating an iterator on the hot path.
             var child = children.get(i);
             var downstreamIndexer = child.b();
