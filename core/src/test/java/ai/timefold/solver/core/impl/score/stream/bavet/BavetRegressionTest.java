@@ -2648,4 +2648,40 @@ final class BavetRegressionTest extends AbstractConstraintStreamTest {
         }
     }
 
+    /**
+     * With indictments enabled, a right tuple whose index key changes must stop corroborating the old match.
+     */
+    @TestTemplate
+    void ifExistsRightKeyChangeMovesIndictment() {
+        var solution = TestdataLavishSolution.generateSolution(2, 5, 1, 1);
+        var firstValue = solution.getFirstValue();
+        var otherValue = solution.getValueList().get(1);
+        var firstEntity = solution.getFirstEntity();
+        firstEntity.setValue(firstValue);
+        var movingEntity = new TestdataLavishEntity("MovingEntity", solution.getFirstEntityGroup(), firstValue);
+        solution.getEntityList().add(movingEntity);
+
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataLavishValue.class)
+                        .ifExists(TestdataLavishEntity.class, equal(Function.identity(), TestdataLavishEntity::getValue))
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataLavishSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataLavishSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector,
+                    assertMatch(firstValue).withIndictedObjects(firstValue, firstEntity, movingEntity));
+
+            // A variable change updates the right tuple and changes its index key.
+            scoreDirector.beforeVariableChanged(movingEntity, TestdataLavishEntity.VALUE_FIELD);
+            movingEntity.setValue(otherValue);
+            scoreDirector.afterVariableChanged(movingEntity, TestdataLavishEntity.VALUE_FIELD);
+            assertScore(scoreDirector,
+                    assertMatch(firstValue).withIndictedObjects(firstValue, firstEntity),
+                    assertMatch(otherValue).withIndictedObjects(otherValue, movingEntity));
+        }
+    }
+
 }
