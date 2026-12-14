@@ -9,13 +9,12 @@ import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 
 import ai.timefold.solver.service.definition.internal.platform.EnvironmentVars;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceConverter;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.recording.RecordingMapService;
 import ai.timefold.solver.service.maps.service.client.impl.recording.ReplayMapService;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.context.ManagedExecutor;

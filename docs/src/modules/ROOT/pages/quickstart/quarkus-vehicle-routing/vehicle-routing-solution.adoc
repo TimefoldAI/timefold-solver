@@ -32,8 +32,8 @@ import ai.timefold.solver.core.api.domain.solution.PlanningScore;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRangeProvider;
 import ai.timefold.solver.core.api.score.HardMediumSoftScore;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.service.integration.api.LocationsAwareSolverModel;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.LocationsAwareSolverModel;
 
 @PlanningSolution
 public class VehicleRoutePlan implements LocationsAwareSolverModel<HardMediumSoftScore> {

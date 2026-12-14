@@ -8,13 +8,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
-import ai.timefold.solver.service.maps.service.client.api.model.TravelTimesByTimeframeWithMetadata;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.impl.model.DefaultLocation;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.StaticDaypartBucketing;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,8 +28,8 @@ class RecordingMapServiceTest {
     private static final String OPTIONS = "provider:osrm,location:us-georgia";
 
     private final ObjectMapper mapper = new ObjectMapper();
-    private final Location a = new Location(1.0, 2.0);
-    private final Location b = new Location(3.0, 4.0);
+    private final Location a = Location.of(1.0, 2.0);
+    private final Location b = Location.of(3.0, 4.0);
 
     @TempDir
     Path tempDir;
@@ -125,14 +126,14 @@ class RecordingMapServiceTest {
                 return new TravelTimeAndDistanceWithMetadata(new TravelTimeAndDistance(travelTime, travelTime), List.of());
             }
         });
-        var modelA = new Location(1.0, 2.0);
-        var modelB = new Location(3.0, 4.0);
+        var modelA = Location.of(1.0, 2.0);
+        var modelB = Location.of(3.0, 4.0);
 
         service.getTravelTimeAndDistance(List.of(modelA, modelB), OPTIONS);
 
         // The model attaches the matrix itself afterwards; it must see the same values as without recording.
-        modelA.setTravelTimeMatrix(travelTime);
-        modelB.setTravelTimeMatrix(travelTime);
+        ((DefaultLocation) modelA).setTravelTimeMatrix(travelTime);
+        ((DefaultLocation) modelB).setTravelTimeMatrix(travelTime);
         assertThat(travelTime.get(modelA, modelB)).isEqualTo(10L);
         assertThat(travelTime.get(modelB, modelA)).isEqualTo(20L);
     }
@@ -176,8 +177,8 @@ class RecordingMapServiceTest {
      * Fills a 2x2 matrix for {@code a} and {@code b}, using separate location instances, like the converters do.
      */
     private DistanceMatrix matrix(long aa, long ab, long ba, long bb) {
-        var responseA = new Location(a.getLatitude(), a.getLongitude());
-        var responseB = new Location(b.getLatitude(), b.getLongitude());
+        var responseA = Location.of(a.getLatitude(), a.getLongitude());
+        var responseB = Location.of(b.getLatitude(), b.getLongitude());
         DistanceMatrix matrix = DistanceMatrix.getInstance(2);
         matrix.put(responseA, responseA, aa);
         matrix.put(responseA, responseB, ab);
@@ -188,8 +189,8 @@ class RecordingMapServiceTest {
 
     /** Looks up with fresh location instances, as the matrix is matched by coordinates. */
     private long value(DistanceMatrix matrix, Location from, Location to) {
-        return matrix.get(new Location(from.getLatitude(), from.getLongitude()),
-                new Location(to.getLatitude(), to.getLongitude()));
+        return matrix.get(Location.of(from.getLatitude(), from.getLongitude()),
+                Location.of(to.getLatitude(), to.getLongitude()));
     }
 
     private RecordingMapService recordingService(MapService delegate) {

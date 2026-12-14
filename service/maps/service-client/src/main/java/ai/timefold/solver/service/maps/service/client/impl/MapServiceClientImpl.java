@@ -28,20 +28,19 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.MapServiceOptions;
+import ai.timefold.solver.service.maps.definition.internal.model.IllegalDistanceResponseException;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceConverter;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
-import ai.timefold.solver.service.maps.service.client.api.model.TravelTimesByTimeframeWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.Timeframe;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.error.GoneRuntimeException;
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceOptions;
-import ai.timefold.solver.service.maps.service.integration.internal.model.IllegalDistanceResponseException;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.context.ManagedExecutor;

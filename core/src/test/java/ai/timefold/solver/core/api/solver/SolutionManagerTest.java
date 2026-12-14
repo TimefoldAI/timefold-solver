@@ -3,6 +3,7 @@ package ai.timefold.solver.core.api.solver;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.time.Duration;
@@ -42,6 +43,7 @@ import ai.timefold.solver.core.testdomain.shadow.no_inconsistent_field.TestdataD
 import ai.timefold.solver.core.testdomain.shadow.no_inconsistent_field.TestdataDependencyNoInconsistentFieldEntity;
 import ai.timefold.solver.core.testdomain.shadow.no_inconsistent_field.TestdataDependencyNoInconsistentFieldSolution;
 import ai.timefold.solver.core.testdomain.shadow.no_inconsistent_field.TestdataDependencyNoInconsistentFieldValue;
+import ai.timefold.solver.core.testutil.PlannerTestUtils;
 
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Test;
@@ -153,6 +155,78 @@ public class SolutionManagerTest {
             assertShadowedListValue(softly, b1, b, 1, b0, b2);
             assertShadowedListValue(softly, b2, b, 2, b1, null);
             assertShadowedListValue(softly, c0, c, 0, null, null);
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void computeProblemSizeStatisticsDoesNotUpdate(SolutionManagerSource solutionManagerSource) {
+        var solverFactory =
+                SolverFactory.<TestdataSolution> create(
+                        PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class));
+        var solution = PlannerTestUtils.generateTestdataSolution("s1", 2);
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        var statistics = solutionManager.computeProblemSizeStatistics(solution);
+
+        assertSoftly(softly -> {
+            softly.assertThat(statistics.entityCount()).isEqualTo(2L);
+            softly.assertThat(statistics.variableCount()).isEqualTo(2L);
+            softly.assertThat(statistics.approximateValueCount()).isEqualTo(2L);
+            softly.assertThat(statistics.approximateProblemSizeLog()).isCloseTo(Math.log10(4), within(0.01));
+            softly.assertThat(solution.getScore()).isNull();
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void computeProblemSizeStatisticsUpdateAll(SolutionManagerSource solutionManagerSource) {
+        var solverFactory =
+                SolverFactory.<TestdataSolution> create(
+                        PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class));
+        var solution = PlannerTestUtils.generateTestdataSolution("s1", 2);
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+        var expected = solutionManager.computeProblemSizeStatistics(solution);
+
+        var statistics = solutionManager.computeProblemSizeStatistics(solution, SolutionUpdatePolicy.UPDATE_ALL);
+
+        assertSoftly(softly -> {
+            softly.assertThat(statistics).isEqualTo(expected);
+            softly.assertThat(solution.getScore()).isNotNull();
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void computeProblemSizeStatisticsWithStaleListShadows(SolutionManagerSource solutionManagerSource) {
+        var a0 = new TestdataListValueWithShadowHistory("a0");
+        var a1 = new TestdataListValueWithShadowHistory("a1");
+        var a = new TestdataListEntityWithShadowHistory("a", a0, a1);
+        var b0 = new TestdataListValueWithShadowHistory("b0");
+        var b = new TestdataListEntityWithShadowHistory("b", b0);
+        var c = new TestdataListEntityWithShadowHistory("c");
+        var solution = new TestdataListSolutionWithShadowHistory();
+        solution.setEntityList(Arrays.asList(a, b, c));
+        solution.setValueList(Arrays.asList(a0, a1, b0));
+        var solutionManager = solutionManagerSource.createSolutionManager(SOLVER_FACTORY_LIST);
+
+        var statistics = solutionManager.computeProblemSizeStatistics(solution);
+
+        assertSoftly(softly -> {
+            softly.assertThat(statistics.entityCount()).isEqualTo(3L);
+            softly.assertThat(statistics.approximateValueCount()).isEqualTo(3L);
+            softly.assertThat(solution.getScore()).isNull();
+            assertShadowedListValueAllNull(softly, a0);
+        });
+
+        var updatedStatistics =
+                solutionManager.computeProblemSizeStatistics(solution, SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY);
+
+        assertSoftly(softly -> {
+            softly.assertThat(updatedStatistics).isEqualTo(statistics);
+            softly.assertThat(solution.getScore()).isNull();
+            assertShadowedListValue(softly, a0, a, 0, null, a1);
+            assertShadowedListValue(softly, b0, b, 0, null, null);
         });
     }
 

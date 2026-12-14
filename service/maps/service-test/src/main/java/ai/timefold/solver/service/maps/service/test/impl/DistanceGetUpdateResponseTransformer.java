@@ -10,9 +10,9 @@ import java.io.SequenceInputStream;
 import java.util.Collections;
 import java.util.List;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
@@ -30,8 +30,8 @@ public class DistanceGetUpdateResponseTransformer implements ResponseDefinitionT
      * Used to drive the {@code processUpdateAndStoreInCache} path, which is otherwise unreachable via wiremock.
      */
     public static final String UPDATE_AWARE_LOCATION_SET_NAME = "with-updates";
-    public static final List<Location> UPDATE_OLD_LOCATIONS = List.of(new Location(0, 0), new Location(1, 1));
-    public static final List<Location> UPDATE_NEW_LOCATIONS = List.of(new Location(2, 2));
+    public static final List<Location> UPDATE_OLD_LOCATIONS = List.of(Location.of(0, 0), Location.of(1, 1));
+    public static final List<Location> UPDATE_NEW_LOCATIONS = List.of(Location.of(2, 2));
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HaversineTravelTimeAndDistanceMatrixProvider provider =
