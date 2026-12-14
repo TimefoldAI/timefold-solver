@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import ai.timefold.solver.core.api.domain.solution.PlanningEntityCollectionProperty;
 import ai.timefold.solver.core.api.domain.solution.cloner.SolutionCloner;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
 import ai.timefold.solver.core.api.score.Score;
@@ -17,6 +18,7 @@ import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
+import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
 import ai.timefold.solver.core.impl.util.CollectionUtils;
@@ -46,6 +48,11 @@ final class SolutionValidator<Solution_> {
     private final boolean assertValueRange;
     private final boolean isValueRangeAssertedOnChange;
     private final boolean isAssertClonedSolution;
+    private final List<BasicVariableDescriptor<Solution_>> entityValuedBasicVariableDescriptorList;
+    private final boolean isListVariableEntityValued;
+    // Filled by the entity pass of the latest working solution, emptied when checked.
+    private @Nullable Set<Object> seenEntitySet;
+    private @Nullable Map<Object, AssignedEntityValue> assignedEntityValueMap;
 
     /**
      * @param assertValueRange whether setting a solution checks that every assigned planning value is in its value range
@@ -63,6 +70,18 @@ final class SolutionValidator<Solution_> {
         this.assertValueRange = assertValueRange && validateSolution;
         this.isValueRangeAssertedOnChange = validateSolution && environmentMode.isStepAssertOrMore();
         this.isAssertClonedSolution = environmentMode.isFullyAsserted();
+        this.entityValuedBasicVariableDescriptorList = solutionDescriptor.getEntityDescriptors().stream()
+                .flatMap(entityDescriptor -> entityDescriptor.getBasicVariableDescriptorList().stream())
+                .filter(variableDescriptor -> canHoldEntity(variableDescriptor.getVariablePropertyType()))
+                .distinct()
+                .toList();
+        this.isListVariableEntityValued =
+                listVariableDescriptor != null && canHoldEntity(listVariableDescriptor.getElementType());
+    }
+
+    private boolean canHoldEntity(Class<?> valueType) {
+        return solutionDescriptor.getEntityDescriptors().stream()
+                .anyMatch(entityDescriptor -> valueType.isAssignableFrom(entityDescriptor.getEntityClass()));
     }
 
     boolean isAssertValueRange() {
@@ -74,12 +93,7 @@ final class SolutionValidator<Solution_> {
     // ************************************************************************
 
     /**
-     * Creates the checks that run on every entity of the working solution when it is set:
-     * <ul>
-     * <li>no two entities are equal;</li>
-     * <li>no basic variable is pinned to null when unassigned values are not allowed;</li>
-     * <li>if {@code assertValueRange} is enabled, every assigned planning value is in its value range.</li>
-     * </ul>
+     * Creates the checks that run on every entity of the working solution when it is set.
      * Create a fresh one for every working solution, as it remembers the entities it saw.
      * Apply it to the entities only, after the value range manager is reset with the working solution:
      * a problem fact collection of a supertype can also hold entities.
@@ -98,6 +112,11 @@ final class SolutionValidator<Solution_> {
             }
             validateDuplicatedEntity(entityClassToEntitySetMap, entityDescriptor, entity);
         };
+        if (!entityValuedBasicVariableDescriptorList.isEmpty() || isListVariableEntityValued) {
+            seenEntitySet = CollectionUtils.newIdentityHashSet(0);
+            assignedEntityValueMap = new IdentityHashMap<>();
+            entityValidator = entityValidator.andThen(this::collectEntityAndAssignedEntityValues);
+        }
         if (!assertValueRange) {
             return entityValidator;
         }
@@ -105,6 +124,58 @@ final class SolutionValidator<Solution_> {
         // to ensure assigned planning values are included in the solution range or any entity value range.
         // The unassigned count of the list variable relies on it.
         return entityValidator.andThen(this::validateValueRangeForEntity);
+    }
+
+    private void collectEntityAndAssignedEntityValues(Object entity) {
+        Objects.requireNonNull(seenEntitySet).add(entity);
+        var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
+        for (var variableDescriptor : entityDescriptor.getBasicVariableDescriptorList()) {
+            if (entityValuedBasicVariableDescriptorList.contains(variableDescriptor)) {
+                collectAssignedEntityValue(entity, variableDescriptor.getVariableName(), variableDescriptor.getValue(entity));
+            }
+        }
+        if (isListVariableEntityValued && Objects.requireNonNull(listVariableDescriptor).getEntityDescriptor()
+                .matchesEntity(entity)) {
+            for (var element : listVariableDescriptor.getValue(entity)) {
+                collectAssignedEntityValue(entity, listVariableDescriptor.getVariableName(), element);
+            }
+        }
+    }
+
+    private void collectAssignedEntityValue(Object entity, String variableName, @Nullable Object value) {
+        if (value != null && solutionDescriptor.findEntityDescriptor(value.getClass()) != null) {
+            Objects.requireNonNull(assignedEntityValueMap).putIfAbsent(value, new AssignedEntityValue(entity, variableName));
+        }
+    }
+
+    /**
+     * Fails if an assigned planning value is a planning entity that is not in the solution,
+     * because nothing would update its shadow variables.
+     * Runs after the entity pass, as an entity can be visited after the entity that holds it.
+     */
+    private void validateAssignedEntitiesArePresent() {
+        if (assignedEntityValueMap == null || seenEntitySet == null) {
+            return;
+        }
+        try {
+            for (var entry : assignedEntityValueMap.entrySet()) {
+                if (!seenEntitySet.contains(entry.getKey())) {
+                    var assignedEntityValue = entry.getValue();
+                    throw new IllegalStateException("""
+                            The value (%s) of the planning variable (%s) of the entity (%s) is a planning entity, \
+                            but it is not in the solution's entity collections.
+                            Maybe add it to a @%s of the solution?"""
+                            .formatted(entry.getKey(), assignedEntityValue.variableName(), assignedEntityValue.entity(),
+                                    PlanningEntityCollectionProperty.class.getSimpleName()));
+                }
+            }
+        } finally {
+            seenEntitySet = null;
+            assignedEntityValueMap = null;
+        }
+    }
+
+    private record AssignedEntityValue(Object entity, String variableName) {
     }
 
     /**
@@ -155,6 +226,7 @@ final class SolutionValidator<Solution_> {
         if (validateSolution) {
             validateListValuesFitInValueRange(initializationStatistics);
         }
+        validateAssignedEntitiesArePresent();
     }
 
     /**

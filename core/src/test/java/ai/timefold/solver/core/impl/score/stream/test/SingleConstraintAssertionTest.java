@@ -21,6 +21,7 @@ import ai.timefold.solver.core.api.score.stream.DefaultConstraintJustification;
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
 import ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion;
 import ai.timefold.solver.core.testdomain.TestdataValue;
+import ai.timefold.solver.core.testdomain.common.TestdataSortableValue;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestFirstJustification;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestSecondJustification;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierConstraintProvider;
@@ -38,6 +39,8 @@ import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNo
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListEntityWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListSolutionWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListValueWithShadowHistory;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -89,6 +92,8 @@ class SingleConstraintAssertionTest {
     private static final String THERE_SHOULD_BE_PENALTIES = "There should be penalties";
     private static final String THERE_SHOULD_BE_NO_PENALTIES = "There should be no penalties";
     private static final String EXPECTED_PENALTY_MORE_THAN = "Expected penalty more than";
+    private static final String ENTITY_NOT_IN_SOLUTION_MESSAGE =
+            "is a planning entity, but it is not in the solution's entity collections";
     private static final String EXPECTED_PENALTY_LESS_THAN = "Expected penalty less than";
     private static final String EXPECTED_EXACTLY_ONE_PENALTY = "There should only be one penalty";
     private static final String EXPECTED_PENALTY = "Expected penalty";
@@ -1363,7 +1368,7 @@ class SingleConstraintAssertionTest {
     }
 
     @Test
-    void withoutSolutionValidationBasicVariableWithShadowVariables() {
+    void withoutSolutionValidationFailsOnBasicEntityValueNotInSolution() {
         var verifier = ConstraintVerifier.build(new TestdataBasicVarShadowConstraintProvider(),
                 TestdataBasicVarSolution.class,
                 TestdataBasicVarEntity.class,
@@ -1380,54 +1385,49 @@ class SingleConstraintAssertionTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("outside of the related value range");
 
-        assertThatCode(() -> verifier.verifyThat(TestdataBasicVarShadowConstraintProvider::penalizeDurationInDays)
+        assertThatThrownBy(() -> verifier.verifyThat(TestdataBasicVarShadowConstraintProvider::penalizeDurationInDays)
                 .givenSolution(solution)
                 .withoutSolutionValidation()
                 .settingAllShadowVariables()
                 .penalizesBy(3))
-                .doesNotThrowAnyException();
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(ENTITY_NOT_IN_SOLUTION_MESSAGE);
     }
 
     @Test
     void withoutSolutionValidationListVariable() {
-        var verifier = ConstraintVerifier.build(new TestdataListValueConstraintProvider(),
-                TestdataListSolution.class,
-                TestdataListEntity.class,
-                TestdataListValue.class);
+        var verifier = buildListSortableVerifier();
+        var outsideValue = new TestdataSortableValue("outside", 0);
+        var entity = new TestdataListSortableEntity("e1", 0);
+        entity.setValueList(List.of(outsideValue));
 
-        var inRangeValue = new TestdataListValue("v1");
-        var outsideValue = new TestdataListValue("outside");
-        var entity = new TestdataListEntity("e1", outsideValue);
-        outsideValue.setEntity(entity);
-        outsideValue.setIndex(0);
-
-        var solutionWithinRangeSize = new TestdataListSolution();
-        solutionWithinRangeSize.setValueList(List.of(inRangeValue));
+        var solutionWithinRangeSize = new TestdataListSortableSolution();
+        solutionWithinRangeSize.setValueList(List.of(new TestdataSortableValue("v1", 0)));
         solutionWithinRangeSize.setEntityList(List.of(entity));
 
-        assertThatThrownBy(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+        assertThatThrownBy(() -> verifier.verifyThat(TestdataListSortableSizeConstraintProvider::penalizeListSize)
                 .givenSolution(solutionWithinRangeSize)
                 .penalizesBy(1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("outside of the related value range");
 
-        assertThatCode(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+        assertThatCode(() -> verifier.verifyThat(TestdataListSortableSizeConstraintProvider::penalizeListSize)
                 .givenSolution(solutionWithinRangeSize)
                 .withoutSolutionValidation()
                 .penalizesBy(1))
                 .doesNotThrowAnyException();
 
-        var solutionExceedingRangeSize = new TestdataListSolution();
+        var solutionExceedingRangeSize = new TestdataListSortableSolution();
         solutionExceedingRangeSize.setValueList(Collections.emptyList());
         solutionExceedingRangeSize.setEntityList(List.of(entity));
 
-        assertThatThrownBy(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+        assertThatThrownBy(() -> verifier.verifyThat(TestdataListSortableSizeConstraintProvider::penalizeListSize)
                 .givenSolution(solutionExceedingRangeSize)
                 .penalizesBy(1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("outside of the related value range");
 
-        assertThatCode(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+        assertThatCode(() -> verifier.verifyThat(TestdataListSortableSizeConstraintProvider::penalizeListSize)
                 .givenSolution(solutionExceedingRangeSize)
                 .withoutSolutionValidation()
                 .penalizesBy(1))
@@ -1437,11 +1437,31 @@ class SingleConstraintAssertionTest {
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
     void withoutSolutionValidationAcceptsListsLargerThanValueRange(boolean settingAllShadowVariables) {
+        var verifier = buildListSortableVerifier();
+        // The value range [v1] is smaller than the list [v1, x].
+        var v1 = new TestdataSortableValue("v1", 0);
+        var entity = new TestdataListSortableEntity("e1", 0);
+        entity.setValueList(List.of(v1, new TestdataSortableValue("x", 0)));
+        var solution = new TestdataListSortableSolution();
+        solution.setValueList(List.of(v1));
+        solution.setEntityList(List.of(entity));
+
+        assertThatCode(() -> {
+            var assertion = verifier.verifyThat(TestdataListSortableSizeConstraintProvider::penalizeListSize)
+                    .givenSolution(solution)
+                    .withoutSolutionValidation();
+            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).penalizesBy(2);
+        }).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationFailsOnListEntityValueNotInSolution(boolean settingAllShadowVariables) {
         var verifier = ConstraintVerifier.build(new TestdataListValueConstraintProvider(),
                 TestdataListSolution.class,
                 TestdataListEntity.class,
                 TestdataListValue.class);
-        // The value range [v1] is smaller than the list [v1, x].
+        // The value x is an entity, but it is not in the value list, which is its entity collection.
         var v1 = new TestdataListValue("v1");
         var x = new TestdataListValue("x");
         var e1 = new TestdataListEntity("e1", v1, x);
@@ -1453,42 +1473,38 @@ class SingleConstraintAssertionTest {
         solution.setValueList(List.of(v1));
         solution.setEntityList(List.of(e1));
 
-        assertThatCode(() -> {
+        assertThatThrownBy(() -> {
             var assertion = verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
                     .givenSolution(solution)
                     .withoutSolutionValidation();
             (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).penalizesBy(2);
-        }).doesNotThrowAnyException();
+        }).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("The value (x) of the planning variable (valueList) of the entity (e1)")
+                .hasMessageContaining(ENTITY_NOT_IN_SOLUTION_MESSAGE);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = { false, true })
-    void withoutSolutionValidationAcceptsListsLargerThanValueRangeWhenFullyExternalized(
-            boolean settingAllShadowVariables) {
-        var verifier = ConstraintVerifier.build(new TestdataShadowHistoryListConstraintProvider(),
-                TestdataListSolutionWithShadowHistory.class,
-                TestdataListEntityWithShadowHistory.class,
-                TestdataListValueWithShadowHistory.class);
-        // The value range [v1] is smaller than the list [v1, x].
-        var v1 = new TestdataListValueWithShadowHistory("v1");
-        var x = new TestdataListValueWithShadowHistory("x");
-        var e1 = new TestdataListEntityWithShadowHistory("e1", v1, x);
-        v1.setEntity(e1);
-        v1.setIndex(0);
-        v1.setNext(x);
-        x.setEntity(e1);
-        x.setIndex(1);
-        x.setPrevious(v1);
-        var solution = new TestdataListSolutionWithShadowHistory();
-        solution.setValueList(List.of(v1));
-        solution.setEntityList(List.of(e1));
+    /**
+     * The list values are problem facts, so values outside of the value range are in no entity collection legally.
+     */
+    private static ConstraintVerifier<TestdataListSortableSizeConstraintProvider, TestdataListSortableSolution>
+            buildListSortableVerifier() {
+        return ConstraintVerifier.build(new TestdataListSortableSizeConstraintProvider(),
+                TestdataListSortableSolution.class,
+                TestdataListSortableEntity.class);
+    }
 
-        assertThatCode(() -> {
-            var assertion = verifier.verifyThat(TestdataShadowHistoryListConstraintProvider::penalizeAssignedValueCount)
-                    .givenSolution(solution)
-                    .withoutSolutionValidation();
-            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).penalizesBy(2);
-        }).doesNotThrowAnyException();
+    private static final class TestdataListSortableSizeConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint @NonNull [] defineConstraints(@NonNull ConstraintFactory constraintFactory) {
+            return new Constraint[] { penalizeListSize(constraintFactory) };
+        }
+
+        Constraint penalizeListSize(ConstraintFactory constraintFactory) {
+            return constraintFactory.forEach(TestdataListSortableEntity.class)
+                    .penalize(HardSoftScore.ONE_SOFT, entity -> entity.getValueList().size())
+                    .asConstraint("Penalize list size");
+        }
     }
 
     @ParameterizedTest

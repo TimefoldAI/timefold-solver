@@ -244,8 +244,8 @@ public class SolutionManagerTest {
 
     @ParameterizedTest
     @EnumSource(SolutionManagerSource.class)
-    void updateClearsStaleShadowsOfUnassignedListValueOnlyInTheValueRange(SolutionManagerSource solutionManagerSource) {
-        // No entity collection holds the values: only the value range reaches the unassigned one.
+    void updateFailsOnListValueOnlyInTheValueRange(SolutionManagerSource solutionManagerSource) {
+        // No entity collection holds the values, so nothing would update their shadow variables.
         var solverFactory = SolverFactory.<TestdataListValueRangeOnlySolution> create(new SolverConfig()
                 .withSolutionClass(TestdataListValueRangeOnlySolution.class)
                 .withEntityClasses(TestdataListEntity.class, TestdataListValue.class)
@@ -256,22 +256,15 @@ public class SolutionManagerTest {
                 SolutionUpdatePolicy.UPDATE_ALL)) {
             var v1 = new TestdataListValue("v1");
             var v2 = new TestdataListValue("v2");
-            var e1 = new TestdataListEntity("e1", v1);
-            var e2 = new TestdataListEntity("e2");
-            v2.setEntity(e2); // Stale, v2 is in no list.
-            v2.setIndex(0);
             var solution = new TestdataListValueRangeOnlySolution();
-            solution.setEntityList(List.of(e1, e2));
+            solution.setEntityList(List.of(new TestdataListEntity("e1", v1), new TestdataListEntity("e2")));
             solution.setValueList(List.of(v1, v2));
 
-            solutionManager.update(solution, solutionUpdatePolicy);
-
-            assertSoftly(softly -> {
-                softly.assertThat(v1.getEntity()).as(solutionUpdatePolicy.name()).isEqualTo(e1);
-                softly.assertThat(v1.getIndex()).as(solutionUpdatePolicy.name()).isZero();
-                softly.assertThat(v2.getEntity()).as(solutionUpdatePolicy.name()).isNull();
-                softly.assertThat(v2.getIndex()).as(solutionUpdatePolicy.name()).isNull();
-            });
+            assertThatThrownBy(() -> solutionManager.update(solution, solutionUpdatePolicy))
+                    .as(solutionUpdatePolicy.name())
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (v1) of the planning variable (valueList) of the entity (e1)")
+                    .hasMessageContaining("is a planning entity, but it is not in the solution's entity collections");
         }
     }
 

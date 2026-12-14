@@ -15,6 +15,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
 import ai.timefold.solver.core.testdomain.TestdataValue;
+import ai.timefold.solver.core.testdomain.common.TestdataSortableValue;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierConstraintProvider;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierExtendedSolution;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierFirstEntity;
@@ -25,6 +26,8 @@ import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListEntity;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListSolution;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListValue;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -201,27 +204,24 @@ class MultiConstraintAssertionTest {
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
     void withoutSolutionValidationAcceptsListsLargerThanValueRange(boolean settingAllShadowVariables) {
+        // The list values are problem facts, so values outside of the value range are in no entity collection legally.
         var constraintVerifier = ConstraintVerifier.build(new TestdataListSizeConstraintProvider(),
-                TestdataListSolution.class,
-                TestdataListEntity.class,
-                TestdataListValue.class);
+                TestdataListSortableSolution.class,
+                TestdataListSortableEntity.class);
         // The value range [v1] is smaller than the list [v1, x].
-        var v1 = new TestdataListValue("v1");
-        var x = new TestdataListValue("x");
-        var e1 = new TestdataListEntity("e1", v1, x);
-        v1.setEntity(e1);
-        v1.setIndex(0);
-        x.setEntity(e1);
-        x.setIndex(1);
-        var solution = new TestdataListSolution();
+        var v1 = new TestdataSortableValue("v1", 0);
+        var entity = new TestdataListSortableEntity("e1", 0);
+        entity.setValueList(List.of(v1, new TestdataSortableValue("x", 0)));
+        var solution = new TestdataListSortableSolution();
         solution.setValueList(List.of(v1));
-        solution.setEntityList(List.of(e1));
+        solution.setEntityList(List.of(entity));
 
         assertThatCode(() -> {
             var assertion = constraintVerifier.verifyThat()
                     .givenSolution(solution)
                     .withoutSolutionValidation();
-            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).scores(SimpleScore.of(-2));
+            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion)
+                    .scores(HardSoftScore.ofSoft(-2));
         }).doesNotThrowAnyException();
     }
 
@@ -230,8 +230,8 @@ class MultiConstraintAssertionTest {
         @Override
         public Constraint @NonNull [] defineConstraints(@NonNull ConstraintFactory constraintFactory) {
             return new Constraint[] {
-                    constraintFactory.forEach(TestdataListEntity.class)
-                            .penalize(SimpleScore.ONE, entity -> entity.getValueList().size())
+                    constraintFactory.forEach(TestdataListSortableEntity.class)
+                            .penalize(HardSoftScore.ONE_SOFT, entity -> entity.getValueList().size())
                             .asConstraint("Penalize list size")
             };
         }
@@ -337,7 +337,7 @@ class MultiConstraintAssertionTest {
     }
 
     @Test
-    void withoutSolutionValidationWithShadowVariables() {
+    void withoutSolutionValidationFailsOnEntityValueNotInSolution() {
         var constraintVerifier = ConstraintVerifier.build(new TestdataBasicVarShadowConstraintProvider(),
                 TestdataBasicVarSolution.class,
                 TestdataBasicVarEntity.class,
@@ -354,12 +354,13 @@ class MultiConstraintAssertionTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("outside of the related value range");
 
-        assertThatCode(() -> constraintVerifier.verifyThat()
+        assertThatThrownBy(() -> constraintVerifier.verifyThat()
                 .givenSolution(solution)
                 .withoutSolutionValidation()
                 .settingAllShadowVariables()
                 .scores(HardSoftScore.ofHard(-3)))
-                .doesNotThrowAnyException();
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("is a planning entity, but it is not in the solution's entity collections");
     }
 
     private static final class TestdataBasicVarShadowConstraintProvider implements ConstraintProvider {

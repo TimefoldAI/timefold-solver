@@ -124,6 +124,18 @@ If your move now fails, make its range cover everything it changes.
 For example, appending one element to the end of a list is `beforeListVariableChanged(entity, "valueList", size, size)` followed by `afterListVariableChanged(entity, "valueList", size, size + 1)`.
 ====
 
+icon:eye[set=far] Assigned planning entities must be in an entity collection
+[%collapsible%open]
+====
+Every planning entity of a solution must be in a `@PlanningEntityCollectionProperty` or a `@PlanningEntityProperty`.
+This rule is not new, but the solver did not enforce it for a planning value that is itself a planning entity.
+For example, a solution could hold the visits of a list variable only in a value range.
+The solver never updated the declarative shadow variables of such an entity, and `forEach()` in constraints did not include it.
+The solver, `SolutionManager` and `ConstraintVerifier` now fail fast on such a solution with `IllegalStateException`.
+If this affects you, put the values in an entity collection.
+You can use the same collection as the value range.
+====
+
 icon:eye[set=far] New methods on `Solver`, `SolverJob` and `FinalBestSolutionEvent`
 [%collapsible%open]
 ====
