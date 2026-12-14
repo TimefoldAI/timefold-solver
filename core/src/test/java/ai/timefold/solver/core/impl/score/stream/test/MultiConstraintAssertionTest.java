@@ -3,6 +3,7 @@ package ai.timefold.solver.core.impl.score.stream.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -14,6 +15,7 @@ import ai.timefold.solver.core.api.score.stream.Constraint;
 import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
+import ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion;
 import ai.timefold.solver.core.testdomain.TestdataValue;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierConstraintProvider;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierExtendedSolution;
@@ -38,6 +40,7 @@ import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMu
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 
 class MultiConstraintAssertionTest {
 
@@ -293,6 +296,10 @@ class MultiConstraintAssertionTest {
                 .withoutValueRangeCheck()
                 .scores(HardSoftScore.of(-5, 2)))
                 .doesNotThrowAnyException();
+
+        var unimplementedAssertion = mock(ShadowVariableAwareMultiConstraintAssertion.class, Answers.CALLS_REAL_METHODS);
+        assertThatThrownBy(unimplementedAssertion::withoutValueRangeCheck)
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

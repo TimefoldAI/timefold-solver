@@ -2038,7 +2038,7 @@ Java::
 ====
 
 For list variables that do not allow unassigned values,
-assigned items still cannot exceed the value range size or appear more than once.
+total assigned items still cannot exceed the value range size.
 
 [NOTE]
 ====

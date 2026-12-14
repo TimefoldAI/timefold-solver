@@ -11,12 +11,16 @@ public interface ShadowVariableAwareMultiConstraintAssertion extends MultiConstr
      * <p>
      * Useful in unit tests that build a partial solution without populating every {@code @ValueRangeProvider}.
      * For list variables that do not allow unassigned values,
-     * assigned values still cannot exceed the value range size or appear more than once.
+     * total assigned values still cannot exceed the value range size.
      * Must be called before {@link #settingAllShadowVariables()} or any assertion method.
      *
      * @return this, to allow chaining {@link #settingAllShadowVariables()} or an assertion method
+     * @throws UnsupportedOperationException if this implementation does not support disabling value range checks
      */
-    ShadowVariableAwareMultiConstraintAssertion withoutValueRangeCheck();
+    default ShadowVariableAwareMultiConstraintAssertion withoutValueRangeCheck() {
+        throw new UnsupportedOperationException(
+                "The class (%s) does not implement withoutValueRangeCheck().".formatted(getClass().getName()));
+    }
 
     /**
      * The method allows the code under test that uses any type of shadow variables

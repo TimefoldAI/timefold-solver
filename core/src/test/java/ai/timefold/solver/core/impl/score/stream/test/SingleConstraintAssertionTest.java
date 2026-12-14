@@ -3,6 +3,7 @@ package ai.timefold.solver.core.impl.score.stream.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -19,6 +20,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.DefaultConstraintJustification;
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
+import ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion;
 import ai.timefold.solver.core.testdomain.TestdataValue;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestFirstJustification;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestSecondJustification;
@@ -51,6 +53,7 @@ import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMu
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 
 class SingleConstraintAssertionTest {
 
@@ -1354,6 +1357,10 @@ class SingleConstraintAssertionTest {
                 .withoutValueRangeCheck()
                 .penalizes(1))
                 .doesNotThrowAnyException();
+
+        var unimplementedAssertion = mock(ShadowVariableAwareSingleConstraintAssertion.class, Answers.CALLS_REAL_METHODS);
+        assertThatThrownBy(unimplementedAssertion::withoutValueRangeCheck)
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

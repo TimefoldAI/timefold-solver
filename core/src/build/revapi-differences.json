@@ -183,6 +183,22 @@
         },
         {
           "ignore": true,
+          "code": "java.annotation.added",
+          "old": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion",
+          "new": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion",
+          "annotation": "@org.jspecify.annotations.NullMarked",
+          "justification": "@NullMarked only refines JSpecify nullability defaults for static analysis; it adds no members and does not change binary or source compatibility."
+        },
+        {
+          "ignore": true,
+          "code": "java.annotation.added",
+          "old": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion",
+          "new": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion",
+          "annotation": "@org.jspecify.annotations.NullMarked",
+          "justification": "@NullMarked only refines JSpecify nullability defaults for static analysis; it adds no members and does not change binary or source compatibility."
+        },
+        {
+          "ignore": true,
           "code": "java.method.addedToInterface",
           "new": "method <Result_> Result_ ai.timefold.solver.core.api.solver.phase.PhaseCommandContext<Solution_>::executeTemporarily(ai.timefold.solver.core.preview.api.move.Move<Solution_>, java.util.function.Function<Solution_, Result_>, java.util.function.Function<Solution_, Result_>)",
           "justification": "PhaseCommandContext is only ever supplied by the solver to PhaseCommand.changeWorkingSolution(context); it is not implemented by user code."
