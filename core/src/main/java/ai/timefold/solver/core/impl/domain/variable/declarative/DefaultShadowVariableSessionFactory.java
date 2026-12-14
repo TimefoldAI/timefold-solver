@@ -177,16 +177,17 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
 
     static <Solution_> VariableReferenceGraph buildGraphForStructureAndDirection(
             GraphStructure.GraphStructureAndDirection graphStructureAndDirection, GraphDescriptor<Solution_> graphDescriptor) {
+        // Walking a list needs the score director's list variable state supply;
+        // without one, the whole model is covered by the arbitrary graph.
+        var hasScoreDirector = graphDescriptor.changedVariableNotifier().innerScoreDirector() != null;
         return switch (graphStructureAndDirection.structure()) {
             case EMPTY -> EmptyVariableReferenceGraph.INSTANCE;
-            case SINGLE_DIRECTIONAL_PARENT -> {
-                var scoreDirector =
-                        graphDescriptor.variableReferenceGraphBuilder().changedVariableNotifier.innerScoreDirector();
-                if (scoreDirector == null) {
-                    yield buildArbitraryGraph(graphDescriptor);
-                }
-                yield buildSingleDirectionalParentGraph(graphDescriptor, graphStructureAndDirection);
-            }
+            case LIST_CHAIN -> hasScoreDirector
+                    ? buildListChainGraph(graphDescriptor)
+                    : buildArbitraryGraph(graphDescriptor);
+            case SINGLE_DIRECTIONAL_PARENT -> hasScoreDirector
+                    ? buildSingleDirectionalParentGraph(graphDescriptor, graphStructureAndDirection)
+                    : buildArbitraryGraph(graphDescriptor);
             case ARBITRARY_SINGLE_ENTITY_AT_MOST_ONE_DIRECTIONAL_PARENT_TYPE, NO_DYNAMIC_EDGES, ARBITRARY ->
                 buildArbitraryGraph(graphDescriptor);
         };
@@ -217,6 +218,106 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
                 canTerminateEarly, graphDescriptor.entities());
     }
 
+    static <Solution_> VariableReferenceGraph buildListChainGraph(GraphDescriptor<Solution_> graphDescriptor) {
+        var solutionDescriptor = graphDescriptor.solutionDescriptor();
+        var listChain = Objects.requireNonNull(ListChain.of(solutionDescriptor));
+        var listVariableDescriptor = listChain.listVariableDescriptor();
+        var listEntityDescriptor = listVariableDescriptor.getEntityDescriptor();
+        var listEntityClass = listEntityDescriptor.getEntityClass();
+        if (Arrays.stream(graphDescriptor.entities()).noneMatch(listEntityClass::isInstance)) {
+            // No chain node to process: every element is unassigned.
+            return buildArbitraryGraph(graphDescriptor);
+        }
+        var elementDescriptorList = listChain.elementDescriptorList();
+        var innerDescriptorList = solutionDescriptor.getDeclarativeShadowVariableDescriptors().stream()
+                .filter(descriptor -> !elementDescriptorList.contains(descriptor))
+                .toList();
+        var listVariableMetaModel = listVariableDescriptor.<Object, Object> getVariableMetaModel();
+
+        var changedVariableNotifier = graphDescriptor.changedVariableNotifier();
+        // The detection requires the list entity to have declarative shadow variables.
+        var listEntityConsistencyState = graphDescriptor.consistencyTracker()
+                .getDeclarativeEntityConsistencyState(listEntityDescriptor);
+        var elementConsistencyState = graphDescriptor.consistencyTracker()
+                .getDeclarativeEntityConsistencyState(elementDescriptorList.getFirst().getEntityDescriptor());
+        // When a pre-chain variable changes, its entity's whole list is walked, since any element may read it.
+        var preChainVariableDescriptorList = listChain.preChainVariableIdList().stream()
+                .map(variableId -> Objects.requireNonNull(listEntityDescriptor.getVariableDescriptor(variableId.name())))
+                .toList();
+        var chainUpdater = new ListChainUpdater<>(listVariableDescriptor, listChain.isChainInListOrder(),
+                listEntityConsistencyState, elementConsistencyState, elementDescriptorList,
+                preChainVariableDescriptorList, hasNoNonDeclarativeSourcesFromParent(elementDescriptorList));
+
+        var innerGraphDescriptor = new GraphDescriptor<>(graphDescriptor.consistencyTracker(), solutionDescriptor,
+                graphDescriptor.ignoreInconsistentSolutions(), new VariableReferenceGraphBuilder<>(changedVariableNotifier),
+                graphDescriptor.entities(), graphDescriptor.graphCreator());
+        var builder = innerGraphDescriptor.variableReferenceGraphBuilder();
+        builder.excludesListElements = true;
+        populateArbitraryGraph(innerGraphDescriptor, innerDescriptorList);
+
+        addChainNodes(builder, graphDescriptor.entities(), listEntityClass, listVariableMetaModel, chainUpdater,
+                listChain.preChainVariableIdList(), listChain.postChainVariableIdList());
+        if (!builder.isGraphFixed) {
+            // A dynamic edge, such as one from a planning variable chaining the list entities,
+            // could close a dependency loop through a chain node while solving.
+            LOGGER.trace("The graph around the chain nodes is not fixed; falling back to the arbitrary graph.");
+            return buildArbitraryGraph(graphDescriptor);
+        }
+        // The arbitrary graph may not have a loop through the chain edges: there, each element variable has
+        // a node of its own, reached through the dynamic edges of a LIST_ELEMENT source, which a move can change.
+        // The chain node stands for every variable of every element of its list entity instead,
+        // so failing fast on the loop would reject a model the arbitrary graph solves;
+        // the arbitrary graph fails the build fast itself on a fixed loop.
+        if (builder.newFixedEdgeGraph().commitChanges(new BitSet())) {
+            LOGGER.trace("The chain node edges form a dependency loop; falling back to the arbitrary graph.");
+            return buildArbitraryGraph(graphDescriptor);
+        }
+        // Never empty: every list entity has a chain node.
+        @SuppressWarnings("unchecked")
+        var innerGraph = (AbstractVariableReferenceGraph<Solution_, ?>) builder.build(innerGraphDescriptor.graphCreator(),
+                innerGraphDescriptor.ignoreInconsistentSolutions());
+        // Looked up only now: building merges the nodes of each entity, which renumbers every node.
+        for (var listEntity : graphDescriptor.entities()) {
+            if (listEntityClass.isInstance(listEntity)) {
+                chainUpdater.addListEntity(listEntity, builder.lookupOrError(listVariableMetaModel, listEntity));
+            }
+        }
+        var listVariableState = Objects.requireNonNull(changedVariableNotifier.innerScoreDirector())
+                .<Object, Object> getListVariableState(listVariableDescriptor);
+        return new ListChainVariableReferenceGraph<>(innerGraph, chainUpdater, listVariableState,
+                listChain.elementEntityClass(), elementConsistencyState, elementDescriptorList,
+                changedVariableNotifier, graphDescriptor.entities());
+    }
+
+    /**
+     * Adds one chain node per list entity, with the fixed edges ordering it after its entity's
+     * pre-chain variables and before its post-chain variables.
+     */
+    private static <Solution_> void addChainNodes(
+            VariableReferenceGraphBuilder<Solution_> builder, Object[] entities, Class<?> listEntityClass,
+            VariableMetaModel<Solution_, ?, ?> listVariableMetaModel, ListChainUpdater<Solution_> chainUpdater,
+            List<VariableMetaModel<?, ?, ?>> preChainVariableIdList,
+            List<VariableMetaModel<?, ?, ?>> postChainVariableIdList) {
+        for (var listEntity : entities) {
+            if (!listEntityClass.isInstance(listEntity)) {
+                continue;
+            }
+            // Every chain node shares the updater, identified by the list variable itself,
+            // so that a lookup by variable and entity finds it.
+            // Its edges are dynamic: the list's contents change while solving.
+            // This also keeps the chain node out of the merge of its entity's nodes: it counts one more
+            // ancestor with dynamic edges than its pre-chain nodes, and one less than its post-chain nodes.
+            builder.addVariableReferenceEntity(listEntity, true, chainUpdater);
+            var chainNode = builder.lookupOrError(listVariableMetaModel, listEntity);
+            for (var preChainVariableId : preChainVariableIdList) {
+                builder.addFixedEdge(builder.lookupOrError(preChainVariableId, listEntity), chainNode);
+            }
+            for (var postChainVariableId : postChainVariableIdList) {
+                builder.addFixedEdge(chainNode, builder.lookupOrError(postChainVariableId, listEntity));
+            }
+        }
+    }
+
     private static <Solution_> boolean hasNoNonDeclarativeSourcesFromParent(
             List<DeclarativeShadowVariableDescriptor<Solution_>> declarativeShadowVariables) {
         for (var declarativeShadowVariable : declarativeShadowVariables) {
@@ -234,7 +335,7 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
     /**
      * @return null if the variables of an entity read each other in a loop
      */
-    private static <Solution_> @Nullable List<DeclarativeShadowVariableDescriptor<Solution_>>
+    static <Solution_> @Nullable List<DeclarativeShadowVariableDescriptor<Solution_>>
             topologicallySortedDeclarativeShadowVariables(
                     List<DeclarativeShadowVariableDescriptor<Solution_>> declarativeShadowVariables) {
         Map<String, Integer> nameToIndex = new LinkedHashMap<>();
@@ -274,8 +375,14 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
     }
 
     private static <Solution_> VariableReferenceGraph buildArbitraryGraph(GraphDescriptor<Solution_> graphDescriptor) {
-        var declarativeShadowVariableDescriptors =
-                graphDescriptor.solutionDescriptor().getDeclarativeShadowVariableDescriptors();
+        populateArbitraryGraph(graphDescriptor,
+                graphDescriptor.solutionDescriptor().getDeclarativeShadowVariableDescriptors());
+        return graphDescriptor.variableReferenceGraphBuilder().build(graphDescriptor.graphCreator(),
+                graphDescriptor.ignoreInconsistentSolutions());
+    }
+
+    private static <Solution_> void populateArbitraryGraph(GraphDescriptor<Solution_> graphDescriptor,
+            List<DeclarativeShadowVariableDescriptor<Solution_>> declarativeShadowVariableDescriptors) {
         // Create one graph node per entity/declarative shadow variable pair;
         // the graph builder merges the nodes of an entity where the edges allow it.
         // Maps a variable id to its source aliases;
@@ -285,11 +392,11 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         var declarativeShadowVariableToAliasMap = createGraphNodes(
                 graphDescriptor,
                 declarativeShadowVariableDescriptors);
-        return buildVariableReferenceGraph(graphDescriptor, declarativeShadowVariableDescriptors,
+        populateVariableReferenceGraph(graphDescriptor, declarativeShadowVariableDescriptors,
                 declarativeShadowVariableToAliasMap);
     }
 
-    private static <Solution_> VariableReferenceGraph buildVariableReferenceGraph(
+    private static <Solution_> void populateVariableReferenceGraph(
             GraphDescriptor<Solution_> graphDescriptor,
             List<DeclarativeShadowVariableDescriptor<Solution_>> declarativeShadowVariableDescriptors,
             VariableAliasMapping variableAliasMapping) {
@@ -307,8 +414,6 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         // Create the fixed edges in the graph
         createFixedVariableRelationEdges(graphDescriptor.variableReferenceGraphBuilder(), graphDescriptor.entities(),
                 declarativeShadowVariableDescriptors);
-        return graphDescriptor.variableReferenceGraphBuilder().build(graphDescriptor.graphCreator(),
-                graphDescriptor.ignoreInconsistentSolutions());
     }
 
     private record VariableAliasMapping(Map<VariableMetaModel<?, ?, ?>, Set<VariableSourceReference>> backingMap) {
@@ -336,14 +441,14 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         // One shared updater per non-null alignment key, created by the first
         // member entity in iteration order; all members update through it.
         var alignmentKeyToSharedUpdater =
-                new HashMap<DeclarativeShadowVariableDescriptor<Solution_>, Map<Object, VariableUpdaterInfo<Solution_>>>();
+                new HashMap<DeclarativeShadowVariableDescriptor<Solution_>, Map<Object, DefaultVariableUpdater<Solution_>>>();
         var shadowToAlignmentKeyToAlignedEntities =
                 new HashMap<DeclarativeShadowVariableDescriptor<Solution_>, AlignedEntitiesCache>();
         for (var entity : graphDescriptor.entities()) {
             for (var declarativeShadowVariableDescriptor : declarativeShadowVariableDescriptors) {
                 var entityClass = declarativeShadowVariableDescriptor.getEntityDescriptor().getEntityClass();
                 if (entityClass.isInstance(entity)) {
-                    var updater = new VariableUpdaterInfo<>(
+                    var updater = new DefaultVariableUpdater<>(
                             declarativeShadowVariableDescriptor,
                             graphDescriptor,
                             nextGroupId);
@@ -616,6 +721,11 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
                             // the graph is built and are removed/added as it changes during solving,
                             // so they must not be treated as fixed by the fixed-loop fail-fast.
                             var isListElementSource = sourceRoot.parentVariableType() == ParentVariableType.LIST_ELEMENT;
+                            if (isListElementSource && variableReferenceGraphBuilder.excludesListElements) {
+                                // The list's elements are not part of the graph;
+                                // their chain node covers this source without per-element edges.
+                                break;
+                            }
                             sourceRoot.valueEntityFunction()
                                     .accept(entity, fromEntity -> {
                                         var from = variableReferenceGraphBuilder.lookupOrError(fromVariableId, fromEntity);

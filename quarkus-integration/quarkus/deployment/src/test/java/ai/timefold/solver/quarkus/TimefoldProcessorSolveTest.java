@@ -1,9 +1,11 @@
 package ai.timefold.solver.quarkus;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -69,6 +71,18 @@ class TimefoldProcessorSolveTest {
         TestdataQuarkusSolution solution = solverJob.getFinalBestSolution();
         assertNotNull(solution);
         assertTrue(solution.getScore().score() >= 0);
+    }
+
+    @Test
+    void problemSizeStatistics() {
+        var problem = new TestdataQuarkusSolution();
+        problem.setValueList(List.of("v1", "v2"));
+        problem.setEntityList(List.of(new TestdataQuarkusEntity(), new TestdataQuarkusEntity()));
+
+        var statistics = solutionManager.computeProblemSizeStatistics(problem);
+
+        assertThat(statistics.entityCount()).isEqualTo(2L);
+        assertThat(statistics.approximateValueCount()).isEqualTo(2L);
     }
 
 }
