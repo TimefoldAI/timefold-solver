@@ -84,18 +84,11 @@ final class SolutionValidator<Solution_> {
         this.validateEntityTracking = validateEntityTracking;
         this.entityValuedBasicVariableDescriptorList = solutionDescriptor.getEntityDescriptors().stream()
                 .flatMap(entityDescriptor -> entityDescriptor.getBasicVariableDescriptorList().stream())
-                .filter(variableDescriptor -> canHoldEntity(variableDescriptor.getVariablePropertyType()))
+                .filter(variableDescriptor -> solutionDescriptor.canHoldEntity(variableDescriptor.getVariablePropertyType()))
                 .distinct()
                 .toList();
         this.isListVariableEntityValued =
-                listVariableDescriptor != null && canHoldEntity(listVariableDescriptor.getElementType());
-    }
-
-    private boolean canHoldEntity(Class<?> valueType) {
-        // An unannotated subclass of an entity class is an entity too.
-        return solutionDescriptor.findEntityDescriptor(valueType) != null
-                || solutionDescriptor.getEntityDescriptors().stream()
-                        .anyMatch(entityDescriptor -> valueType.isAssignableFrom(entityDescriptor.getEntityClass()));
+                listVariableDescriptor != null && solutionDescriptor.canHoldEntity(listVariableDescriptor.getElementType());
     }
 
     boolean isAssertValueRange() {

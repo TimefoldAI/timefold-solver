@@ -531,7 +531,7 @@ public final class SolutionDescriptor<Solution_> {
         listVariableDescriptor = findListVariableDescriptor();
         assertNoProblemFactMemberReturnsEntity();
         entityCompatibleProblemFactMemberAccessorList = problemFactTypeMap.entrySet().stream()
-                .filter(entry -> entityDescriptorMap.keySet().stream().anyMatch(entry.getValue()::isAssignableFrom))
+                .filter(entry -> canHoldEntity(entry.getValue()))
                 .map(Map.Entry::getKey)
                 .toList();
 
@@ -940,9 +940,19 @@ public final class SolutionDescriptor<Solution_> {
         }
     }
 
+    /**
+     * Whether a member of the declared type can hold a planning entity of this solution.
+     * An interface qualifies, as a subclass of an entity class can implement any interface.
+     */
+    public boolean canHoldEntity(Class<?> type) {
+        return type.isInterface() || findEntityDescriptor(type) != null
+                || entityDescriptorMap.keySet().stream().anyMatch(type::isAssignableFrom);
+    }
+
     private void assertNoProblemFactMemberReturnsEntity() {
         for (var entry : problemFactTypeMap.entrySet()) {
-            if (findEntityDescriptor(entry.getValue()) == null) {
+            var type = entry.getValue();
+            if (!type.isAnnotationPresent(PlanningEntity.class) && findEntityDescriptor(type) == null) {
                 continue;
             }
             var memberAccessor = entry.getKey();

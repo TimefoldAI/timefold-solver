@@ -300,4 +300,65 @@ class SolutionDescriptorTest {
         @PlanningScore
         public SimpleScore score;
     }
+
+    @Test
+    void problemFactCollectionOfUnconfiguredEntityClassFails() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> SolutionDescriptor.buildSolutionDescriptor(UnconfiguredEntityAsFactSolution.class,
+                        TestdataChildNotAnnotatedBaseEntity.class))
+                .withMessageContaining("has a @ProblemFactCollectionProperty-annotated member (otherEntityList)")
+                .withMessageContaining("returns a @PlanningEntity");
+    }
+
+    @Test
+    void assertNoEntityInInterfaceTypedProblemFacts() {
+        var solutionDescriptor = SolutionDescriptor.buildSolutionDescriptor(InterfaceTypedFactSolution.class,
+                TestdataChildNotAnnotatedBaseEntity.class);
+        var solution = new InterfaceTypedFactSolution();
+        solution.entityList = List.of();
+        solution.taggedList = List.of(new TaggedChildEntity());
+        assertThatIllegalStateException()
+                .isThrownBy(() -> solutionDescriptor.assertNoEntityInProblemFacts(solution))
+                .withMessageContaining("has a problem fact member (taggedList) that holds a planning entity");
+    }
+
+    /**
+     * {@link TestdataEntity} is a planning entity, but the solver is not configured with it.
+     */
+    @PlanningSolution
+    public static class UnconfiguredEntityAsFactSolution {
+
+        @ValueRangeProvider(id = "valueRange")
+        @ProblemFactCollectionProperty
+        public List<String> valueList;
+        @ProblemFactCollectionProperty
+        public List<TestdataEntity> otherEntityList;
+        @PlanningEntityCollectionProperty
+        public List<TestdataChildNotAnnotatedBaseEntity> entityList;
+        @PlanningScore
+        public SimpleScore score;
+    }
+
+    public interface Tagged {
+    }
+
+    /**
+     * An entity, because its parent class is one; the declared type of the fact collection is only its interface.
+     */
+    public static class TaggedChildEntity extends TestdataChildNotAnnotatedBaseEntity implements Tagged {
+    }
+
+    @PlanningSolution
+    public static class InterfaceTypedFactSolution {
+
+        @ValueRangeProvider(id = "valueRange")
+        @ProblemFactCollectionProperty
+        public List<String> valueList = List.of();
+        @ProblemFactCollectionProperty
+        public List<Tagged> taggedList;
+        @PlanningEntityCollectionProperty
+        public List<TestdataChildNotAnnotatedBaseEntity> entityList;
+        @PlanningScore
+        public SimpleScore score;
+    }
 }
