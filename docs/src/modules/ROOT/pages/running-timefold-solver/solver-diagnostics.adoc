@@ -577,6 +577,21 @@ The run can report `(SPENT_LIMIT, R, 0)`, `(BEST_SCORE_LIMIT, A, 0)` or `B`.
 It never reports `R`, `A`, or a leaf of `B`.
 Solvers built from the same configuration give equal ids.
 
+[#problemSizeBeforeSolving]
+=== Problem size before solving
+
+`SolutionManager.computeProblemSizeStatistics(...)` returns the problem size statistics of a problem before you solve it.
+The result is a `ProblemSizeStatistics`, the same type that `SolverRunSummary` includes after solving.
+The call does not change the solution.
+
+[source,java,options="nowrap"]
+----
+SolutionManager<Timetable, HardSoftScore> solutionManager = SolutionManager.create(solverFactory);
+ProblemSizeStatistics statistics = solutionManager.computeProblemSizeStatistics(timetable);
+System.out.println("Entity count: " + statistics.entityCount());
+System.out.println("Problem scale: " + statistics.approximateProblemScaleAsFormattedString());
+----
+
 === Additional metrics
 
 For more detailed monitoring, Timefold Solver can be configured to monitor additional metrics at a performance cost.
