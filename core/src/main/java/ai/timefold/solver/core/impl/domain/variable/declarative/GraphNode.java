@@ -7,7 +7,15 @@ import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public record GraphNode<Solution_>(Object entity, List<VariableUpdater<Solution_>> variableReferences,
-        int graphNodeId, int entityId, int @Nullable [] groupEntityIds, boolean hasDynamicEdges) {
+        int graphNodeId, int entityId, int @Nullable [] groupEntityIds, boolean hasDynamicEdges,
+        boolean isLoopable) {
+
+    public GraphNode(Object entity, List<VariableUpdater<Solution_>> variableReferences, int graphNodeId, int entityId,
+            int @Nullable [] groupEntityIds, boolean hasDynamicEdges) {
+        this(entity, variableReferences, graphNodeId, entityId, groupEntityIds, hasDynamicEdges,
+                variableReferences.stream().anyMatch(VariableUpdater::isLoopable));
+    }
+
     @Override
     public boolean equals(Object object) {
         if (!(object instanceof GraphNode<?> that))

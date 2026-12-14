@@ -18,6 +18,7 @@ final class AffectedEntitiesUpdater<Solution_>
     // Internal state; expensive to create, therefore we reuse.
     private final LoopedTracker loopedTracker;
     private final BitSet visited;
+    private final BitSet visitedComponents;
     private final boolean ignoreInconsistentSolutions;
     private final NodeTopologicalOrderQueue changeQueue;
     private boolean consistencyProcessed;
@@ -33,6 +34,7 @@ final class AffectedEntitiesUpdater<Solution_>
         this.loopedTracker = new LoopedTracker(instanceCount,
                 createNodeToEntityNodes(entityCount, nodeList, entityToContainingNode));
         this.visited = new BitSet(instanceCount);
+        this.visitedComponents = new BitSet(instanceCount);
         this.changeQueue = new NodeTopologicalOrderQueue(graph, instanceCount);
         this.ignoreInconsistentSolutions = ignoreInconsistentSolutions;
         this.consistencyProcessed = false;
@@ -115,29 +117,19 @@ final class AffectedEntitiesUpdater<Solution_>
     }
 
     private boolean updateEntityShadowVariables(GraphNode<Solution_> entityVariable, boolean isVariableInconsistent) {
+        if (isVariableInconsistent && entityVariable.isLoopable()) {
+            return updateLoopableVariable(entityVariable);
+        }
+
         var entity = entityVariable.entity();
         var shadowVariableReferences = entityVariable.variableReferences();
-        var entityConsistencyState = shadowVariableReferences.get(0).entityConsistencyState();
         var anyChanged = false;
 
         // Do not need to update anyChanged here; the graph already marked
         // all nodes whose looped status changed for us
 
         if (!(ignoreInconsistentSolutions && consistencyProcessed)) {
-            var groupEntities = shadowVariableReferences.get(0).groupEntities();
-            var groupEntityIds = entityVariable.groupEntityIds();
-
-            if (groupEntities != null) {
-                for (var i = 0; i < groupEntityIds.length; i++) {
-                    var groupEntity = groupEntities[i];
-                    var groupEntityId = groupEntityIds[i];
-                    anyChanged |=
-                            updateLoopedStatusOfEntity(groupEntity, groupEntityId, entityConsistencyState);
-                }
-            } else {
-                anyChanged |=
-                        updateLoopedStatusOfEntity(entity, entityVariable.entityId(), entityConsistencyState);
-            }
+            anyChanged |= updateConsistencyOfNode(entityVariable);
         }
 
         for (var shadowVariableReference : shadowVariableReferences) {
@@ -145,6 +137,126 @@ final class AffectedEntitiesUpdater<Solution_>
         }
 
         return anyChanged;
+    }
+
+    private boolean updateConsistencyOfNode(GraphNode<Solution_> node) {
+        var entity = node.entity();
+        var shadowVariableReferences = node.variableReferences();
+        var entityConsistencyState = shadowVariableReferences.get(0).entityConsistencyState();
+        var anyChanged = false;
+
+        var groupEntities = shadowVariableReferences.get(0).groupEntities();
+        var groupEntityIds = node.groupEntityIds();
+
+        if (groupEntities != null) {
+            for (var i = 0; i < groupEntityIds.length; i++) {
+                var groupEntity = groupEntities[i];
+                var groupEntityId = groupEntityIds[i];
+                anyChanged |=
+                        updateLoopedStatusOfEntity(groupEntity, groupEntityId, entityConsistencyState);
+            }
+        } else {
+            anyChanged |=
+                    updateLoopedStatusOfEntity(entity, node.entityId(), entityConsistencyState);
+        }
+        return anyChanged;
+    }
+
+    private boolean updateLoopableVariable(GraphNode<Solution_> nodeInComponent) {
+        // All nodes in the same SCC have the same topological order
+        var componentRepresentative = nodeInComponent.graphNodeId();
+        var componentId = graph.getTopologicalOrder(componentRepresentative);
+        if (visitedComponents.get(componentId)) {
+            return true;
+        }
+        visitedComponents.set(componentId);
+        var componentIterator = graph.nodeComponent(componentRepresentative);
+        var anyNonLoopable = false;
+
+        // First, set all values in the component to null
+        while (componentIterator.hasNext()) {
+            var node = componentIterator.next();
+            var graphNode = nodeList.get(node);
+            anyNonLoopable |= !graphNode.isLoopable();
+            var variableReferences = graphNode.variableReferences();
+            for (var i = 0; i < variableReferences.size(); i++) {
+                variableReferences.get(i).update(graphNode.entity(), true,
+                        changedVariableNotifier);
+            }
+        }
+
+        if (anyNonLoopable) {
+            // the loop has some non-loopable variables; cannot sanely settle the loop
+            componentIterator = graph.nodeComponent(componentRepresentative);
+            while (componentIterator.hasNext()) {
+                var node = componentIterator.next();
+                updateConsistencyOfNode(nodeList.get(node));
+            }
+            return true;
+        }
+
+        // Next, do the first calculation
+        componentIterator = graph.nodeComponent(componentRepresentative);
+        while (componentIterator.hasNext()) {
+            var node = componentIterator.next();
+            var graphNode = nodeList.get(node);
+            var variableReferences = graphNode.variableReferences();
+            for (var i = 0; i < variableReferences.size(); i++) {
+                variableReferences.get(i).update(graphNode.entity(), false,
+                        changedVariableNotifier);
+            }
+        }
+
+        // Now, do a second calculation, to verify nothing changed,
+        // and if something changed, a third one, to see if it settled
+        var anyChanged = false;
+        for (int loopCount = 0; loopCount < 2; loopCount++) {
+            anyChanged = false;
+            componentIterator = graph.nodeComponent(componentRepresentative);
+            while (componentIterator.hasNext()) {
+                var node = componentIterator.next();
+                var graphNode = nodeList.get(node);
+                var variableReferences = graphNode.variableReferences();
+                for (var i = 0; i < variableReferences.size(); i++) {
+                    if (variableReferences.get(i).update(graphNode.entity(), false,
+                            changedVariableNotifier)) {
+                        anyChanged = true;
+                        break;
+                    }
+                }
+            }
+            if (!anyChanged) {
+                break;
+            }
+        }
+
+        if (anyChanged) {
+            // Something changed, so revert values to null
+            componentIterator = graph.nodeComponent(componentRepresentative);
+            while (componentIterator.hasNext()) {
+                var node = componentIterator.next();
+                var graphNode = nodeList.get(node);
+                var variableReferences = graphNode.variableReferences();
+                updateConsistencyOfNode(nodeList.get(node));
+                for (var i = 0; i < variableReferences.size(); i++) {
+                    variableReferences.get(i).update(graphNode.entity(), true,
+                            changedVariableNotifier);
+                }
+            }
+            return true;
+        }
+
+        // Nothing changed, so set all nodes in the component as non-looped
+        componentIterator = graph.nodeComponent(componentRepresentative);
+        while (componentIterator.hasNext()) {
+            var node = componentIterator.next();
+            loopedTracker.mark(node, LoopedStatus.NOT_LOOPED);
+        }
+        componentIterator = graph.nodeComponent(componentRepresentative);
+        while (componentIterator.hasNext()) {
+            updateConsistencyOfNode(nodeList.get(componentIterator.next()));
+        }
+        return true;
     }
 
     private <Entity_> boolean updateLoopedStatusOfEntity(Entity_ entity, int entityId,
