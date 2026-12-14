@@ -3,6 +3,7 @@ package ai.timefold.solver.core.api.solver;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.time.Duration;
@@ -172,7 +173,7 @@ public class SolutionManagerTest {
             softly.assertThat(statistics.entityCount()).isEqualTo(2L);
             softly.assertThat(statistics.variableCount()).isEqualTo(2L);
             softly.assertThat(statistics.approximateValueCount()).isEqualTo(2L);
-            softly.assertThat(statistics.approximateProblemScaleAsFormattedString()).isEqualTo("4");
+            softly.assertThat(statistics.approximateProblemSizeLog()).isCloseTo(Math.log10(4), within(0.01));
             softly.assertThat(solution.getScore()).isNull();
         });
     }
