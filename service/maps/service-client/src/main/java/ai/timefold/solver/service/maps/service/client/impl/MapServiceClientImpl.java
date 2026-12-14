@@ -28,20 +28,19 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 
-import ai.timefold.solver.service.maps.api.DistanceMatrix;
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.DistanceMatrix;
+import ai.timefold.solver.service.maps.definition.internal.MapServiceOptions;
+import ai.timefold.solver.service.maps.definition.internal.model.IllegalDistanceResponseException;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceConverter;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistanceWithMetadata;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineTravelTimeAndDistanceMatrixProvider;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
-import ai.timefold.solver.service.maps.service.client.api.MapService;
-import ai.timefold.solver.service.maps.service.client.api.model.TravelTimesByTimeframeWithMetadata;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.Timeframe;
 import ai.timefold.solver.service.maps.service.client.impl.bucketing.TimeframeBucketing;
 import ai.timefold.solver.service.maps.service.client.impl.error.GoneRuntimeException;
-import ai.timefold.solver.service.maps.service.integration.internal.MapServiceOptions;
-import ai.timefold.solver.service.maps.service.integration.internal.model.IllegalDistanceResponseException;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceConverter;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistanceWithMetadata;
+import ai.timefold.solver.service.maps.service.client.impl.model.TravelTimesByTimeframeWithMetadata;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.context.ManagedExecutor;
@@ -61,7 +60,8 @@ public class MapServiceClientImpl implements MapService {
     private final MapServiceClient mapService;
     private final List<TravelTimeAndDistanceConverter> converters;
     private final Boolean fallbackEnabled;
-    private final boolean useTraffic;
+    // A supplier, because a pod pool claim can set the value after the client is created.
+    private final MapServiceOptionsSupplier optionsSupplier;
     private final Timeframe defaultTimeframe;
     private final MapServiceLocalHaversineImpl fallbackService;
     private final SingleItemCache<CacheItem> travelTimeAndDistanceSingleItemCache;
@@ -75,7 +75,7 @@ public class MapServiceClientImpl implements MapService {
             @All List<TravelTimeAndDistanceConverter> converters,
             @ConfigProperty(name = "timefold.platform.map-service.enable-fallback",
                     defaultValue = "false") Boolean fallbackEnabled,
-            @ConfigProperty(name = "timefold.platform.map-service.use-traffic", defaultValue = "false") Boolean useTraffic,
+            MapServiceOptionsSupplier optionsSupplier,
             @ConfigProperty(
                     name = "timefold.platform.map-service.default-timeframe") Optional<String> defaultTimeframeOverride,
             HaversineTravelTimeAndDistanceMatrixProvider travelTimeAndDistanceMatrixProvider,
@@ -86,7 +86,7 @@ public class MapServiceClientImpl implements MapService {
         this.mapService = mapService;
         this.converters = converters;
         this.fallbackEnabled = fallbackEnabled;
-        this.useTraffic = useTraffic;
+        this.optionsSupplier = optionsSupplier;
         this.timeframeBucketing = timeframeBucketing;
         this.defaultTimeframe = resolveDefaultTimeframe(timeframeBucketing, defaultTimeframeOverride);
         this.managedExecutor = managedExecutor;
@@ -124,7 +124,7 @@ public class MapServiceClientImpl implements MapService {
         // Traffic-without-pruning path: when traffic is enabled platform-wide but the caller didn't pick a timeframe,
         // append the bucketing's default so the maps service returns a single traffic-aware matrix instead of plain
         // (timeframe-independent) data. The model keeps using location.getTravelTimeTo(other).
-        if (useTraffic && !optionsMap.containsKey(MapServiceOptions.TIMEFRAME)) {
+        if (optionsSupplier.isUseTraffic() && !optionsMap.containsKey(MapServiceOptions.TIMEFRAME)) {
             options = MapServiceOptions.withOption(options, MapServiceOptions.TIMEFRAME, defaultTimeframe.name());
         }
 
@@ -208,7 +208,7 @@ public class MapServiceClientImpl implements MapService {
             return timeframedMatricesCache.get();
         }
 
-        if (!useTraffic) {
+        if (!optionsSupplier.isUseTraffic()) {
             LOGGER.info("Traffic disabled by platform configuration; using a single non-traffic matrix");
             TravelTimeAndDistanceWithMetadata plain = getTravelTimeAndDistance(locations, options);
             Set<Location> notInMapSet = new HashSet<>();

@@ -17,6 +17,7 @@ import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.api.solver.SolutionUpdatePolicy;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.api.solver.SolverManager;
+import ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
 import ai.timefold.solver.core.config.solver.PreviewFeature;
 import ai.timefold.solver.core.enterprise.TimefoldSolverEnterpriseService;
@@ -174,11 +175,16 @@ public final class DefaultSolutionManager<Solution_, Score_ extends Score<Score_
             ScoreAnalysisFetchPolicy fetchPolicy) {
         var enterpriseService =
                 TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.RECOMMENDATIONS);
-        return callScoreDirector("Recommended assignment",
-                solution, SolutionUpdatePolicy.UPDATE_ALL,
-                (scoreDirector, inconsistentEntities) -> enterpriseService.buildRecommender(solverFactory, solution,
-                        evaluatedEntityOrElement, propositionFunction, fetchPolicy).apply((InnerScoreDirector) scoreDirector),
-                ConstraintMatchPolicy.match(fetchPolicy), true, false, true);
+        return enterpriseService.recommendAssignment(solverFactory, solution, evaluatedEntityOrElement,
+                propositionFunction, fetchPolicy);
+    }
+
+    @Override
+    public MoveEvaluator<Solution_, Score_> moveEvaluator(Solution_ solution, ScoreAnalysisFetchPolicy fetchPolicy) {
+        Objects.requireNonNull(fetchPolicy, "fetchPolicy");
+        var enterpriseService =
+                TimefoldSolverEnterpriseService.loadOrFail(TimefoldSolverEnterpriseService.Feature.MOVE_EVALUATOR);
+        return enterpriseService.buildMoveEvaluator(scoreDirectorFactory, solution, fetchPolicy);
     }
 
 }

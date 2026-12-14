@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import ai.timefold.solver.service.maps.api.model.Location;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
 import ai.timefold.solver.service.maps.haversine.impl.HaversineWaypointsProvider;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -50,7 +50,7 @@ public class HaversineWaypointsResponseTransformer implements ResponseDefinition
 
             double[][] locations = objectMapper.readValue(s, double[][].class);
             for (double[] location : locations) {
-                locationList.add(new Location(location[0], location[1]));
+                locationList.add(Location.of(location[0], location[1]));
             }
 
             return locationList;

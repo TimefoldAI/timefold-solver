@@ -289,10 +289,6 @@ public final class MoveProviderUtil {
         return entityStream.filter((solutionView, entity) -> solutionView.getValue(variableMetaModel, entity) != null);
     }
 
-    private MoveProviderUtil() {
-        // No external instances.
-    }
-
     /**
      * @return {@code <provider class simple name>(<entity simple name>.<variable names>[,<setting>...])}, no spaces
      */
@@ -419,5 +415,9 @@ public final class MoveProviderUtil {
                     moveStreamFactory.forEach(variableMetaModel.type(), false));
         }
         return moveStreamFactory.forEachAssignedValue(variableMetaModel);
+    }
+
+    private MoveProviderUtil() {
+        // No external instances.
     }
 }

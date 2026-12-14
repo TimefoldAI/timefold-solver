@@ -160,8 +160,8 @@ public final class Sample<A extends @Nullable Object>
         // that would silently become order-sensitive.
         // Mirrors AbstractSet.equals(): size check, then mutual containment.
         return o instanceof Sample<?> other &&
-                Objects.equals(hashCode(), other.hashCode()) && // Possibly prevents expensive equality checks.
                 memberCollection.size() == other.memberCollection.size() &&
+                hashCode() == other.hashCode() && // Possibly prevents expensive equality checks.
                 other.memberCollection.containsAll(memberCollection);
     }
 

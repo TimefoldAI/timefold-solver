@@ -142,8 +142,8 @@ public final class PillarChangeMoveProvider<Solution_, Entity_, Value_>
          * reset whenever {@link #cachedPillar} changes - unlike the ranges themselves
          * (now precomputed on {@link PillarWithRange}, settle-cached, and shared across every step until the pillar's
          * group changes), this latch is cheap to recompute, so caching it across steps isn't worth the extra bookkeeping.
-         * Compared by {@code .pillar()}, not whole-record equality, since a record's auto-generated equals would also
-         * compare {@code ranges} for no reason.
+         * Compared by {@code .pillar()} identity: {@link RetiringBiWalk#advance} probes one left instance,
+         * and an equal but rebuilt pillar comes with rebuilt {@code ranges}, so it is searched again.
          */
         private boolean cachedPillarProvenEmpty = false;
 
@@ -182,7 +182,7 @@ public final class PillarChangeMoveProvider<Solution_, Entity_, Value_>
 
                 return Collections.emptyIterator();
             }
-            if (!Objects.equals(cachedPillar, pillar)) {
+            if (cachedPillar != pillar) {
                 cachedPillar = pillar;
                 cachedPillarProvenEmpty = false;
             }

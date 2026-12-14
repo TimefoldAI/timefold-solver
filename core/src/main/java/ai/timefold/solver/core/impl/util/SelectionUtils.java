@@ -172,10 +172,8 @@ public final class SelectionUtils {
      *         {@link #UNKNOWN_SIZE_BAIL_OUT} if the size is negative
      */
     public static long bailOutSize(long size) {
-        if (size < 0) {
-            return UNKNOWN_SIZE_BAIL_OUT;
-        }
-        return size > MAX_BAIL_OUT / BAIL_OUT_MULTIPLIER ? MAX_BAIL_OUT : size * BAIL_OUT_MULTIPLIER;
+        // Math.min, not a conditional: C2 compiles this form into faster code on hot draw paths.
+        return size < 0 ? UNKNOWN_SIZE_BAIL_OUT : Math.min(size, MAX_BAIL_OUT / BAIL_OUT_MULTIPLIER) * BAIL_OUT_MULTIPLIER;
     }
 
     private SelectionUtils() {

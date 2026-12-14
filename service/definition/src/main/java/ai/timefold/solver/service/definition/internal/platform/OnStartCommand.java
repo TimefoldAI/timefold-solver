@@ -10,5 +10,6 @@ public enum OnStartCommand {
     VALIDATE_COMPUTE_SOLVE,
     SOLVE, // expects the dataset to be already validated and computed
     VALIDATE_COMPUTE,
-    IDLE
+    IDLE,
+    POOLED
 }

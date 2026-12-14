@@ -314,6 +314,47 @@ Specifically:
 - `UserModel` was removed without a replacement.
 ====
 
+icon:info-circle[role=yellow,set=fas] Timefold Solver 2.10.0 renames the `timefold-solver-service-maps-api` artifact to `timefold-solver-service-maps-definition`.
+[%collapsible%open]
+====
+Replace the `timefold-solver-service-maps-api` dependency with `timefold-solver-service-maps-definition`.
+Its packages moved from `ai.timefold.solver.service.maps` to `ai.timefold.solver.service.maps.definition`,
+for example `ai.timefold.solver.service.maps.api.model.Location`
+is now `ai.timefold.solver.service.maps.definition.api.model.Location`.
+The OpenRewrite recipe migrates both the Maven dependency and the packages.
+====
+
+icon:info-circle[role=yellow,set=fas] Timefold Solver 2.10.0 removes the `timefold-solver-service-maps-service-integration` artifact.
+[%collapsible%open]
+====
+Its types moved to `timefold-solver-service-maps-definition`.
+Replace the `timefold-solver-service-maps-service-integration` dependency with `timefold-solver-service-maps-definition`.
+The OpenRewrite recipe does not change the dependency, but it migrates the packages:
+
+- `WaypointsExtractor` and `WaypointsExtractorBase` moved to `ai.timefold.solver.service.maps.definition.preview.api.waypoints`.
+- `TravelTimeMatrixEnricher` was replaced by the `ai.timefold.solver.service.maps.definition.api.TravelTimeAndDistanceMatrixEnricher` interface.
+
+`timefold-solver-service-maps-definition` has no runtime implementation of the maps service.
+Use it together with the `service-with-maps` facade.
+If a model injects `TravelTimeAndDistanceMatrixEnricher` or implements `WaypointsExtractor` and the maps service client is not on the classpath, the Quarkus build fails with an unsatisfied dependency.
+====
+
+icon:info-circle[role=yellow,set=fas] Timefold Solver 2.10.0 turns `Location` into an interface and moves some maps types to preview API
+[%collapsible%open]
+====
+Replace `new Location(latitude, longitude)` with `Location.of(latitude, longitude)`,
+and the deprecated `getDrivingTimeTo(Location)` with `getTravelTimeTo(Location)`.
+The no-arg `Location` constructor and the `Location` setters were removed without a replacement.
+
+These types became preview API:
+
+- `LocationDeduplicator`, `UniqueLocationAccumulator` and `Waypoints` moved to `ai.timefold.solver.service.maps.definition.preview.api`.
+- `TestDistanceCalculator` and `MapServiceApiWiremockExtensions` moved to `ai.timefold.solver.service.maps.service.test.preview.api`.
+- `LocationsAwareSolverModel` moved to `ai.timefold.solver.service.maps.definition.api.model`.
+
+The OpenRewrite recipe migrates all of the above, except the removed no-arg constructor and setters.
+====
+
 icon:info-circle[role=yellow,set=fas] Timefold Solver 2.9.0 moves phase-level `neighborhoodProviderClass` into the `neighborhoods` element
 [%collapsible%open]
 ====

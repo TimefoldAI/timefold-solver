@@ -8,8 +8,8 @@ import java.util.List;
 
 import jakarta.inject.Inject;
 
-import ai.timefold.solver.service.maps.api.model.Location;
-import ai.timefold.solver.service.maps.service.integration.internal.model.TravelTimeAndDistance;
+import ai.timefold.solver.service.maps.definition.api.model.Location;
+import ai.timefold.solver.service.maps.definition.internal.model.TravelTimeAndDistance;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +29,9 @@ public class TravelTimeAndDistanceMatrixTest {
     @Test
     void matrixDeserializationShouldBeSuccessful() throws IOException {
 
-        Location locationOne = new Location(33.700770256281146, -84.32057487796858);
-        Location locationTwo = new Location(33.69706463808921, -84.3949320945087);
-        Location locationThree = new Location(33.75, -84.30);
+        Location locationOne = Location.of(33.700770256281146, -84.32057487796858);
+        Location locationTwo = Location.of(33.69706463808921, -84.3949320945087);
+        Location locationThree = Location.of(33.75, -84.30);
 
         TravelTimeAndDistance travelTimeAndDistance = provider.calculateBulkDistance(
                 List.of(locationOne, locationTwo, locationThree), List.of(locationOne, locationTwo, locationThree));

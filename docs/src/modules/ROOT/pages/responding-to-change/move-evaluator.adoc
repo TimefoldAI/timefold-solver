@@ -1,0 +1,292 @@
+[#moveEvaluator]
+= Move Evaluator
+:doctype: book
+:sectnums:
+:icons: font
+
+include::../commercial-editions/_only-enterprise.adoc[]
+
+Sometimes you need to know what a specific change would do to a solution, without running the solver.
+For example, a planner wants to see the impact of moving a shift to another employee before committing to it,
+or an application wants to compare a handful of alternatives that it built itself.
+The _Move Evaluator_ answers such "what if" questions.
+
+The Move Evaluator executes xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsMove[moves] that you choose
+on a copy of your solution, and tells you the resulting score,
+and the difference which the move makes to the xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis].
+Like the solver, it uses xref:constraints-and-score/performance.adoc#incrementalScoreCalculationPerformance[incremental calculation],
+so evaluating a move takes far less time than calculating the score of the whole solution again.
+
+IMPORTANT: The Move Evaluator executes any implementation of the
+xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsMove[`Move` interface],
+such as a built-in move from `Moves`.
+
+[#moveEvaluatorCreating]
+== Creating the Move Evaluator
+
+The Move Evaluator is created from a `SolutionManager`, for a given solution:
+
+[source,java,options="nowrap"]
+----
+var solutionManager = SolutionManager.create(solverFactory);
+EmployeeSchedule employeeSchedule = ...; // Our planning solution.
+
+try (var moveEvaluator = solutionManager.moveEvaluator(employeeSchedule)) {
+    ... // Evaluate moves.
+}
+----
+
+The Move Evaluator works on its own _working solution_, which is a planning clone of the solution it was created for.
+The solution you passed in is never changed.
+
+Keep the following in mind:
+
+- The Move Evaluator holds resources and must be closed when no longer needed,
+preferably using a try-with-resources block, as shown above.
+- It is stateful and not thread-safe.
+Unlike `SolutionManager`, it must not be shared between threads.
+If you need to evaluate moves in parallel, create one Move Evaluator per thread.
+- The solution must not be structurally flawed;
+otherwise `moveEvaluator(...)` throws `InconsistentSolutionException`.
+- The solution does not need to be fully initialized.
+
+[#moveEvaluatorScoreAnalysis]
+=== Score analysis
+
+Every Move Evaluator gives the score analysis.
+The fetch policy only decides how much detail the analysis includes.
+The Move Evaluator created by `moveEvaluator(solution)` gives the score analysis with `FETCH_MATCH_COUNT`:
+the score and the match count per constraint, without justifications or indictments,
+which costs no more than an analysis without match counts.
+To get more detail, pass a `ScoreAnalysisFetchPolicy`:
+
+[source,java,options="nowrap"]
+----
+try (var moveEvaluator =
+        solutionManager.moveEvaluator(employeeSchedule, ScoreAnalysisFetchPolicy.FETCH_JUSTIFICATIONS)) {
+    ScoreAnalysis<HardSoftScore> scoreAnalysis = moveEvaluator.getScoreAnalysis(); // Of the working solution.
+    ... // Evaluate moves.
+}
+----
+
+The move evaluator keeps the score analysis of its working solution.
+The postprocessors of its temporary moves give the difference which the move makes to that analysis.
+After a permanent move, the analysis is built again when next needed,
+at the latest before the next temporary move,
+even if the postprocessor of that move does not request the difference.
+
+The fetch policy is fixed for the lifetime of the Move Evaluator,
+because analyses with different fetch policies cannot be compared.
+Keep the following in mind:
+
+- Tracking constraint matches makes every score calculation slower;
+the more detail the fetch policy asks for, the slower.
+- The score analysis requires a score calculator which supports it, such as
+xref:constraints-and-score/score-calculation.adoc#constraintStreams[Constraint Streams];
+see xref:constraints-and-score/understanding-the-score.adoc#understandingTheScore[Understanding the score].
+Otherwise, the Move Evaluator only calculates scores:
+`getScoreAnalysis()` throws `IllegalStateException`,
+and so does `getScoreAnalysisDiff()`, which also closes the Move Evaluator.
+- Unlike `analyze(solution)` and `recommendAssignment(...)`, which default to `FETCH_JUSTIFICATIONS`,
+`moveEvaluator(solution)` defaults to `FETCH_MATCH_COUNT`.
+- `getScoreAnalysis()` reports variable loops as `SolutionManager.analyze(...)` does.
+
+[#moveEvaluatorBuildingMoves]
+== Building moves
+
+A move must only reference instances of the working solution, not of the solution you passed in.
+Use `lookUpWorkingObject(...)` to translate an entity or a problem fact of your solution to its working counterpart.
+The xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsDomainMetamodel[Domain MetaModel] which the built-in moves need
+is available from `getSolutionMetaModel()`:
+
+[source,java,options="nowrap"]
+----
+Shift shift = ...; // From employeeSchedule.
+Employee ann = ...; // From employeeSchedule.
+
+PlanningVariableMetaModel<EmployeeSchedule, Shift, Employee> employeeVariable =
+        moveEvaluator.getSolutionMetaModel()
+                .genuineEntity(Shift.class)
+                .basicVariable("employee", Employee.class);
+Move<EmployeeSchedule> move = Moves.change(employeeVariable,
+        moveEvaluator.lookUpWorkingObject(shift),
+        moveEvaluator.lookUpWorkingObject(ann));
+----
+
+Any move works: one of the xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsBuiltInMoves[built-in moves],
+several of them combined with `Moves.compose(...)`,
+or a xref:optimization-algorithms/neighborhoods.adoc#neighborhoodsExampleMove[custom move].
+
+[#moveEvaluatorTemporaryMoves]
+== Evaluating moves temporarily
+
+A temporary move is executed, evaluated, and then undone.
+When `executeTemporaryMove(...)` returns, the working solution is in the same state as before the call.
+This makes temporary moves ideal for comparing alternatives against the same starting point:
+
+[source,java,options="nowrap"]
+----
+HardSoftScore currentScore = moveEvaluator.calculateScore();
+for (Employee employee : employeeSchedule.getEmployees()) {
+    Move<EmployeeSchedule> move = Moves.change(employeeVariable,
+            moveEvaluator.lookUpWorkingObject(shift),
+            moveEvaluator.lookUpWorkingObject(employee));
+    HardSoftScore scoreAfterMove = moveEvaluator.executeTemporaryMove(move);
+}
+----
+
+[#moveEvaluatorPostprocessor]
+=== Reading more than the score
+
+To learn more about the solution after the move, such as which constraints the move affected,
+pass a _postprocessor_ to `executeTemporaryMove(...)`.
+The postprocessor is called while the move is still applied,
+and receives the context of the Move Evaluator, which gives access to:
+
+- `getScore()`, the score after the move;
+- `getScoreAnalysisDiff()`, the difference which the move makes to the
+xref:constraints-and-score/understanding-the-score.adoc#scoreAnalysis[score analysis];
+- `getWorkingSolution()`, the working solution with the move applied, including updated shadow variables.
+
+Whatever the postprocessor returns, `executeTemporaryMove(...)` returns:
+
+[source,java,options="nowrap"]
+----
+Map<String, HardSoftScore> scoreChangePerConstraint = moveEvaluator.executeTemporaryMove(move, context -> {
+    ScoreAnalysis<HardSoftScore> scoreAnalysisDiff = context.getScoreAnalysisDiff();
+    return scoreAnalysisDiff.constraintAnalyses().stream()
+            .collect(Collectors.toMap(constraint -> constraint.constraintRef().id(), ConstraintAnalysis::score));
+});
+----
+
+For example, if the score is `-3hard/-10soft` before the move and `-2hard/-14soft` after it,
+the difference has a score of `1hard/-4soft`.
+Only the constraints which the move affects are in the difference;
+the others are left out.
+The difference has no indictments.
+
+The score and the analysis are only computed when the postprocessor asks for them,
+so a postprocessor only pays for what it uses.
+The score analysis is slower than the score, so only request it when you need the breakdown per constraint.
+
+Because the move is undone as soon as the postprocessor returns, the postprocessor must follow these rules:
+
+- It must not modify the working solution, nor execute other moves on the Move Evaluator.
+- It must not keep the context, which can no longer be used once the postprocessor returns.
+- Its result must not reference the state that the move changed,
+as explained in xref:responding-to-change/move-evaluator.adoc#moveEvaluatorPostprocessorResult[Returning results from the postprocessor].
+
+[#moveEvaluatorPostprocessorResult]
+=== Returning results from the postprocessor
+
+The postprocessor is called while the move is applied, and the move is undone as soon as it returns.
+Undoing the move resets all changes made by it.
+Planning entities contain live data in their planning variables and shadow variables,
+and that data reverts when the move is undone, and changes again with every later move.
+The consequence of this is that if the postprocessor returns a planning entity,
+the result no longer shows the state after the move.
+Consider the following example:
+
+[source,java,options="nowrap"]
+----
+Shift mondayShift = moveEvaluator.lookUpWorkingObject(unassignedShift);
+List<Shift> results = new ArrayList<>();
+for (Employee employee : List.of(ann, bob)) {
+    Move<EmployeeSchedule> move = Moves.change(employeeVariable, mondayShift,
+            moveEvaluator.lookUpWorkingObject(employee));
+    results.add(moveEvaluator.executeTemporaryMove(move, context -> mondayShift)); // Don't do this.
+}
+----
+
+The postprocessor (`context -> mondayShift`) returns the entire `Shift` entity.
+This is what happens:
+
+. The first postprocessor sees `mondayShift` assigned to Ann, and returns it.
+. The move is undone, and so the first result is unassigned again.
+. The second postprocessor sees `mondayShift` assigned to Bob, and returns it.
+While it runs, the first result is assigned to Bob too,
+because both results are the same entity, and therefore share the same state.
+. The move is undone again, and so both results are unassigned.
+
+This is not what we want,
+because none of the results tell us which employee each move assigned.
+
+To avoid this,
+the postprocessor should preferably return a value that the move does not change,
+such as the problem fact assigned to the planning variable instead of the entire entity:
+
+[source,java,options="nowrap"]
+----
+Employee assignedEmployee = moveEvaluator.executeTemporaryMove(move, context -> mondayShift.getEmployee());
+----
+
+If it's necessary to return a value that the move changes, such as the value of a shadow variable,
+the postprocessor must make a defensive copy of it,
+for example by copying the fields you need from the entity into a record.
+
+The score, and the match counts of the score analysis difference, do not change when the move is undone,
+and so they are safe to return.
+The constraint justifications of the difference, however,
+may reference planning entities of the working solution, whose planning variables and shadow variables revert;
+make defensive copies of what you need from them inside the postprocessor.
+
+[#moveEvaluatorPermanentMoves]
+== Executing moves permanently
+
+`executeMove(move)` executes a move and keeps its changes,
+so that subsequent moves build on top of it.
+It updates shadow variables, calculates the score,
+and stores the score in the score field of the working solution:
+
+[source,java,options="nowrap"]
+----
+moveEvaluator.executeMove(move);
+EmployeeSchedule workingSolution = moveEvaluator.getWorkingSolution(); // Reflects the move.
+HardSoftScore score = workingSolution.getScore(); // The score after the move.
+----
+
+To skip the score calculation, which is faster, use `executeMove(move, false)`.
+This is useful when several moves set up a scenario and only the final score matters.
+The score field then still holds the last calculated score, which does not reflect the move;
+call `calculateScore()` when you need the score.
+`executeMove(move)` is a shorthand for `executeMove(move, true)`.
+
+Use permanent moves to set up a scenario, such as a shift that the planner has already reassigned,
+and then compare temporary moves against that new starting point.
+
+A permanent move cannot be undone.
+To return to the original state, create a new Move Evaluator from the original solution
+or execute another move that undoes the previous change.
+Do not modify the working solution directly; only change it through moves.
+
+[#moveEvaluatorFailures]
+== Handling failures
+
+If a move, a postprocessor, or a score calculation throws an exception,
+the working solution may be left half-changed.
+The Move Evaluator can then no longer be used, releasing its resources:
+every further call throws `IllegalStateException`, with the original failure as its cause,
+and you need to create a new Move Evaluator from the original solution.
+Closing it again, for example at the end of a try-with-resources block, has no effect.
+
+This also applies to any exception which a temporary move throws, including one from its postprocessor.
+
+A temporary move which makes the working solution structurally flawed,
+for example by creating a loop in shadow variables, is not a failure.
+Its postprocessor is called as usual, and `getScore()` returns a structurally flawed score.
+The move is then undone, and the Move Evaluator remains usable:
+
+[source,java,options="nowrap"]
+----
+HardSoftScore scoreAfterMove = moveEvaluator.executeTemporaryMove(move);
+if (scoreAfterMove.structuralScore() < 0) {
+    // The move would make the solution structurally flawed; skip it.
+}
+----
+
+Because such a score was calculated without the constraints, there is no score analysis to compare:
+`getScoreAnalysisDiff()` throws `IllegalStateException`, which closes the Move Evaluator.
+
+A permanent move which makes the working solution structurally flawed cannot be undone,
+and so it makes the Move Evaluator unusable.
+If a move might do that, evaluate it with `executeTemporaryMove(...)` first.
