@@ -37,6 +37,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ScoreDirectorValueRangeValidationTest {
 
     private static final String OUTSIDE_OF_VALUE_RANGE_MESSAGE = "outside of the related value range";
+    private static final String ENTITY_IN_PROBLEM_FACTS_MESSAGE =
+            "has a problem fact member (problemFacts) that holds a planning entity";
     private static final String ENTITY_NOT_IN_SOLUTION_MESSAGE =
             "is a planning entity, but it is not in the solution's entity collections";
 
@@ -552,24 +554,27 @@ class ScoreDirectorValueRangeValidationTest {
     }
 
     @Test
-    void setWorkingSolutionAcceptsEntityInProblemFactCollectionOnFirstSolution() {
-        // A fresh score director does not know any solution yet when it walks the problem facts.
+    void setWorkingSolutionFailsOnEntityInProblemFactCollectionOnFirstSolution() {
+        // The problem fact collection is a List<Object>, so only its content shows the entity.
         try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, true)) {
             var solution = generateSolutionWithEntityInProblemFacts();
-            assertThatCode(() -> scoreDirector.setWorkingSolution(solution)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(ENTITY_IN_PROBLEM_FACTS_MESSAGE);
         }
     }
 
     @Test
-    void setWorkingSolutionAcceptsEntityInProblemFactCollectionOnNextSolution() {
-        // The second solution has its own v1; while walking its problem facts, the score director still knows the first.
+    void setWorkingSolutionFailsOnEntityInProblemFactCollectionOnNextSolution() {
         try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, true)) {
             var firstSolution = generateSolutionWithEntityInProblemFacts();
             firstSolution.setProblemFacts(new ArrayList<>());
             scoreDirector.setWorkingSolution(firstSolution);
 
             var secondSolution = generateSolutionWithEntityInProblemFacts();
-            assertThatCode(() -> scoreDirector.setWorkingSolution(secondSolution)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(secondSolution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(ENTITY_IN_PROBLEM_FACTS_MESSAGE);
         }
     }
 

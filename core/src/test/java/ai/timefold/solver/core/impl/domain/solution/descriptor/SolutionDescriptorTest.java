@@ -242,4 +242,27 @@ class SolutionDescriptorTest {
         allIds.add(solutionDescriptor.getListVariableDescriptor().getValueRangeDescriptor().getOrdinal());
         assertThat(allIds).containsExactlyInAnyOrder(0, 1, 2);
     }
+
+    @Test
+    void assertNoEntityInProblemFacts() {
+        var solutionDescriptor = TestdataProblemFactPropertySolution.buildSolutionDescriptor();
+        var entity = new TestdataEntity("e1");
+        var solution = new TestdataProblemFactPropertySolution("s1");
+        solution.setValueList(List.of(new TestdataValue("v1")));
+        solution.setEntityList(List.of(entity));
+        solution.setOtherProblemFactList(List.of("fact"));
+        solution.setExtraObject("fact");
+        assertThatCode(() -> solutionDescriptor.assertNoEntityInProblemFacts(solution)).doesNotThrowAnyException();
+
+        solution.setExtraObject(entity);
+        assertThatIllegalStateException()
+                .isThrownBy(() -> solutionDescriptor.assertNoEntityInProblemFacts(solution))
+                .withMessageContaining("has a problem fact member (extraObject) that holds a planning entity (e1)");
+
+        solution.setExtraObject("fact");
+        solution.setOtherProblemFactList(List.of(entity));
+        assertThatIllegalStateException()
+                .isThrownBy(() -> solutionDescriptor.assertNoEntityInProblemFacts(solution))
+                .withMessageContaining("has a problem fact member (otherProblemFactList) that holds a planning entity (e1)");
+    }
 }

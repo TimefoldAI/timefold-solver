@@ -96,12 +96,12 @@ final class SolutionValidator<Solution_> {
     /**
      * Creates the checks that run on every entity of the working solution when it is set.
      * Create a fresh one for every working solution, as it remembers the entities it saw.
-     * Apply it to the entities only, after the value range manager is reset with the working solution:
-     * a problem fact collection of a supertype can also hold entities.
+     * Apply it to the entities only, after the value range manager is reset with the working solution.
      *
      * @return a visitor to chain into the single pass of the score director over the entities
      */
     Consumer<Object> createEntityValidator() {
+        solutionDescriptor.assertNoEntityInProblemFacts(Objects.requireNonNull(scoreDirector.getWorkingSolution()));
         // No two entities in the same solution may be equal.
         var entityClassToEntitySetMap = new HashMap<Class<?>, Set<Object>>();
         Consumer<Object> entityValidator = entity -> {

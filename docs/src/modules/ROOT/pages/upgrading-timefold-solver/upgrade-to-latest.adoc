@@ -124,7 +124,7 @@ If your move now fails, make its range cover everything it changes.
 For example, appending one element to the end of a list is `beforeListVariableChanged(entity, "valueList", size, size)` followed by `afterListVariableChanged(entity, "valueList", size, size + 1)`.
 ====
 
-icon:eye[set=far] Assigned planning entities must be in an entity collection
+icon:eye[set=far] Every planning entity must be in an entity collection
 [%collapsible%open]
 ====
 Every planning entity of a solution, genuine or shadow, must be in a `@PlanningEntityCollectionProperty` or a `@PlanningEntityProperty`.
@@ -134,6 +134,7 @@ The solver never updated the declarative shadow variables of such an entity, and
 The solver, `SolutionManager` and `ConstraintVerifier` now fail fast on such a solution with `IllegalStateException`.
 If this affects you, put the values in an entity collection.
 You can use the same collection as the value range.
+A `@ProblemFactCollectionProperty` or a `@ProblemFactProperty` must not hold a planning entity, and the solver now fails fast on that too.
 ====
 
 icon:eye[set=far] New methods on `Solver`, `SolverJob` and `FinalBestSolutionEvent`
