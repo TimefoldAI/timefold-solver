@@ -110,7 +110,6 @@ package org.acme.schooltimetabling.domain;
 
 import java.util.List;
 
-import ai.timefold.solver.core.api.domain.solution.ConstraintWeightOverrides;
 import ai.timefold.solver.core.api.domain.solution.PlanningEntityCollectionProperty;
 import ai.timefold.solver.core.api.domain.solution.PlanningScore;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
@@ -179,7 +178,6 @@ Create the `src/main/kotlin/org/acme/schooltimetabling/domain/Timetable.kt` clas
 ----
 package org.acme.schooltimetabling.domain
 
-import ai.timefold.solver.core.api.domain.solution.ConstraintWeightOverrides
 import ai.timefold.solver.core.api.domain.solution.PlanningEntityCollectionProperty
 import ai.timefold.solver.core.api.domain.solution.PlanningScore
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution
