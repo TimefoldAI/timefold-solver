@@ -92,6 +92,31 @@ public interface SolutionManager<Solution_, Score_ extends Score<Score_>> {
     Score_ update(Solution_ solution, SolutionUpdatePolicy solutionUpdatePolicy);
 
     /**
+     * As defined by {@link #computeProblemSizeStatistics(Object, SolutionUpdatePolicy)},
+     * using {@link SolutionUpdatePolicy#NO_UPDATE}.
+     * The solution does not change.
+     */
+    default ProblemSizeStatistics computeProblemSizeStatistics(Solution_ solution) {
+        return computeProblemSizeStatistics(solution, SolutionUpdatePolicy.NO_UPDATE);
+    }
+
+    /**
+     * Computes the {@link ProblemSizeStatistics} of the given solution,
+     * with an optional {@link #update(Object, SolutionUpdatePolicy)}
+     * to save resources in case both are required.
+     * <p>
+     * Each call computes all value ranges again; this is expensive for large solutions.
+     * With a policy other than {@link SolutionUpdatePolicy#NO_UPDATE},
+     * this method validates the solution as {@link #update(Object, SolutionUpdatePolicy)} does.
+     *
+     * @param solutionUpdatePolicy if unsure, pick {@link SolutionUpdatePolicy#NO_UPDATE}
+     * @return the statistics of the given solution
+     * @throws InconsistentSolutionException with a policy other than {@link SolutionUpdatePolicy#NO_UPDATE},
+     *         if the solution has inconsistent shadow variables
+     */
+    ProblemSizeStatistics computeProblemSizeStatistics(Solution_ solution, SolutionUpdatePolicy solutionUpdatePolicy);
+
+    /**
      * This method updates all shadow variables at the entity level,
      * simplifying the requirements of {@link SolutionManager#update(Object)}.
      * Unlike the latter method,

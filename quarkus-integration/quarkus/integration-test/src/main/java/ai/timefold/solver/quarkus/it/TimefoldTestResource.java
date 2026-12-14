@@ -16,6 +16,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 
 import ai.timefold.solver.core.api.score.HardSoftScore;
+import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.api.solver.SolverConfigOverride;
 import ai.timefold.solver.core.api.solver.SolverManager;
 import ai.timefold.solver.core.config.solver.termination.TerminationConfig;
@@ -28,10 +29,13 @@ import ai.timefold.solver.quarkus.it.domain.TestdataStringLengthShadowSolution;
 public class TimefoldTestResource {
 
     private final SolverManager<TestdataStringLengthShadowSolution> solverManager;
+    private final SolutionManager<TestdataStringLengthShadowSolution, HardSoftScore> solutionManager;
 
     @Inject
-    public TimefoldTestResource(SolverManager<TestdataStringLengthShadowSolution> solverManager) {
+    public TimefoldTestResource(SolverManager<TestdataStringLengthShadowSolution> solverManager,
+            SolutionManager<TestdataStringLengthShadowSolution, HardSoftScore> solutionManager) {
         this.solverManager = solverManager;
+        this.solutionManager = solutionManager;
     }
 
     private static TestdataStringLengthShadowSolution generateProblem() {
@@ -98,4 +102,13 @@ public class TimefoldTestResource {
             throw new IllegalStateException("Solving failed.", e);
         }
     }
+
+    @GET
+    @Path("/problem-size")
+    @Produces(MediaType.TEXT_PLAIN)
+    public String computeProblemSizeStatistics() {
+        var statistics = solutionManager.computeProblemSizeStatistics(generateProblem());
+        return statistics.entityCount() + "," + statistics.approximateValueCount();
+    }
+
 }

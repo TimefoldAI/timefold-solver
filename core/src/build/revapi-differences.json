@@ -117,6 +117,12 @@
         },
         {
           "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.core.api.solver.ProblemSizeStatistics ai.timefold.solver.core.api.solver.SolutionManager<Solution_, Score_ extends ai.timefold.solver.core.api.score.Score<Score_>>::computeProblemSizeStatistics(Solution_, ai.timefold.solver.core.api.solver.SolutionUpdatePolicy)",
+          "justification": "SolutionManager is only ever created by SolutionManager.create(); it is not implemented by user code."
+        },
+        {
+          "ignore": true,
           "code": "java.annotation.added",
           "old": "interface ai.timefold.solver.core.api.score.stream.bi.BiConstraintCollector<A, B, ResultContainer_, Result_>",
           "new": "interface ai.timefold.solver.core.api.score.stream.bi.BiConstraintCollector<A, B, ResultContainer_, Result_>",
