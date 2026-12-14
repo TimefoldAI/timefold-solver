@@ -11,6 +11,8 @@ import java.util.stream.IntStream;
 
 import ai.timefold.solver.benchmark.api.PlannerBenchmarkFactory;
 import ai.timefold.solver.core.api.score.HardSoftScore;
+import ai.timefold.solver.core.api.score.SimpleScore;
+import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.api.solver.SolverConfigOverride;
 import ai.timefold.solver.core.api.solver.SolverFactory;
 import ai.timefold.solver.core.api.solver.SolverManager;
@@ -115,6 +117,24 @@ class TimefoldSolverSingleSolverAutoConfigurationTest {
                     var solution = solverJob.getFinalBestSolution();
                     assertThat(solution).isNotNull();
                     assertThat(solution.getScore().score()).isNotNegative();
+                });
+    }
+
+    @Test
+    void computeProblemSizeStatistics() {
+        contextRunner
+                .withClassLoader(allDefaultsFilteredClassLoader)
+                .run(context -> {
+                    SolutionManager<TestdataSpringSolution, SimpleScore> solutionManager =
+                            context.getBean(SolutionManager.class);
+                    var problem = new TestdataSpringSolution();
+                    problem.setValueList(List.of("v1", "v2"));
+                    problem.setEntityList(List.of(new TestdataSpringEntity(), new TestdataSpringEntity()));
+
+                    var statistics = solutionManager.computeProblemSizeStatistics(problem);
+
+                    assertThat(statistics.entityCount()).isEqualTo(2L);
+                    assertThat(statistics.approximateValueCount()).isEqualTo(2L);
                 });
     }
 

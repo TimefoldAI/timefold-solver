@@ -11,6 +11,7 @@ import ai.timefold.solver.core.api.domain.variable.InconsistentSolutionException
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.analysis.VariableLoop;
+import ai.timefold.solver.core.api.solver.ProblemSizeStatistics;
 import ai.timefold.solver.core.api.solver.RecommendedAssignment;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolutionManager;
@@ -25,6 +26,7 @@ import ai.timefold.solver.core.impl.domain.variable.violation.VariableSnapshotTo
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchPolicy;
 import ai.timefold.solver.core.impl.score.director.InnerScoreDirector;
 import ai.timefold.solver.core.impl.score.director.ScoreDirectorFactory;
+import ai.timefold.solver.core.impl.score.director.ValueRangeManager;
 import ai.timefold.solver.core.preview.api.domain.solution.diff.PlanningSolutionDiff;
 
 import org.jspecify.annotations.NullMarked;
@@ -66,6 +68,20 @@ public final class DefaultSolutionManager<Solution_, Score_ extends Score<Score_
         return callScoreDirector("Solution update", solution, solutionUpdatePolicy,
                 (s, inconsistentEntities) -> s.getSolutionDescriptor().getScore(s.getWorkingSolution()),
                 ConstraintMatchPolicy.DISABLED, false, false, assertValueRange);
+    }
+
+    @Override
+    public ProblemSizeStatistics computeProblemSizeStatistics(Solution_ solution,
+            SolutionUpdatePolicy solutionUpdatePolicy) {
+        Objects.requireNonNull(solution, "solution");
+        Objects.requireNonNull(solutionUpdatePolicy, "solutionUpdatePolicy");
+        if (solutionUpdatePolicy == SolutionUpdatePolicy.NO_UPDATE) {
+            // No score director: it would assert shadow consistency, which the statistics do not need.
+            return ValueRangeManager.of(scoreDirectorFactory.getSolutionDescriptor(), solution).getProblemSizeStatistics();
+        }
+        return callScoreDirector("Problem size statistics", solution, solutionUpdatePolicy,
+                (scoreDirector, inconsistentEntities) -> scoreDirector.getValueRangeManager().getProblemSizeStatistics(),
+                ConstraintMatchPolicy.DISABLED, false, false, solutionUpdatePolicy.isScoreUpdateEnabled());
     }
 
     private <Result_> Result_ callScoreDirector(String feature, Solution_ solution, SolutionUpdatePolicy solutionUpdatePolicy,

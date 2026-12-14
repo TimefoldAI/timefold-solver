@@ -40,4 +40,15 @@ class TimefoldTestResourceTest {
                         "0hard/5soft,0.50"));
     }
 
+    @Test
+    @Timeout(600)
+    void computeProblemSizeStatistics() {
+        RestAssured.given()
+                .when()
+                .get("/timefold/test/problem-size")
+                .then()
+                // Each entity has 3 values: its own value and the 2 values of the solution.
+                .body(is("2,6"));
+    }
+
 }
