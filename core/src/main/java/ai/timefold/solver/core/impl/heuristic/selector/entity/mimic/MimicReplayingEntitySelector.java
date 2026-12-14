@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.heuristic.selector.AbstractDemandEnabledSelector;
+import ai.timefold.solver.core.impl.heuristic.selector.common.ReplayBeforeRecordException;
 import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.SelectionIterator;
 import ai.timefold.solver.core.impl.heuristic.selector.entity.EntitySelector;
 import ai.timefold.solver.core.impl.phase.scope.AbstractPhaseScope;
@@ -98,9 +99,7 @@ public class MimicReplayingEntitySelector<Solution_>
         @Override
         public boolean hasNext() {
             if (!hasRecordingCreated) {
-                throw new IllegalStateException("Replay must occur after record."
-                        + " The recordingEntitySelector (" + entityMimicRecorder
-                        + ")'s hasNext() has not been called yet. ");
+                throw new ReplayBeforeRecordException(MimicReplayingEntitySelector.this, entityMimicRecorder);
             }
             return hasRecording && !recordingAlreadyReturned;
         }
@@ -108,9 +107,7 @@ public class MimicReplayingEntitySelector<Solution_>
         @Override
         public Object next() {
             if (!recordingCreated) {
-                throw new IllegalStateException("Replay must occur after record."
-                        + " The recordingEntitySelector (" + entityMimicRecorder
-                        + ")'s next() has not been called yet. ");
+                throw new ReplayBeforeRecordException(MimicReplayingEntitySelector.this, entityMimicRecorder);
             }
             if (recordingAlreadyReturned) {
                 throw new NoSuchElementException("The recordingAlreadyReturned (" + recordingAlreadyReturned

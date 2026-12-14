@@ -4,17 +4,31 @@ import static ai.timefold.solver.core.testutil.PlannerAssert.assertCode;
 import static ai.timefold.solver.core.testutil.PlannerAssert.verifyPhaseLifecycle;
 import static ai.timefold.solver.core.testutil.PlannerTestUtils.mockSolverScope;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Iterator;
+import java.util.List;
 
+import ai.timefold.solver.core.config.constructionheuristic.ConstructionHeuristicPhaseConfig;
+import ai.timefold.solver.core.config.heuristic.selector.common.SelectionCacheType;
+import ai.timefold.solver.core.config.heuristic.selector.common.SelectionOrder;
+import ai.timefold.solver.core.config.heuristic.selector.entity.EntitySelectorConfig;
+import ai.timefold.solver.core.config.heuristic.selector.move.MoveSelectorConfig;
+import ai.timefold.solver.core.config.heuristic.selector.move.composite.CartesianProductMoveSelectorConfig;
+import ai.timefold.solver.core.config.heuristic.selector.move.generic.ChangeMoveSelectorConfig;
+import ai.timefold.solver.core.config.localsearch.LocalSearchPhaseConfig;
+import ai.timefold.solver.core.config.solver.termination.TerminationConfig;
 import ai.timefold.solver.core.impl.heuristic.selector.SelectorTestUtils;
+import ai.timefold.solver.core.impl.heuristic.selector.common.ReplayBeforeRecordException;
 import ai.timefold.solver.core.impl.phase.scope.AbstractPhaseScope;
 import ai.timefold.solver.core.impl.phase.scope.AbstractStepScope;
 import ai.timefold.solver.core.testdomain.TestdataEntity;
+import ai.timefold.solver.core.testdomain.TestdataSolution;
+import ai.timefold.solver.core.testutil.PlannerTestUtils;
 
 import org.junit.jupiter.api.Test;
 
@@ -84,6 +98,24 @@ class MimicReplayingEntitySelectorTest {
         var recorder = mock(EntityMimicRecorder.class);
         when(recorder.isNeverEnding()).thenReturn(true);
         assertThat(new MimicReplayingEntitySelector(recorder).isNeverEnding()).isFalse();
+    }
+
+    @Test
+    void replayCachedBeforeRecord() {
+        var moveSelectorConfig = new CartesianProductMoveSelectorConfig(List.<MoveSelectorConfig> of(
+                new ChangeMoveSelectorConfig()
+                        .withEntitySelectorConfig(new EntitySelectorConfig().withId("recorder")),
+                new ChangeMoveSelectorConfig()
+                        .withSelectionOrder(SelectionOrder.ORIGINAL)
+                        .withCacheType(SelectionCacheType.STEP)
+                        .withEntitySelectorConfig(new EntitySelectorConfig().withMimicSelectorRef("recorder"))));
+        var solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
+                .withPhases(new ConstructionHeuristicPhaseConfig(), new LocalSearchPhaseConfig()
+                        .withMoveSelectorConfig(moveSelectorConfig)
+                        .withTerminationConfig(new TerminationConfig().withStepCountLimit(10)));
+        assertThatThrownBy(() -> PlannerTestUtils.solve(solverConfig, TestdataSolution.generateSolution(3, 3)))
+                .isInstanceOf(ReplayBeforeRecordException.class)
+                .hasMessageContaining("has not selected anything yet in this step");
     }
 
     private void runOriginalAsserts(MimicRecordingEntitySelector recordingEntitySelector,
