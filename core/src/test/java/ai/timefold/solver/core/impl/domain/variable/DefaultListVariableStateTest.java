@@ -32,6 +32,9 @@ import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.pinned.index.TestdataPinnedWithIndexListEntity;
 import ai.timefold.solver.core.testdomain.list.pinned.index.TestdataPinnedWithIndexListSolution;
 import ai.timefold.solver.core.testdomain.list.pinned.index.TestdataPinnedWithIndexListValue;
+import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListEntityWithShadowHistory;
+import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListSolutionWithShadowHistory;
+import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListValueWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -645,6 +648,47 @@ class DefaultListVariableStateTest {
             softly.assertThat(state.isPinned(v1)).isFalse();
             softly.assertThat(state.isPinned(v2)).isTrue();
         });
+    }
+
+    // ************************************************************************
+    // Value assigned more than once, without a position map
+    // ************************************************************************
+
+    @Test
+    void initializeFailsOnValueInTwoListsWhenFullyExternalized() {
+        var variableDescriptor = TestdataListEntityWithShadowHistory.buildVariableDescriptorForValueList();
+        var state = new DefaultListVariableState<>(variableDescriptor, mock(Consumer.class));
+        externalizeDeclaredShadowVariables(state, variableDescriptor);
+
+        var v1 = new TestdataListValueWithShadowHistory("v1");
+        var v2 = new TestdataListValueWithShadowHistory("v2");
+        var v3 = new TestdataListValueWithShadowHistory("v3");
+        var solution = new TestdataListSolutionWithShadowHistory();
+        solution.setValueList(List.of(v1, v2, v3));
+        solution.setEntityList(List.of(new TestdataListEntityWithShadowHistory("e1", v1),
+                new TestdataListEntityWithShadowHistory("e2", v1)));
+
+        assertThatThrownBy(() -> resetOn(state, variableDescriptor, solution))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("The element (v1) at index (0) in the entity (e2) is assigned more than once.")
+                .hasMessageContaining("Maybe a value is in more than one list, or twice in one list?");
+    }
+
+    @Test
+    void initializeFailsOnValueTwiceInOneListWhenFullyExternalized() {
+        var variableDescriptor = TestdataAllowsUnassignedValuesListEntity.buildVariableDescriptorForValueList();
+        var state = new DefaultListVariableState<>(variableDescriptor, mock(Consumer.class));
+        externalizeDeclaredShadowVariables(state, variableDescriptor);
+
+        var v1 = new TestdataAllowsUnassignedValuesListValue("v1");
+        var v2 = new TestdataAllowsUnassignedValuesListValue("v2");
+        var solution = new TestdataAllowsUnassignedValuesListSolution();
+        solution.setValueList(List.of(v1, v2));
+        solution.setEntityList(List.of(new TestdataAllowsUnassignedValuesListEntity("e1", v1, v1)));
+
+        assertThatThrownBy(() -> resetOn(state, variableDescriptor, solution))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("The element (v1) at index (1) in the entity (e1) is assigned more than once.");
     }
 
 }
