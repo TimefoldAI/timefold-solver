@@ -20,8 +20,8 @@ public final class DefaultShadowVariableAwareSingleConstraintAssertion<Solution_
     }
 
     @Override
-    public ShadowVariableAwareSingleConstraintAssertion withoutValueRangeCheck() {
-        disableValueRangeCheck();
+    public ShadowVariableAwareSingleConstraintAssertion withoutSolutionValidation() {
+        disableSolutionValidation();
         return this;
     }
 

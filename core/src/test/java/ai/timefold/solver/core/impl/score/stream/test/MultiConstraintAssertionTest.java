@@ -38,6 +38,8 @@ import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMu
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class MultiConstraintAssertionTest {
 
@@ -196,6 +198,45 @@ class MultiConstraintAssertionTest {
                 .doesNotThrowAnyException();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationAcceptsListsLargerThanValueRange(boolean settingAllShadowVariables) {
+        var constraintVerifier = ConstraintVerifier.build(new TestdataListSizeConstraintProvider(),
+                TestdataListSolution.class,
+                TestdataListEntity.class,
+                TestdataListValue.class);
+        // The value range [v1] is smaller than the list [v1, x].
+        var v1 = new TestdataListValue("v1");
+        var x = new TestdataListValue("x");
+        var e1 = new TestdataListEntity("e1", v1, x);
+        v1.setEntity(e1);
+        v1.setIndex(0);
+        x.setEntity(e1);
+        x.setIndex(1);
+        var solution = new TestdataListSolution();
+        solution.setValueList(List.of(v1));
+        solution.setEntityList(List.of(e1));
+
+        assertThatCode(() -> {
+            var assertion = constraintVerifier.verifyThat()
+                    .givenSolution(solution)
+                    .withoutSolutionValidation();
+            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).scores(SimpleScore.of(-2));
+        }).doesNotThrowAnyException();
+    }
+
+    private static final class TestdataListSizeConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint @NonNull [] defineConstraints(@NonNull ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    constraintFactory.forEach(TestdataListEntity.class)
+                            .penalize(SimpleScore.ONE, entity -> entity.getValueList().size())
+                            .asConstraint("Penalize list size")
+            };
+        }
+    }
+
     private static final class TestdataDisallowsUnassignedListConstraintProvider implements ConstraintProvider {
 
         @Override
@@ -269,7 +310,7 @@ class MultiConstraintAssertionTest {
     }
 
     @Test
-    void withoutValueRangeCheck() {
+    void withoutSolutionValidation() {
         var constraintVerifier = ConstraintVerifier.build(new TestdataConstraintVerifierConstraintProvider(),
                 TestdataConstraintVerifierExtendedSolution.class,
                 TestdataConstraintVerifierFirstEntity.class,
@@ -290,13 +331,13 @@ class MultiConstraintAssertionTest {
 
         assertThatCode(() -> constraintVerifier.verifyThat()
                 .givenSolution(solution)
-                .withoutValueRangeCheck()
+                .withoutSolutionValidation()
                 .scores(HardSoftScore.of(-5, 2)))
                 .doesNotThrowAnyException();
     }
 
     @Test
-    void withoutValueRangeCheckWithShadowVariables() {
+    void withoutSolutionValidationWithShadowVariables() {
         var constraintVerifier = ConstraintVerifier.build(new TestdataBasicVarShadowConstraintProvider(),
                 TestdataBasicVarSolution.class,
                 TestdataBasicVarEntity.class,
@@ -315,7 +356,7 @@ class MultiConstraintAssertionTest {
 
         assertThatCode(() -> constraintVerifier.verifyThat()
                 .givenSolution(solution)
-                .withoutValueRangeCheck()
+                .withoutSolutionValidation()
                 .settingAllShadowVariables()
                 .scores(HardSoftScore.ofHard(-3)))
                 .doesNotThrowAnyException();

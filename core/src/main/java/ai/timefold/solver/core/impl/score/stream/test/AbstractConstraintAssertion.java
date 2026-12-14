@@ -19,7 +19,7 @@ import ai.timefold.solver.core.impl.score.stream.common.AbstractConstraintStream
 public abstract class AbstractConstraintAssertion<Solution_, Score_ extends Score<Score_>> {
 
     private boolean initialized = false;
-    private boolean assertValueRange = true;
+    private boolean validateSolution = true;
     private final AbstractConstraintStreamScoreDirectorFactory<Solution_, Score_, ?> scoreDirectorFactory;
 
     protected AbstractConstraintAssertion(
@@ -76,15 +76,14 @@ public abstract class AbstractConstraintAssertion<Solution_, Score_ extends Scor
         this.initialized = true;
     }
 
-    void disableValueRangeCheck() {
-        this.assertValueRange = false;
+    void disableSolutionValidation() {
+        this.validateSolution = false;
     }
 
     AbstractScoreDirector<Solution_, Score_, ?> createDerivedScoreDirector() {
-        // Most score directors don't need derived status; CS will override this.
         return scoreDirectorFactory.createScoreDirectorBuilder()
                 .withConstraintMatchPolicy(ConstraintMatchPolicy.ENABLED)
-                .withAssertValueRange(assertValueRange)
+                .withSolutionValidation(validateSolution)
                 .buildDerived();
     }
 

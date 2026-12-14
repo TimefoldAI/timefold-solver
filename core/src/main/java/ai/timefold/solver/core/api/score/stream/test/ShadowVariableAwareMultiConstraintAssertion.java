@@ -6,17 +6,13 @@ import org.jspecify.annotations.NullMarked;
 public interface ShadowVariableAwareMultiConstraintAssertion extends MultiConstraintAssertion {
 
     /**
-     * Disables the check that every assigned planning value is in its value range
-     * when {@link ConstraintVerifier} sets the solution.
-     * <p>
-     * Useful in unit tests that build a partial solution without populating every {@code @ValueRangeProvider}.
-     * For list variables that do not allow unassigned values,
-     * assigned values still cannot exceed the value range size or appear more than once.
-     * Must be called before {@link #settingAllShadowVariables()} or any assertion method.
+     * Skips only the solution checks that are unlikely to cause a wrong score.
+     * The checks that protect the score still run.
+     * Use it when a test builds only the part of the solution that the constraint reads.
      *
      * @return this, to allow chaining {@link #settingAllShadowVariables()} or an assertion method
      */
-    ShadowVariableAwareMultiConstraintAssertion withoutValueRangeCheck();
+    ShadowVariableAwareMultiConstraintAssertion withoutSolutionValidation();
 
     /**
      * The method allows the code under test that uses any type of shadow variables

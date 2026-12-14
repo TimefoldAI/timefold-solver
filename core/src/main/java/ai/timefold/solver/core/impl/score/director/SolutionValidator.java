@@ -17,10 +17,9 @@ import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.BasicVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import ai.timefold.solver.core.impl.domain.variable.descriptor.VariableDescriptor;
 import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
+import ai.timefold.solver.core.impl.util.CollectionUtils;
 
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +32,9 @@ import org.jspecify.annotations.Nullable;
  * When a solution is set, it never walks the solution itself, except to explain a failure:
  * {@link #createEntityValidator()} is chained into the single pass of the score director over the entities,
  * which must run after the value range manager knows the working solution.
+ * <p>
+ * Without solution validation, only the checks that protect the score run;
+ * each method says what it does in that case.
  */
 @NullMarked
 final class SolutionValidator<Solution_> {
@@ -40,22 +42,26 @@ final class SolutionValidator<Solution_> {
     private final InnerScoreDirector<Solution_, ?> scoreDirector;
     private final SolutionDescriptor<Solution_> solutionDescriptor;
     private final @Nullable ListVariableDescriptor<Solution_> listVariableDescriptor;
+    private final boolean validateSolution;
     private final boolean assertValueRange;
-    private final boolean isStepAssertOrMore;
+    private final boolean isValueRangeAssertedOnChange;
     private final boolean isAssertClonedSolution;
 
     /**
      * @param assertValueRange whether setting a solution checks that every assigned planning value is in its value range
+     * @param validateSolution false to run only the checks that protect the score, which overrides assertValueRange;
+     *        only {@code ConstraintVerifier} disables it
      * @param environmentMode decides whether every change is checked against the value ranges,
      *        and whether every cloned solution is checked
      */
-    SolutionValidator(InnerScoreDirector<Solution_, ?> scoreDirector, boolean assertValueRange,
+    SolutionValidator(InnerScoreDirector<Solution_, ?> scoreDirector, boolean assertValueRange, boolean validateSolution,
             EnvironmentMode environmentMode) {
         this.scoreDirector = scoreDirector;
         this.solutionDescriptor = scoreDirector.getSolutionDescriptor();
         this.listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
-        this.assertValueRange = assertValueRange;
-        this.isStepAssertOrMore = environmentMode.isStepAssertOrMore();
+        this.validateSolution = validateSolution;
+        this.assertValueRange = assertValueRange && validateSolution;
+        this.isValueRangeAssertedOnChange = validateSolution && environmentMode.isStepAssertOrMore();
         this.isAssertClonedSolution = environmentMode.isFullyAsserted();
     }
 
@@ -143,21 +149,46 @@ final class SolutionValidator<Solution_> {
      * Checks the counts of the entity pass: the lists fit in the value range.
      * Call it before {@link #computeInitScore(SolutionInitializationStatistics)},
      * so that a list overflow fails with this clearer error instead of a positive init score.
+     * Without solution validation, the lists may hold values outside of the value range, so nothing is checked.
      */
     void validateInitializationStatistics(SolutionInitializationStatistics initializationStatistics) {
-        validateListValuesFitInValueRange(initializationStatistics);
+        if (validateSolution) {
+            validateListValuesFitInValueRange(initializationStatistics);
+        }
     }
 
     /**
+     * Without solution validation, the lists may hold values outside of the value range,
+     * so the unassigned list values are the values of the value range that are in no list.
+     *
      * @return the negated number of unassigned list values and uninitialized basic variables
      * @throws IllegalStateException if it is positive,
      *         which only happens when the lists hold more values than the value range
      */
-    static int computeInitScore(SolutionInitializationStatistics initializationStatistics) {
-        var initScore =
-                -(initializationStatistics.unassignedValueCount() + initializationStatistics.uninitializedVariableCount());
+    int computeInitScore(SolutionInitializationStatistics initializationStatistics) {
+        var unassignedValueCount = !validateSolution && listVariableDescriptor != null
+                && !listVariableDescriptor.allowsUnassignedValues()
+                        ? countValuesInNoList(listVariableDescriptor)
+                        : initializationStatistics.unassignedValueCount();
+        var initScore = -(unassignedValueCount + initializationStatistics.uninitializedVariableCount());
         assertInitScoreZeroOrLess(initScore);
         return initScore;
+    }
+
+    private int countValuesInNoList(ListVariableDescriptor<Solution_> variableDescriptor) {
+        var workingSolution = Objects.requireNonNull(scoreDirector.getWorkingSolution());
+        Set<Object> assignedValueSet = CollectionUtils.newIdentityHashSet(0);
+        variableDescriptor.getEntityDescriptor()
+                .visitAllEntities(workingSolution, entity -> assignedValueSet.addAll(variableDescriptor.getValue(entity)));
+        var count = 0;
+        var valueRange = scoreDirector.getValueRangeManager()
+                .getFromSolution(variableDescriptor.getValueRangeDescriptor(), workingSolution);
+        for (var value : (Iterable<Object>) valueRange::createOriginalIterator) {
+            if (!assignedValueSet.contains(value)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
@@ -202,12 +233,13 @@ final class SolutionValidator<Solution_> {
     }
 
     /**
-     * In STEP_ASSERT and above, fails if the changed genuine basic variable now holds a value outside of its value
-     * range, so that a move assigning such a value fails right away.
+     * In STEP_ASSERT and above, unless solution validation is disabled,
+     * fails if a basic variable of the changed entity now holds a value outside of its value range,
+     * so that a move assigning such a value fails right away.
      */
-    void afterVariableChanged(VariableDescriptor<Solution_> variableDescriptor, Object entity) {
-        if (isStepAssertOrMore && variableDescriptor instanceof BasicVariableDescriptor<Solution_> basicVariableDescriptor) {
-            validateValueRangeForBasicVariable(entity, basicVariableDescriptor);
+    void afterVariableChanged(Object entity) {
+        if (isValueRangeAssertedOnChange) {
+            validateValueRangeForBasicVariables(entity);
         }
     }
 
@@ -239,12 +271,13 @@ final class SolutionValidator<Solution_> {
     }
 
     /**
-     * In STEP_ASSERT and above, fails if the changed range of the list now holds a value outside of its value range.
+     * In STEP_ASSERT and above, unless solution validation is disabled,
+     * fails if the changed range of the list now holds a value outside of its value range.
      * Only the changed range is checked, not the whole list.
      */
     void afterListVariableChanged(ListVariableDescriptor<Solution_> variableDescriptor, Object entity, int fromIndex,
             int toIndex) {
-        if (isStepAssertOrMore) {
+        if (isValueRangeAssertedOnChange) {
             var valueList = variableDescriptor.getValue(entity).subList(fromIndex, toIndex);
             validateValueRangeForListVariable(entity, valueList);
         }
@@ -340,20 +373,16 @@ final class SolutionValidator<Solution_> {
             return;
         }
         for (var variableDescriptor : basicVariableDescriptorList) {
-            validateValueRangeForBasicVariable(entity, variableDescriptor);
-        }
-    }
-
-    private void validateValueRangeForBasicVariable(Object entity, BasicVariableDescriptor<Solution_> variableDescriptor) {
-        var value = variableDescriptor.getValue(entity);
-        if (value == null) {
-            return;
-        }
-        var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
-        if (!valueRange.contains(value)) {
-            throw new IllegalStateException(
-                    "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
-                            .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
+            var value = variableDescriptor.getValue(entity);
+            if (value == null) {
+                continue;
+            }
+            var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
+            if (!valueRange.contains(value)) {
+                throw new IllegalStateException(
+                        "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
+                                .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
+            }
         }
     }
 

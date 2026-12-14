@@ -19,6 +19,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.DefaultConstraintJustification;
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
+import ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion;
 import ai.timefold.solver.core.testdomain.TestdataValue;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestFirstJustification;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestSecondJustification;
@@ -34,6 +35,9 @@ import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListEntity;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListSolution;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListValue;
+import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListEntityWithShadowHistory;
+import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListSolutionWithShadowHistory;
+import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListValueWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -51,6 +55,8 @@ import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMu
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SingleConstraintAssertionTest {
 
@@ -1334,7 +1340,7 @@ class SingleConstraintAssertionTest {
     }
 
     @Test
-    void withoutValueRangeCheckBasicVariable() {
+    void withoutSolutionValidationBasicVariable() {
         var entity = new TestdataConstraintVerifierFirstEntity("e1", new TestdataValue("outside"));
         var solution = new TestdataConstraintVerifierExtendedSolution("s1");
         solution.setValueList(Collections.emptyList());
@@ -1351,13 +1357,13 @@ class SingleConstraintAssertionTest {
 
         assertThatCode(() -> constraintVerifier.verifyThat(TestdataConstraintVerifierConstraintProvider::penalizeEveryEntity)
                 .givenSolution(solution)
-                .withoutValueRangeCheck()
+                .withoutSolutionValidation()
                 .penalizes(1))
                 .doesNotThrowAnyException();
     }
 
     @Test
-    void withoutValueRangeCheckBasicVariableWithShadowVariables() {
+    void withoutSolutionValidationBasicVariableWithShadowVariables() {
         var verifier = ConstraintVerifier.build(new TestdataBasicVarShadowConstraintProvider(),
                 TestdataBasicVarSolution.class,
                 TestdataBasicVarEntity.class,
@@ -1376,14 +1382,14 @@ class SingleConstraintAssertionTest {
 
         assertThatCode(() -> verifier.verifyThat(TestdataBasicVarShadowConstraintProvider::penalizeDurationInDays)
                 .givenSolution(solution)
-                .withoutValueRangeCheck()
+                .withoutSolutionValidation()
                 .settingAllShadowVariables()
                 .penalizesBy(3))
                 .doesNotThrowAnyException();
     }
 
     @Test
-    void withoutValueRangeCheckListVariable() {
+    void withoutSolutionValidationListVariable() {
         var verifier = ConstraintVerifier.build(new TestdataListValueConstraintProvider(),
                 TestdataListSolution.class,
                 TestdataListEntity.class,
@@ -1407,7 +1413,7 @@ class SingleConstraintAssertionTest {
 
         assertThatCode(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
                 .givenSolution(solutionWithinRangeSize)
-                .withoutValueRangeCheck()
+                .withoutSolutionValidation()
                 .penalizesBy(1))
                 .doesNotThrowAnyException();
 
@@ -1417,10 +1423,175 @@ class SingleConstraintAssertionTest {
 
         assertThatThrownBy(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
                 .givenSolution(solutionExceedingRangeSize)
-                .withoutValueRangeCheck()
                 .penalizesBy(1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("outside of the related value range");
+
+        assertThatCode(() -> verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+                .givenSolution(solutionExceedingRangeSize)
+                .withoutSolutionValidation()
+                .penalizesBy(1))
+                .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationAcceptsListsLargerThanValueRange(boolean settingAllShadowVariables) {
+        var verifier = ConstraintVerifier.build(new TestdataListValueConstraintProvider(),
+                TestdataListSolution.class,
+                TestdataListEntity.class,
+                TestdataListValue.class);
+        // The value range [v1] is smaller than the list [v1, x].
+        var v1 = new TestdataListValue("v1");
+        var x = new TestdataListValue("x");
+        var e1 = new TestdataListEntity("e1", v1, x);
+        v1.setEntity(e1);
+        v1.setIndex(0);
+        x.setEntity(e1);
+        x.setIndex(1);
+        var solution = new TestdataListSolution();
+        solution.setValueList(List.of(v1));
+        solution.setEntityList(List.of(e1));
+
+        assertThatCode(() -> {
+            var assertion = verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+                    .givenSolution(solution)
+                    .withoutSolutionValidation();
+            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).penalizesBy(2);
+        }).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationAcceptsListsLargerThanValueRangeWhenFullyExternalized(
+            boolean settingAllShadowVariables) {
+        var verifier = ConstraintVerifier.build(new TestdataShadowHistoryListConstraintProvider(),
+                TestdataListSolutionWithShadowHistory.class,
+                TestdataListEntityWithShadowHistory.class,
+                TestdataListValueWithShadowHistory.class);
+        // The value range [v1] is smaller than the list [v1, x].
+        var v1 = new TestdataListValueWithShadowHistory("v1");
+        var x = new TestdataListValueWithShadowHistory("x");
+        var e1 = new TestdataListEntityWithShadowHistory("e1", v1, x);
+        v1.setEntity(e1);
+        v1.setIndex(0);
+        v1.setNext(x);
+        x.setEntity(e1);
+        x.setIndex(1);
+        x.setPrevious(v1);
+        var solution = new TestdataListSolutionWithShadowHistory();
+        solution.setValueList(List.of(v1));
+        solution.setEntityList(List.of(e1));
+
+        assertThatCode(() -> {
+            var assertion = verifier.verifyThat(TestdataShadowHistoryListConstraintProvider::penalizeAssignedValueCount)
+                    .givenSolution(solution)
+                    .withoutSolutionValidation();
+            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion).penalizesBy(2);
+        }).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationFailsOnListValueAssignedMoreThanOnce(boolean settingAllShadowVariables) {
+        var verifier = ConstraintVerifier.build(new TestdataListValueConstraintProvider(),
+                TestdataListSolution.class,
+                TestdataListEntity.class,
+                TestdataListValue.class);
+
+        // The shadow variables match the first occurrence; the value range is larger than the lists.
+        var v1 = new TestdataListValue("v1");
+        var e1 = new TestdataListEntity("e1", v1);
+        v1.setEntity(e1);
+        v1.setIndex(0);
+        var inTwoLists = new TestdataListSolution();
+        inTwoLists.setValueList(List.of(v1, new TestdataListValue("v2"), new TestdataListValue("v3")));
+        inTwoLists.setEntityList(List.of(e1, new TestdataListEntity("e2", v1)));
+        assertThatThrownBy(() -> verifyWithoutSolutionValidation(
+                verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+                        .givenSolution(inTwoLists),
+                settingAllShadowVariables))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("is corrupted, because the element (v1) at index (0) already exists");
+
+        var w1 = new TestdataListValue("v1");
+        var f1 = new TestdataListEntity("e1", w1, w1);
+        w1.setEntity(f1);
+        w1.setIndex(0);
+        var twiceInOneList = new TestdataListSolution();
+        twiceInOneList.setValueList(List.of(w1, new TestdataListValue("v2"), new TestdataListValue("v3")));
+        twiceInOneList.setEntityList(List.of(f1));
+        assertThatThrownBy(() -> verifyWithoutSolutionValidation(
+                verifier.verifyThat(TestdataListValueConstraintProvider::penalizeAssignedValueCount)
+                        .givenSolution(twiceInOneList),
+                settingAllShadowVariables))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("is corrupted, because the element (v1) at index (1) already exists");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationFailsOnListValueAssignedMoreThanOnceWhenFullyExternalized(
+            boolean settingAllShadowVariables) {
+        var verifier = ConstraintVerifier.build(new TestdataShadowHistoryListConstraintProvider(),
+                TestdataListSolutionWithShadowHistory.class,
+                TestdataListEntityWithShadowHistory.class,
+                TestdataListValueWithShadowHistory.class);
+
+        // The shadow variables match the first occurrence; the value range is larger than the lists.
+        var v1 = new TestdataListValueWithShadowHistory("v1");
+        var e1 = new TestdataListEntityWithShadowHistory("e1", v1);
+        v1.setEntity(e1);
+        v1.setIndex(0);
+        var inTwoLists = new TestdataListSolutionWithShadowHistory();
+        inTwoLists.setValueList(List.of(v1, new TestdataListValueWithShadowHistory("v2"),
+                new TestdataListValueWithShadowHistory("v3")));
+        inTwoLists.setEntityList(List.of(e1, new TestdataListEntityWithShadowHistory("e2", v1)));
+        assertThatThrownBy(() -> verifyWithoutSolutionValidation(
+                verifier.verifyThat(TestdataShadowHistoryListConstraintProvider::penalizeAssignedValueCount)
+                        .givenSolution(inTwoLists),
+                settingAllShadowVariables))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("The element (v1) at index (0) in the entity (e2) is assigned more than once.");
+
+        var w1 = new TestdataListValueWithShadowHistory("v1");
+        var f1 = new TestdataListEntityWithShadowHistory("e1", w1, w1);
+        w1.setEntity(f1);
+        w1.setIndex(0);
+        w1.setNext(w1);
+        var twiceInOneList = new TestdataListSolutionWithShadowHistory();
+        twiceInOneList.setValueList(List.of(w1, new TestdataListValueWithShadowHistory("v2"),
+                new TestdataListValueWithShadowHistory("v3")));
+        twiceInOneList.setEntityList(List.of(f1));
+        assertThatThrownBy(() -> verifyWithoutSolutionValidation(
+                verifier.verifyThat(TestdataShadowHistoryListConstraintProvider::penalizeAssignedValueCount)
+                        .givenSolution(twiceInOneList),
+                settingAllShadowVariables))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("The element (v1) at index (1) in the entity (e1) is assigned more than once.");
+    }
+
+    private static void verifyWithoutSolutionValidation(ShadowVariableAwareSingleConstraintAssertion assertion,
+            boolean settingAllShadowVariables) {
+        var withoutValidation = assertion.withoutSolutionValidation();
+        var finalAssertion = settingAllShadowVariables ? withoutValidation.settingAllShadowVariables() : withoutValidation;
+        finalAssertion.penalizes();
+    }
+
+    private static final class TestdataShadowHistoryListConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint @NonNull [] defineConstraints(@NonNull ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    penalizeAssignedValueCount(constraintFactory)
+            };
+        }
+
+        private Constraint penalizeAssignedValueCount(ConstraintFactory constraintFactory) {
+            return constraintFactory.forEach(TestdataListEntityWithShadowHistory.class)
+                    .penalize(SimpleScore.ONE, entity -> entity.getValueList().size())
+                    .asConstraint("Penalize assigned value count");
+        }
     }
 
     private static final class TestdataBasicVarShadowConstraintProvider implements ConstraintProvider {

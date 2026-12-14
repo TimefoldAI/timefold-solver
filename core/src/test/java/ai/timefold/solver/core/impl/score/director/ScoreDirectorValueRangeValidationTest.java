@@ -346,14 +346,64 @@ class ScoreDirectorValueRangeValidationTest {
         }
     }
 
+    // ************************************************************************
+    // Solution validation disabled
+    // ************************************************************************
+
+    private static <Solution_> AbstractScoreDirector<Solution_, SimpleScore, ?>
+            buildScoreDirectorWithoutSolutionValidation(SolutionDescriptor<Solution_> solutionDescriptor) {
+        return new EasyScoreDirectorFactory<>(solutionDescriptor, solution -> SimpleScore.ZERO, EnvironmentMode.FULL_ASSERT)
+                .createScoreDirectorBuilder()
+                .withSolutionValidation(false)
+                .build();
+    }
+
+    private static TestdataListSolution generateListSolution(List<String> valueRangeCodes, String... assignedCodes) {
+        var valueList = new ArrayList<TestdataListValue>();
+        for (var code : valueRangeCodes) {
+            valueList.add(new TestdataListValue(code));
+        }
+        var assignedList = new ArrayList<TestdataListValue>();
+        for (var code : assignedCodes) {
+            assignedList.add(valueList.stream()
+                    .filter(value -> value.getCode().equals(code))
+                    .findFirst()
+                    .orElseGet(() -> new TestdataListValue(code)));
+        }
+        var solution = new TestdataListSolution();
+        solution.setValueList(valueList);
+        solution.setEntityList(new ArrayList<>(List.of(new TestdataListEntity("a", assignedList))));
+        return solution;
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "'v1,v2', 'v1,v2,x', 0",
+            "'v1', 'x', -1",
+            "'v1,v2', 'x', -2",
+    })
+    void setWorkingSolutionWithoutSolutionValidationCountsUnassignedValues(String valueRangeCodes, String assignedCodes,
+            int expectedInitScore) {
+        var solution = generateListSolution(List.of(valueRangeCodes.split(",")), assignedCodes.split(","));
+        try (var scoreDirector = buildScoreDirectorWithoutSolutionValidation(TestdataListSolution.buildSolutionDescriptor())) {
+            scoreDirector.setWorkingSolution(solution);
+            assertThat(scoreDirector.getWorkingInitScore()).isEqualTo(expectedInitScore);
+        }
+    }
+
     @Test
-    void setWorkingSolutionWithShadowVariableDoesNotValidateWhenDisabled() {
+    void shadowVariableChangeWithoutSolutionValidationDoesNotValidateValueRange() {
+        var solutionDescriptor = TestdataBasicVarSolution.buildSolutionDescriptor();
         var outsideValue = new TestdataBasicVarValue("outside", Duration.ofDays(1));
         var entity = new TestdataBasicVarEntity("e1", outsideValue);
         var solution = new TestdataBasicVarSolution(new ArrayList<>(List.of(entity)), new ArrayList<>(), new ArrayList<>());
-        try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(),
-                EnvironmentMode.FULL_ASSERT, false, false)) {
-            assertThatCode(() -> scoreDirector.setWorkingSolution(solution)).doesNotThrowAnyException();
+        var shadowVariableDescriptor = solutionDescriptor.findEntityDescriptorOrFail(TestdataBasicVarEntity.class)
+                .getShadowVariableDescriptors().iterator().next();
+        try (var scoreDirector = buildScoreDirectorWithoutSolutionValidation(solutionDescriptor)) {
+            scoreDirector.setWorkingSolution(solution);
+            scoreDirector.beforeVariableChanged(shadowVariableDescriptor, entity);
+            assertThatCode(() -> scoreDirector.afterVariableChanged(shadowVariableDescriptor, entity))
+                    .doesNotThrowAnyException();
         }
     }
 

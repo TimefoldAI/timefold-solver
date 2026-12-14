@@ -21,8 +21,8 @@ public final class DefaultShadowVariableAwareMultiConstraintAssertion<Solution_,
     }
 
     @Override
-    public ShadowVariableAwareMultiConstraintAssertion withoutValueRangeCheck() {
-        disableValueRangeCheck();
+    public ShadowVariableAwareMultiConstraintAssertion withoutSolutionValidation() {
+        disableSolutionValidation();
         return this;
     }
 
