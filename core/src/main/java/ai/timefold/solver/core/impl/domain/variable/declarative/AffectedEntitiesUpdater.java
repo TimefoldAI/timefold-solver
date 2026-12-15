@@ -118,8 +118,13 @@ final class AffectedEntitiesUpdater<Solution_>
     }
 
     private boolean updateEntityShadowVariables(GraphNode<Solution_> entityVariable, boolean isVariableInconsistent) {
-        if (isVariableInconsistent && entityVariable.isLoopable()) {
-            return updateLoopableVariable(entityVariable);
+        if (entityVariable.isLoopable()) {
+            if (isVariableInconsistent) {
+                return updateLoopableVariable(entityVariable);
+            } else if (visitedComponents.get(graph.getTopologicalOrder(entityVariable.graphNodeId()))) {
+                // variable was already updated and was in a loop; queue next nodes
+                return true;
+            }
         }
 
         var entity = entityVariable.entity();
@@ -252,6 +257,17 @@ final class AffectedEntitiesUpdater<Solution_>
         while (componentIterator.hasNext()) {
             var node = componentIterator.next();
             loopedTracker.mark(node, LoopedStatus.NOT_LOOPED);
+            var entityNode = nodeList.get(node);
+            // Note: this is not fully safe if someone uses both loopable and not-loopable variables
+            // on the same entity, where the non-loopable variable is in a separate loop than the loopable variable,
+            // but for a prototype that only has loopable variables it works
+            if (entityNode.groupEntityIds() != null) {
+                for (var entityId : entityNode.groupEntityIds()) {
+                    loopedTracker.entityOverride(entityId, LoopedStatus.NOT_LOOPED);
+                }
+            } else {
+                loopedTracker.entityOverride(entityNode.entityId(), LoopedStatus.NOT_LOOPED);
+            }
         }
         componentIterator = graph.nodeComponent(componentRepresentative);
         while (componentIterator.hasNext()) {
