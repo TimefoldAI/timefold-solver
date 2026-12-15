@@ -17,38 +17,28 @@ import com.networknt.schema.ValidationContext;
 import com.networknt.schema.ValidationMessage;
 
 /**
- * Validates ISO-8601 duration strings for {@code x-nonNegativeDuration} and {@code x-positiveDuration}.
+ * Validates ISO-8601 duration strings for the {@code x-durationBound} extension.
  */
-public final class DurationConstraintValidator extends BaseJsonValidator {
+public final class DurationBoundValidator extends BaseJsonValidator {
 
-    private final boolean enabled;
-    private final boolean allowZero;
+    private final DurationBound bound;
 
-    public DurationConstraintValidator(SchemaLocation schemaLocation, JsonNodePath evaluationPath, JsonNode schemaNode,
-            JsonSchema parentSchema, Keyword keyword, ValidationContext validationContext, boolean allowZero) {
+    public DurationBoundValidator(SchemaLocation schemaLocation, JsonNodePath evaluationPath, JsonNode schemaNode,
+            JsonSchema parentSchema, Keyword keyword, ValidationContext validationContext) {
         super(schemaLocation, evaluationPath, schemaNode, parentSchema,
                 CustomErrorMessageType.of(keyword.getValue()), keyword, validationContext, false);
-        this.enabled = isEnabled(schemaNode);
-        this.allowZero = allowZero;
-    }
-
-    private static boolean isEnabled(JsonNode schemaNode) {
-        if (schemaNode == null) {
-            return false;
+        if (schemaNode == null || !schemaNode.isTextual()) {
+            throw new IllegalArgumentException(
+                    "The '%s' extension value (%s) must be a string. Supported values are: %s."
+                            .formatted(DurationBoundKeyword.KEYWORD, schemaNode, DurationBound.allowedValues()));
         }
-        if (schemaNode.isBoolean()) {
-            return schemaNode.booleanValue();
-        }
-        if (schemaNode.isTextual()) {
-            return Boolean.parseBoolean(schemaNode.textValue().trim());
-        }
-        return false;
+        this.bound = DurationBound.fromValue(schemaNode.textValue());
     }
 
     @Override
     public Set<ValidationMessage> validate(ExecutionContext executionContext, JsonNode node, JsonNode rootNode,
             JsonNodePath instanceLocation) {
-        if (!enabled || node == null || node.isNull() || !node.isTextual()) {
+        if (node == null || node.isNull() || !node.isTextual()) {
             return Collections.emptySet();
         }
         var rawDuration = node.textValue();
@@ -59,10 +49,9 @@ public final class DurationConstraintValidator extends BaseJsonValidator {
             return error(executionContext, node, instanceLocation,
                     "{0}: must be a valid ISO-8601 duration, got {1}", rawDuration);
         }
-        if (duration.isNegative() || (!allowZero && duration.isZero())) {
-            var requirement = allowZero ? "non-negative" : "positive";
+        if (!bound.isSatisfiedBy(duration)) {
             return error(executionContext, node, instanceLocation,
-                    "{0}: must be a " + requirement + " duration, got {1}", rawDuration);
+                    "{0}: must be a " + bound.description() + " duration, got {1}", rawDuration);
         }
         return Collections.emptySet();
     }

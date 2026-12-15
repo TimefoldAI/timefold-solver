@@ -1,6 +1,7 @@
 package ai.timefold.solver.service.json.internal.schema;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -12,6 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.networknt.schema.JsonSchema;
+import com.networknt.schema.JsonSchemaException;
 
 class ValidatorTest {
 
@@ -60,12 +62,12 @@ class ValidatorTest {
     }
 
     @Test
-    void nonNegativeDuration() throws JsonProcessingException {
+    void durationBoundNonNegative() throws JsonProcessingException {
         JsonSchema schema = validation.readSchema("""
                 {
                   "type": "string",
                   "format": "duration",
-                  "x-nonNegativeDuration": true
+                  "x-durationBound": "nonNegative"
                 }
                 """);
 
@@ -82,75 +84,12 @@ class ValidatorTest {
     }
 
     @Test
-    void nonNegativeDurationNullableAndDisabled() throws JsonProcessingException {
-        JsonSchema nullableSchema = validation.readSchema("""
-                {
-                  "type": ["string", "null"],
-                  "format": "duration",
-                  "x-nonNegativeDuration": true
-                }
-                """);
-        assertThat(validation.validate(JsonNodeFactory.instance.nullNode(), nullableSchema)).isEmpty();
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("-PT1S"), nullableSchema))
-                .containsOnly("$: must be a non-negative duration, got -PT1S");
-
-        JsonSchema disabledSchema = validation.readSchema("""
-                {
-                  "type": "string",
-                  "format": "duration",
-                  "x-nonNegativeDuration": false
-                }
-                """);
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("-PT1S"), disabledSchema)).isEmpty();
-
-        JsonSchema stringFlagSchema = validation.readSchema("""
-                {
-                  "type": "string",
-                  "x-nonNegativeDuration": "true"
-                }
-                """);
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT5M"), stringFlagSchema)).isEmpty();
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("-PT5M"), stringFlagSchema))
-                .containsOnly("$: must be a non-negative duration, got -PT5M");
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("not-a-duration"), stringFlagSchema))
-                .containsOnly("$: must be a valid ISO-8601 duration, got not-a-duration");
-    }
-
-    @Test
-    void nonNegativeDurationWithAllOfObjectProperty() throws JsonProcessingException {
-        JsonSchema schema = validation.readSchema("""
-                {
-                  "type": "object",
-                  "properties": {
-                    "serviceDuration": {
-                      "type": "string",
-                      "allOf": [
-                        {
-                          "format": "duration",
-                          "type": "string"
-                        }
-                      ],
-                      "x-nonNegativeDuration": true
-                    }
-                  }
-                }
-                """);
-        var mapper = new ObjectMapper();
-        assertThat(validation.validate(mapper.readTree("""
-                {"serviceDuration": "PT0S"}
-                """), schema)).isEmpty();
-        assertThat(validation.validate(mapper.readTree("""
-                {"serviceDuration": "-PT10S"}
-                """), schema)).containsOnly("$.serviceDuration: must be a non-negative duration, got -PT10S");
-    }
-
-    @Test
-    void positiveDuration() throws JsonProcessingException {
+    void durationBoundPositive() throws JsonProcessingException {
         JsonSchema schema = validation.readSchema("""
                 {
                   "type": "string",
                   "format": "duration",
-                  "x-positiveDuration": true
+                  "x-durationBound": "positive"
                 }
                 """);
 
@@ -167,26 +106,105 @@ class ValidatorTest {
     }
 
     @Test
-    void positiveDurationNullableAndDisabled() throws JsonProcessingException {
+    void durationBoundNonPositiveAndNegative() throws JsonProcessingException {
+        JsonSchema nonPositiveSchema = validation.readSchema("""
+                {
+                  "type": "string",
+                  "format": "duration",
+                  "x-durationBound": "nonPositive"
+                }
+                """);
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("-PT1M"), nonPositiveSchema)).isEmpty();
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT0S"), nonPositiveSchema)).isEmpty();
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT1S"), nonPositiveSchema))
+                .containsOnly("$: must be a non-positive duration, got PT1S");
+
+        JsonSchema negativeSchema = validation.readSchema("""
+                {
+                  "type": "string",
+                  "format": "duration",
+                  "x-durationBound": "negative"
+                }
+                """);
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("-PT1S"), negativeSchema)).isEmpty();
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT0S"), negativeSchema))
+                .containsOnly("$: must be a negative duration, got PT0S");
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT1S"), negativeSchema))
+                .containsOnly("$: must be a negative duration, got PT1S");
+    }
+
+    @Test
+    void durationBoundNullableAndInvalidInput() throws JsonProcessingException {
         JsonSchema nullableSchema = validation.readSchema("""
                 {
                   "type": ["string", "null"],
                   "format": "duration",
-                  "x-positiveDuration": true
+                  "x-durationBound": "positive"
                 }
                 """);
         assertThat(validation.validate(JsonNodeFactory.instance.nullNode(), nullableSchema)).isEmpty();
         assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT0S"), nullableSchema))
                 .containsOnly("$: must be a positive duration, got PT0S");
 
-        JsonSchema disabledSchema = validation.readSchema("""
+        JsonSchema standaloneSchema = validation.readSchema("""
                 {
                   "type": "string",
-                  "format": "duration",
-                  "x-positiveDuration": false
+                  "x-durationBound": "nonNegative"
                 }
                 """);
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("PT0S"), disabledSchema)).isEmpty();
-        assertThat(validation.validate(JsonNodeFactory.instance.textNode("-PT1S"), disabledSchema)).isEmpty();
+        assertThat(validation.validate(JsonNodeFactory.instance.textNode("not-a-duration"), standaloneSchema))
+                .containsOnly("$: must be a valid ISO-8601 duration, got not-a-duration");
+    }
+
+    @Test
+    void durationBoundWithAllOfObjectProperty() throws JsonProcessingException {
+        JsonSchema schema = validation.readSchema("""
+                {
+                  "type": "object",
+                  "properties": {
+                    "serviceDuration": {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "format": "duration",
+                          "type": "string"
+                        }
+                      ],
+                      "x-durationBound": "nonNegative"
+                    }
+                  }
+                }
+                """);
+        var mapper = new ObjectMapper();
+        assertThat(validation.validate(mapper.readTree("""
+                {"serviceDuration": "PT0S"}
+                """), schema)).isEmpty();
+        assertThat(validation.validate(mapper.readTree("""
+                {"serviceDuration": "-PT10S"}
+                """), schema)).containsOnly("$.serviceDuration: must be a non-negative duration, got -PT10S");
+    }
+
+    @Test
+    void durationBoundInvalidExtensionValueFailsFast() {
+        assertThatThrownBy(() -> validation.readSchema("""
+                {
+                  "type": "string",
+                  "x-durationBound": "invalid"
+                }
+                """))
+                .isInstanceOf(JsonSchemaException.class)
+                .hasCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("x-durationBound")
+                .hasMessageContaining("invalid");
+
+        assertThatThrownBy(() -> validation.readSchema("""
+                {
+                  "type": "string",
+                  "x-durationBound": true
+                }
+                """))
+                .isInstanceOf(JsonSchemaException.class)
+                .hasCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("x-durationBound");
     }
 }

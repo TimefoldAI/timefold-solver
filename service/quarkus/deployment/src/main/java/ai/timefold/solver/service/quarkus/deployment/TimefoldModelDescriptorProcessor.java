@@ -21,6 +21,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -202,6 +204,10 @@ class TimefoldModelDescriptorProcessor {
     private static final String INSIGHTS_ALLOWED_PATTERN = "^[a-zA-Z0-9_-]+$";
     private static final int INSIGHTS_MAX_NAMESPACE_LENGTH_BYTES = 255;
 
+    static final String DURATION_BOUND_EXTENSION = "x-durationBound";
+    private static final Set<String> ALLOWED_DURATION_BOUNDS =
+            Set.of("nonNegative", "positive", "nonPositive", "negative");
+
     VisualizationPagesConfig visualizationPagesConfig;
 
     @BuildStep
@@ -297,6 +303,7 @@ class TimefoldModelDescriptorProcessor {
             throws Exception {
 
         OpenAPI openAPI = openApiDoc.getOpenApiDocument().get();
+        validateDurationBoundExtensions(openAPI);
 
         byte[] jsonDocument =
                 SmallRyeOpenAPI.builder().withInitialModel(openAPI).build().toJSON().getBytes(StandardCharsets.UTF_8);
@@ -327,6 +334,7 @@ class TimefoldModelDescriptorProcessor {
             throws Exception {
 
         OpenAPI openAPI = openApiDoc.getOpenApiDocument().get();
+        validateDurationBoundExtensions(openAPI);
 
         if (restComponentsBuildItem.getRestResource().isPresent()) {
             generateOpenAPIAndSchema(modelInfo.getModelName(), modelInfo.getModelId(), openAPI, out.getOutputDirectory(),
@@ -575,6 +583,113 @@ class TimefoldModelDescriptorProcessor {
                     The solver version (%s) is higher than the maximal solver version (%s) that the platform allows.
                     Downgrade the solver version, or change the '%s' property."""
                     .formatted(solverVersion, maximalSolverVersion, MAXIMAL_SOLVER_VERSION_PROPERTY));
+        }
+    }
+
+    static void validateDurationBoundExtensions(@Nullable OpenAPI openAPI) {
+        if (openAPI == null) {
+            return;
+        }
+        Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        if (openAPI.getComponents() != null && openAPI.getComponents().getSchemas() != null) {
+            for (Entry<String, Schema> entry : openAPI.getComponents().getSchemas().entrySet()) {
+                validateDurationBoundSchema("components.schemas." + entry.getKey(), entry.getValue(), visited);
+            }
+        }
+        if (openAPI.getPaths() != null && openAPI.getPaths().getPathItems() != null) {
+            for (Entry<String, PathItem> entry : openAPI.getPaths().getPathItems().entrySet()) {
+                validateDurationBoundPathItem("paths." + entry.getKey(), entry.getValue(), visited);
+            }
+        }
+    }
+
+    private static void validateDurationBoundPathItem(String location, @Nullable PathItem pathItem, Set<Schema> visited) {
+        if (pathItem == null) {
+            return;
+        }
+        validateDurationBoundParameters(location + ".parameters", pathItem.getParameters(), visited);
+        if (pathItem.getOperations() != null) {
+            for (Entry<PathItem.HttpMethod, Operation> opEntry : pathItem.getOperations().entrySet()) {
+                validateDurationBoundOperation(location + "." + opEntry.getKey(), opEntry.getValue(), visited);
+            }
+        }
+    }
+
+    private static void validateDurationBoundOperation(String location, @Nullable Operation operation, Set<Schema> visited) {
+        if (operation == null) {
+            return;
+        }
+        validateDurationBoundParameters(location + ".parameters", operation.getParameters(), visited);
+        if (operation.getRequestBody() != null) {
+            validateDurationBoundContent(location + ".requestBody", operation.getRequestBody().getContent(), visited);
+        }
+        if (operation.getResponses() != null && operation.getResponses().getAPIResponses() != null) {
+            for (Entry<String, APIResponse> entry : operation.getResponses().getAPIResponses().entrySet()) {
+                if (entry.getValue() != null) {
+                    validateDurationBoundContent(location + ".responses." + entry.getKey(), entry.getValue().getContent(),
+                            visited);
+                }
+            }
+        }
+    }
+
+    private static void validateDurationBoundParameters(String location, @Nullable List<Parameter> parameters,
+            Set<Schema> visited) {
+        if (parameters == null) {
+            return;
+        }
+        for (Parameter parameter : parameters) {
+            if (parameter != null) {
+                validateDurationBoundSchema(location + "." + parameter.getName(), parameter.getSchema(), visited);
+            }
+        }
+    }
+
+    private static void validateDurationBoundContent(String location, @Nullable Content content, Set<Schema> visited) {
+        if (content == null || content.getMediaTypes() == null) {
+            return;
+        }
+        for (Entry<String, MediaType> entry : content.getMediaTypes().entrySet()) {
+            if (entry.getValue() != null) {
+                validateDurationBoundSchema(location + "." + entry.getKey(), entry.getValue().getSchema(), visited);
+            }
+        }
+    }
+
+    private static void validateDurationBoundSchema(String location, @Nullable Schema schema, Set<Schema> visited) {
+        if (schema == null || !visited.add(schema)) {
+            return;
+        }
+        Map<String, Object> extensions = schema.getExtensions();
+        if (extensions != null && extensions.containsKey(DURATION_BOUND_EXTENSION)) {
+            Object value = extensions.get(DURATION_BOUND_EXTENSION);
+            if (!(value instanceof String boundValue) || !ALLOWED_DURATION_BOUNDS.contains(boundValue)) {
+                throw new IllegalStateException("""
+                        The '%s' OpenAPI extension value (%s) at (%s) is invalid.
+                        Maybe use one of: nonNegative, positive, nonPositive, negative."""
+                        .formatted(DURATION_BOUND_EXTENSION, value, location));
+            }
+        }
+        if (schema.getProperties() != null) {
+            for (Entry<String, Schema> entry : schema.getProperties().entrySet()) {
+                validateDurationBoundSchema(location + "." + entry.getKey(), entry.getValue(), visited);
+            }
+        }
+        validateDurationBoundSchema(location + "[]", schema.getItems(), visited);
+        validateDurationBoundSchema(location + ".*", schema.getAdditionalPropertiesSchema(), visited);
+        validateDurationBoundSchemaList(location + ".allOf", schema.getAllOf(), visited);
+        validateDurationBoundSchemaList(location + ".anyOf", schema.getAnyOf(), visited);
+        validateDurationBoundSchemaList(location + ".oneOf", schema.getOneOf(), visited);
+        validateDurationBoundSchema(location + ".not", schema.getNot(), visited);
+    }
+
+    private static void validateDurationBoundSchemaList(String location, @Nullable List<Schema> schemaList,
+            Set<Schema> visited) {
+        if (schemaList == null) {
+            return;
+        }
+        for (int i = 0; i < schemaList.size(); i++) {
+            validateDurationBoundSchema(location + "[" + i + "]", schemaList.get(i), visited);
         }
     }
 
