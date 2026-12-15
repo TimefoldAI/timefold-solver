@@ -47,6 +47,22 @@ class DefaultRetiringRandomIteratorTest {
     }
 
     @Test
+    void compactingTheSourceWhileHeldFails() {
+        var list = new ElementAwareArrayList<String>();
+        var entryList = IntStream.range(0, 8).mapToObj(i -> list.addEntry("e" + i)).toList();
+        entryList.get(1).remove(); // 1 gap, 7 elements: too few gaps for the iterator to compact.
+
+        var iterator = new DefaultRetiringRandomIterator<>(list, new Random(0));
+        iterator.next();
+        entryList.get(3).remove();
+        entryList.get(5).remove(); // 3 gaps, 5 elements: now past a quarter.
+        assertThat(list.compactIfGappy()).isTrue();
+        assertThatExceptionOfType(IllegalStateException.class)
+                .isThrownBy(iterator::hasNext)
+                .withMessageContaining("compacted");
+    }
+
+    @Test
     void singleElementSetPickAndRetire() {
         var list = List.of("A");
         var set = new DefaultRetiringRandomIterator<>(toEntries(list), new Random(0));
