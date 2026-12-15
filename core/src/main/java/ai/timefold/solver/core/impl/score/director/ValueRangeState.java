@@ -135,8 +135,32 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
         return sortableValueRange.sort(SelectionSorterAdapter.of(cachedWorkingSolution, sorter));
     }
 
+    /**
+     * The unsorted hit path is kept small and non-recursive, so that the JIT inlines it into every caller.
+     */
     public ValueRange<Value_> getFromEntity(Entity_ entity,
             @Nullable SelectionSorter<Solution_, Value_> sorter) {
+        if (sorter == null && fromEntityMap != null) {
+            var item = fromEntityMap.get(entity);
+            if (item != null) {
+                var leftItem = item.leftItem();
+                if (leftItem != null) {
+                    return leftItem;
+                }
+                var owner = item.entity();
+                if (owner != null && item.rightItem() == null) {
+                    // Placeholder; its owner always holds its own value range.
+                    var ownerItem = fromEntityMap.get(owner);
+                    if (ownerItem != null && ownerItem.leftItem() != null) {
+                        return ownerItem.leftItem();
+                    }
+                }
+            }
+        }
+        return computeFromEntity(entity, sorter);
+    }
+
+    private ValueRange<Value_> computeFromEntity(Entity_ entity, @Nullable SelectionSorter<Solution_, Value_> sorter) {
         var entityMap = ensureEntityMapIsInitialized();
         var item = entityMap.get(entity);
         // No item, we set the left side by default
