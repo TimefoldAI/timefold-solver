@@ -26,6 +26,7 @@ import jakarta.inject.Inject;
 
 import ai.timefold.solver.core.api.score.SimpleScore;
 import ai.timefold.solver.core.api.solver.SolutionManager;
+import ai.timefold.solver.core.api.solver.SolutionUpdatePolicy;
 import ai.timefold.solver.core.api.solver.SolverConfigOverride;
 import ai.timefold.solver.core.api.solver.SolverJob;
 import ai.timefold.solver.core.api.solver.SolverManager;
@@ -396,7 +397,8 @@ public class SolverWorker {
                         metadata.getId());
             }
 
-            solutionManager.update(solverModel);
+            var problemSizeStatistics =
+                    solutionManager.computeProblemSizeStatistics(solverModel, SolutionUpdatePolicy.UPDATE_ALL);
 
             // Store the updated solution
             var modelOutput = convertToModelOutput(id, solverModel);
@@ -409,7 +411,7 @@ public class SolverWorker {
             sendEvent(datasetOutputsComputedEmitter,
                     new DatasetComputedEvent(metadata, solverModel, planName(), tenantName(), solveRequested,
                             mapEnrichmentContext.getResolvedMapLocation(), configuredCores(configuration),
-                            configuredMemory(configuration)));
+                            configuredMemory(configuration), problemSizeStatistics));
         } catch (Throwable e) {
             notifyOnFailure(id, e);
         }
