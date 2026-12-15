@@ -263,19 +263,21 @@ class ContainingAnyOfIndexerTest extends AbstractIndexerTest {
 
     @ParameterizedTest
     @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
-    void sizeWithManyKeysKeepsUniqueRandomIteratorValid(int seed) {
+    void forEachKeepsUniqueRandomIteratorValid(int seed) {
         var indexer = new ContainingAnyOfIndexer<String, String, List<String>>(KeyUnpacker.single(),
                 RandomAccessLeafIndexer::new);
         var entries = new ArrayList<ListEntry<String>>();
         for (var tuple : List.of("a", "b", "c", "d", "e", "f", "g", "h")) {
             entries.add(indexer.put(List.of("X"), tuple));
         }
-        indexer.remove(List.of("X"), entries.getFirst()); // One gap out of 7 live: too few to compact.
+        indexer.remove(List.of("X"), entries.getFirst()); // A gap, which a compacting forEach() would close.
 
         var iterator = indexer.uniqueRandomIterator(List.of("X"), new Random(seed));
         var result = new ArrayList<String>();
         result.add(iterator.next());
-        assertThat(indexer.size(List.of("X", "Y"))).isEqualTo(7);
+        var visited = new ArrayList<String>();
+        indexer.forEach(List.of("X"), visited::add); // Single key: reaches ElementAwareArrayList.forEach().
+        assertThat(visited).hasSize(7);
         iterator.forEachRemaining(result::add);
         assertThat(result).containsExactlyInAnyOrder("b", "c", "d", "e", "f", "g", "h");
     }

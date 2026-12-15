@@ -105,8 +105,8 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
         if (source.compactionCount() != sourceCompactionCount) {
             throw new IllegalStateException("""
                     Impossible state: the source list (size %d) was compacted while this iterator held slots in it.
-                    Maybe a read-only query, such as size(), reached ElementAwareArrayList.forEach() \
-                    on a list that a random iterator still uses."""
+                    Maybe the list received an add, or a compactIfGappy() call, \
+                    while a random iterator still used it."""
                     .formatted(source.size()));
         }
         if (nextSlot != -1) {
