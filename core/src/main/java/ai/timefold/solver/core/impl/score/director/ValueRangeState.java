@@ -91,7 +91,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
             @Nullable SelectionSorter<Solution_, Value_> sorter,
             @Nullable BiFunction<Entity_, @Nullable SelectionSorter<Solution_, Value_>, Type_> placeholderFunction) {
         // We verify whether it serves as a placeholder to another value range
-        if (item.leftItem() == null && item.rightItem() == null && placeholderFunction != null) {
+        if (item.isPlaceholder() && placeholderFunction != null) {
             var placeholder = item.entity();
             if (placeholder == null) {
                 throw new IllegalStateException("Impossible state: the placeholder is null and no value ranges are found.");
@@ -135,29 +135,37 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
         return sortableValueRange.sort(SelectionSorterAdapter.of(cachedWorkingSolution, sorter));
     }
 
-    /**
-     * The unsorted hit path is kept small and non-recursive, so that the JIT inlines it into every caller.
-     */
-    public ValueRange<Value_> getFromEntity(Entity_ entity,
-            @Nullable SelectionSorter<Solution_, Value_> sorter) {
-        if (sorter == null && fromEntityMap != null) {
-            var item = fromEntityMap.get(entity);
-            if (item != null) {
-                var leftItem = item.leftItem();
-                if (leftItem != null) {
-                    return leftItem;
-                }
-                var owner = item.entity();
-                if (owner != null && item.rightItem() == null) {
-                    // Placeholder; its owner always holds its own value range.
-                    var ownerItem = fromEntityMap.get(owner);
-                    if (ownerItem != null && ownerItem.leftItem() != null) {
-                        return ownerItem.leftItem();
-                    }
-                }
+    public ValueRange<Value_> getFromEntity(Entity_ entity, @Nullable SelectionSorter<Solution_, Value_> sorter) {
+        if (sorter == null && fromEntityMap != null) { // A likely hot path, kept small and non-recursive.
+            var valueRange = findUnsortedValueRange(fromEntityMap, entity);
+            if (valueRange != null) {
+                return valueRange;
             }
         }
         return computeFromEntity(entity, sorter);
+    }
+
+    /**
+     * @return null if the value range is not cached yet
+     */
+    private static <Solution_, Entity_, Value_> @Nullable ValueRange<Value_> findUnsortedValueRange(
+            Map<Entity_, ValueRangeItem<Solution_, Entity_, ValueRange<Value_>, Value_>> fromEntityMap,
+            Entity_ entity) {
+        var item = fromEntityMap.get(entity);
+        if (item == null) {
+            return null;
+        }
+        var leftItem = item.leftItem();
+        if (leftItem != null) {
+            return leftItem;
+        }
+        var owner = item.entity();
+        if (owner == null || !item.isPlaceholder()) {
+            return null;
+        }
+        // The owner of a placeholder always holds its own value range.
+        var ownerItem = fromEntityMap.get(owner);
+        return ownerItem == null ? null : ownerItem.leftItem();
     }
 
     private ValueRange<Value_> computeFromEntity(Entity_ entity, @Nullable SelectionSorter<Solution_, Value_> sorter) {
@@ -167,7 +175,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
         if (item == null) {
             var newItem = buildEntityValueRangeItem(entity, sorter);
             entityMap.put(entity, newItem);
-            if (newItem.entity() != null && newItem.leftItem() == null && newItem.rightItem() == null) {
+            if (newItem.entity() != null && newItem.isPlaceholder()) {
                 // Placeholder for another entity
                 return getFromEntity(Objects.requireNonNull(newItem.entity()), sorter);
             }
@@ -412,25 +420,46 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
         return valueIndices;
     }
 
-    private record ValueRangeItem<Solution_, Entity_, Type_, Value_>(@Nullable Entity_ entity, @Nullable Type_ leftItem,
-            @Nullable SelectionSorter<Solution_, Value_> leftSorter,
-            @Nullable Type_ rightItem,
-            @Nullable SelectionSorter<Solution_, Value_> rightSorter) {
+    /**
+     *
+     * @param entity
+     * @param leftItem
+     * @param leftSorter
+     * @param rightItem
+     * @param rightSorter
+     * @param isPlaceholder holds no value range; it points to the entity whose equal value range it shares.
+     * @param <Solution_>
+     * @param <Entity_>
+     * @param <Type_>
+     * @param <Value_>
+     */
+    private record ValueRangeItem<Solution_, Entity_, Type_, Value_>(@Nullable Entity_ entity,
+            @Nullable Type_ leftItem, @Nullable SelectionSorter<Solution_, Value_> leftSorter,
+            @Nullable Type_ rightItem, @Nullable SelectionSorter<Solution_, Value_> rightSorter,
+            boolean isPlaceholder) {
 
         public static <Solution_, Entity_, Type_, Value_> ValueRangeItem<Solution_, Entity_, Type_, Value_>
                 ofEntity(Entity_ entity) {
-            return new ValueRangeItem<>(entity, null, null, null, null);
+            return of(entity, null, null, null, null);
         }
 
         public static <Solution_, Entity_, Type_, Value_> ValueRangeItem<Solution_, Entity_, Type_, Value_>
                 ofLeft(@Nullable Entity_ entity, Type_ leftItem, @Nullable SelectionSorter<Solution_, Value_> leftSorter) {
-            return new ValueRangeItem<>(entity, leftItem, leftSorter, null, null);
+            return of(entity, leftItem, leftSorter, null, null);
         }
 
         public static <Solution_, Entity_, Type_, Value_> ValueRangeItem<Solution_, Entity_, Type_, Value_> of(
                 @Nullable Entity_ entity, @Nullable Type_ leftItem, @Nullable SelectionSorter<Solution_, Value_> leftSorter,
                 @Nullable Type_ rightItem, @Nullable SelectionSorter<Solution_, Value_> rightSorter) {
-            return new ValueRangeItem<>(entity, leftItem, leftSorter, rightItem, rightSorter);
+            return new ValueRangeItem<>(entity, leftItem, leftSorter, rightItem, rightSorter,
+                    leftItem == null && rightItem == null);
+        }
+
+        public ValueRangeItem {
+            if (isPlaceholder && (leftItem != null || rightItem != null)) {
+                throw new IllegalStateException("The placeholder (%s) must have neither a leftItem (%s) nor a rightItem (%s)."
+                        .formatted(this, leftItem, rightItem));
+            }
         }
 
     }
