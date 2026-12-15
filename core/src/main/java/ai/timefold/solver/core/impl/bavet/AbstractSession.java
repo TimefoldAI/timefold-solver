@@ -145,7 +145,9 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
     }
 
     private void flushUpdates() {
-        dirtyHandleList.forEach(FactHandle::flush);
+        for (var handleIndex = 0; handleIndex < dirtyHandleList.size(); handleIndex++) {
+            dirtyHandleList.get(handleIndex).flush();
+        }
         dirtyHandleList.clear();
     }
 
