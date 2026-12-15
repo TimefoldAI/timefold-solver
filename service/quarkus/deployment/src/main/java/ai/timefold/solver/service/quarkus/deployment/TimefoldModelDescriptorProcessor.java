@@ -82,9 +82,11 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.openapi.OASFactory;
+import org.eclipse.microprofile.openapi.models.Components;
 import org.eclipse.microprofile.openapi.models.OpenAPI;
 import org.eclipse.microprofile.openapi.models.Operation;
 import org.eclipse.microprofile.openapi.models.PathItem;
+import org.eclipse.microprofile.openapi.models.headers.Header;
 import org.eclipse.microprofile.openapi.models.media.Content;
 import org.eclipse.microprofile.openapi.models.media.MediaType;
 import org.eclipse.microprofile.openapi.models.media.Schema;
@@ -591,16 +593,42 @@ class TimefoldModelDescriptorProcessor {
             return;
         }
         Set<Schema> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        if (openAPI.getComponents() != null && openAPI.getComponents().getSchemas() != null) {
-            for (Entry<String, Schema> entry : openAPI.getComponents().getSchemas().entrySet()) {
-                validateDurationBoundSchema("components.schemas." + entry.getKey(), entry.getValue(), visited);
-            }
-        }
+        validateDurationBoundComponents(openAPI.getComponents(), visited);
         if (openAPI.getPaths() != null && openAPI.getPaths().getPathItems() != null) {
             for (Entry<String, PathItem> entry : openAPI.getPaths().getPathItems().entrySet()) {
                 validateDurationBoundPathItem("paths." + entry.getKey(), entry.getValue(), visited);
             }
         }
+    }
+
+    private static void validateDurationBoundComponents(@Nullable Components components, Set<Schema> visited) {
+        if (components == null) {
+            return;
+        }
+        if (components.getSchemas() != null) {
+            for (Entry<String, Schema> entry : components.getSchemas().entrySet()) {
+                validateDurationBoundSchema("components.schemas." + entry.getKey(), entry.getValue(), visited);
+            }
+        }
+        if (components.getParameters() != null) {
+            for (Entry<String, Parameter> entry : components.getParameters().entrySet()) {
+                validateDurationBoundParameter("components.parameters." + entry.getKey(), entry.getValue(), visited);
+            }
+        }
+        if (components.getRequestBodies() != null) {
+            for (Entry<String, RequestBody> entry : components.getRequestBodies().entrySet()) {
+                if (entry.getValue() != null) {
+                    validateDurationBoundContent("components.requestBodies." + entry.getKey(),
+                            entry.getValue().getContent(), visited);
+                }
+            }
+        }
+        if (components.getResponses() != null) {
+            for (Entry<String, APIResponse> entry : components.getResponses().entrySet()) {
+                validateDurationBoundResponse("components.responses." + entry.getKey(), entry.getValue(), visited);
+            }
+        }
+        validateDurationBoundHeaders("components.headers", components.getHeaders(), visited);
     }
 
     private static void validateDurationBoundPathItem(String location, @Nullable PathItem pathItem, Set<Schema> visited) {
@@ -625,10 +653,7 @@ class TimefoldModelDescriptorProcessor {
         }
         if (operation.getResponses() != null && operation.getResponses().getAPIResponses() != null) {
             for (Entry<String, APIResponse> entry : operation.getResponses().getAPIResponses().entrySet()) {
-                if (entry.getValue() != null) {
-                    validateDurationBoundContent(location + ".responses." + entry.getKey(), entry.getValue().getContent(),
-                            visited);
-                }
+                validateDurationBoundResponse(location + ".responses." + entry.getKey(), entry.getValue(), visited);
             }
         }
     }
@@ -640,7 +665,38 @@ class TimefoldModelDescriptorProcessor {
         }
         for (Parameter parameter : parameters) {
             if (parameter != null) {
-                validateDurationBoundSchema(location + "." + parameter.getName(), parameter.getSchema(), visited);
+                validateDurationBoundParameter(location + "." + parameter.getName(), parameter, visited);
+            }
+        }
+    }
+
+    private static void validateDurationBoundParameter(String location, @Nullable Parameter parameter, Set<Schema> visited) {
+        if (parameter == null) {
+            return;
+        }
+        validateDurationBoundSchema(location, parameter.getSchema(), visited);
+        validateDurationBoundContent(location + ".content", parameter.getContent(), visited);
+    }
+
+    private static void validateDurationBoundResponse(String location, @Nullable APIResponse response, Set<Schema> visited) {
+        if (response == null) {
+            return;
+        }
+        validateDurationBoundContent(location, response.getContent(), visited);
+        validateDurationBoundHeaders(location + ".headers", response.getHeaders(), visited);
+    }
+
+    private static void validateDurationBoundHeaders(String location, @Nullable Map<String, Header> headers,
+            Set<Schema> visited) {
+        if (headers == null) {
+            return;
+        }
+        for (Entry<String, Header> entry : headers.entrySet()) {
+            Header header = entry.getValue();
+            if (header != null) {
+                String headerLocation = location + "." + entry.getKey();
+                validateDurationBoundSchema(headerLocation, header.getSchema(), visited);
+                validateDurationBoundContent(headerLocation + ".content", header.getContent(), visited);
             }
         }
     }
