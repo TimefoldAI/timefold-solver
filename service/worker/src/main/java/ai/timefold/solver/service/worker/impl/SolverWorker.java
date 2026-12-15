@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import ai.timefold.solver.core.api.solver.SolutionUpdatePolicy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
@@ -396,7 +397,8 @@ public class SolverWorker {
                         metadata.getId());
             }
 
-            solutionManager.update(solverModel);
+            var problemSizeStatistics =
+                    solutionManager.computeProblemSizeStatistics(solverModel, SolutionUpdatePolicy.UPDATE_ALL);
 
             // Store the updated solution
             var modelOutput = convertToModelOutput(id, solverModel);
@@ -405,8 +407,6 @@ public class SolverWorker {
                     extractOutputMetrics(solverModel));
 
             postProcessOutput(id, modelOutput, solverModel);
-
-            var problemSizeStatistics = solutionManager.computeProblemSizeStatistics(solverModel);
 
             sendEvent(datasetOutputsComputedEmitter,
                     new DatasetComputedEvent(metadata, solverModel, planName(), tenantName(), solveRequested,
