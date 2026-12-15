@@ -143,6 +143,15 @@ class ContainingAnyOfIndexerTest extends AbstractIndexerTest {
     }
 
     @Test
+    void duplicateStoredKeysSingleQueryKey() {
+        var indexer = new IndexerFactory<>(singleJoiner).buildIndexer(true);
+        var ann = putContainingIndexer(indexer, List.of("X", "X"));
+
+        assertThat(indexer.size(List.of("X"))).isEqualTo(1);
+        assertForEach(indexer, List.of("X")).containsExactly(ann);
+    }
+
+    @Test
     void uniqueRandomIterator() {
         var indexer = new IndexerFactory<>(randomAccessSingleJoiner).buildIndexer(true);
 

@@ -21,6 +21,7 @@ import ai.timefold.solver.core.impl.score.director.stream.BavetConstraintStreamS
 import ai.timefold.solver.core.impl.score.stream.common.AbstractConstraintStreamTest;
 import ai.timefold.solver.core.testdomain.TestdataEntity;
 import ai.timefold.solver.core.testdomain.TestdataSolution;
+import ai.timefold.solver.core.testdomain.TestdataValue;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
@@ -2632,6 +2633,53 @@ final class BavetRegressionTest extends AbstractConstraintStreamTest {
     }
 
     /**
+     * {@link Joiners#containing} with an element twice in the left collection.
+     * The left tuple must count each right tuple once, else its counter drifts below the true count.
+     * Every entity contains its own value, so nothing may ever be penalized.
+     */
+    @TestTemplate
+    void ifNotExistsContainingDuplicateKey() {
+        var solution = TestdataSolution.generateSolution(2, 2);
+        var value1 = solution.getValueList().get(0);
+        var value2 = solution.getValueList().get(1);
+        var entity1 = solution.getEntityList().get(0);
+        var entity2 = solution.getEntityList().get(1);
+        entity1.setValue(value1);
+        entity2.setValue(value2);
+
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataEntity.class)
+                        .ifNotExists(TestdataEntity.class,
+                                Joiners.containing(a -> List.of(a.getValue(), a.getValue()), TestdataEntity::getValue))
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector);
+
+            // entity1 joins entity2 in the value2 bucket, then entity2 leaves it.
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity1, value2);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity2, value1);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity2, value2);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity1, null);
+            changeValueWithoutMatch(scoreDirector, solution, constraintProvider, entity2, null);
+        }
+    }
+
+    private void changeValueWithoutMatch(InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector,
+            TestdataSolution solution, ConstraintProvider constraintProvider, TestdataEntity entity,
+            TestdataValue value) {
+        scoreDirector.beforeVariableChanged(entity, TestdataEntity.VALUE_FIELD);
+        entity.setValue(value);
+        scoreDirector.afterVariableChanged(entity, TestdataEntity.VALUE_FIELD);
+        assertScore(scoreDirector);
+        assertScoreMatchesFromScratch(scoreDirector, solution, constraintProvider);
+    }
+
+    /**
      * Assigns every value in {@code values} to {@code entity}'s list variable in one transaction,
      * firing the after-events in reverse order, exactly as the single-entity tests above do inline.
      */
@@ -2645,6 +2693,42 @@ final class BavetRegressionTest extends AbstractConstraintStreamTest {
         scoreDirector.afterListVariableChanged(entity, "valueList", 0, values.size());
         for (var i = values.size() - 1; i >= 0; i--) {
             scoreDirector.afterListVariableElementAssigned(entity, "valueList", values.get(i));
+        }
+    }
+
+    /**
+     * With indictments enabled, a right tuple whose index key changes must stop corroborating the old match.
+     */
+    @TestTemplate
+    void ifExistsRightKeyChangeMovesIndictment() {
+        var solution = TestdataLavishSolution.generateSolution(2, 5, 1, 1);
+        var firstValue = solution.getFirstValue();
+        var otherValue = solution.getValueList().get(1);
+        var firstEntity = solution.getFirstEntity();
+        firstEntity.setValue(firstValue);
+        var movingEntity = new TestdataLavishEntity("MovingEntity", solution.getFirstEntityGroup(), firstValue);
+        solution.getEntityList().add(movingEntity);
+
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataLavishValue.class)
+                        .ifExists(TestdataLavishEntity.class, equal(Function.identity(), TestdataLavishEntity::getValue))
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataLavishSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataLavishSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector,
+                    assertMatch(firstValue).withIndictedObjects(firstValue, firstEntity, movingEntity));
+
+            // A variable change updates the right tuple and changes its index key.
+            scoreDirector.beforeVariableChanged(movingEntity, TestdataLavishEntity.VALUE_FIELD);
+            movingEntity.setValue(otherValue);
+            scoreDirector.afterVariableChanged(movingEntity, TestdataLavishEntity.VALUE_FIELD);
+            assertScore(scoreDirector,
+                    assertMatch(firstValue).withIndictedObjects(firstValue, firstEntity),
+                    assertMatch(otherValue).withIndictedObjects(otherValue, movingEntity));
         }
     }
 

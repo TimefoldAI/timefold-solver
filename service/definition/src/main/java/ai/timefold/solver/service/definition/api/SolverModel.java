@@ -7,5 +7,7 @@ public interface SolverModel<Score_ extends Score<Score_>> {
 
     Score_ getScore();
 
-    ConstraintWeightOverrides<Score_> getConstraintWeightOverrides();
+    default ConstraintWeightOverrides<Score_> getConstraintWeightOverrides() {
+        return ConstraintWeightOverrides.none();
+    }
 }

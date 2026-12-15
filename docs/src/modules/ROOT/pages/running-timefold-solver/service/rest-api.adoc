@@ -16,6 +16,9 @@ The following are expected.
 - An implementation of `ModelOutput` to define the class which will be mapped from Java to JSON on API responses.
 - An interface which extends `ModelRest` to define the root path of the REST API.
 
+If no class implements `ModelInput` or `ModelOutput`, the `SolverModel` implementation is used as both.
+Implementing only one of them fails the build.
+
 For example, in the case of School Timetabling, those classes could look as follows.
 [tabs]
 ====
