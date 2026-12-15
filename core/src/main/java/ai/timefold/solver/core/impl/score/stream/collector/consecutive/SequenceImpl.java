@@ -33,6 +33,7 @@ final class SequenceImpl<Value_, Point_ extends Comparable<Point_>, Difference_ 
     private Difference_ length;
     private NavigableMap<ComparableValue<Value_, Point_>, Value_> comparableItems;
     private Collection<Value_> items;
+    private int count = -1;
 
     SequenceImpl(ConsecutiveSetTree<Value_, Point_, Difference_> sourceTree, ComparableValue<Value_, Point_> item) {
         this(sourceTree, item, item);
@@ -95,7 +96,11 @@ final class SequenceImpl<Value_, Point_ extends Comparable<Point_>, Difference_ 
 
     @Override
     public int getCount() {
-        return getComparableItems().size();
+        if (count < 0) {
+            // The size of a sub-map view walks the whole sequence.
+            count = getComparableItems().size();
+        }
+        return count;
     }
 
     @Override
@@ -125,6 +130,7 @@ final class SequenceImpl<Value_, Point_ extends Comparable<Point_>, Difference_ 
     // Called when start or end are removed; length
     // need to be invalidated
     void invalidate() {
+        count = -1;
         length = null;
         comparableItems = null;
         items = null;
