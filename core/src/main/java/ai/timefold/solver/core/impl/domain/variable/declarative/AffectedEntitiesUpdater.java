@@ -95,6 +95,7 @@ final class AffectedEntitiesUpdater<Solution_>
         consistencyProcessed = true;
         loopedTracker.clear();
         visited.clear();
+        visitedComponents.clear();
     }
 
     private void initializeChangeQueue(BitSet changed) {
