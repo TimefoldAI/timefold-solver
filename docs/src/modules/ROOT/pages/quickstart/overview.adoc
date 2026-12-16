@@ -10,7 +10,8 @@
 [TIP]
 ====
 This documentation covers our Open Source solver to build a model from scratch.
-We also provide off-the-shelf models to solve common planning problems. https://docs.timefold.ai/[These can be found here.]
+We also provide Expert models to solve common planning problems.
+See the https://docs.timefold.ai/[Expert models documentation].
 ====
 
 Timefold Solver can be used in two ways.
