@@ -20,6 +20,7 @@ final class FactHandle<A> {
     private final @Nullable UniTuple<A>[] tuples;
 
     private AbstractForEachUniNode<A>[] forEachNodes;
+    private boolean inserted = false;
     private boolean dirty = false;
     private boolean retracted = false;
 
@@ -31,12 +32,28 @@ final class FactHandle<A> {
     }
 
     /**
-     * Inserts the fact into the nodes and keeps the tuples they create; call once, right after the constructor.
+     * Inserts the fact into the nodes and keeps the tuples they create; call once.
      */
     void insert() {
+        inserted = true;
         for (var i = 0; i < forEachNodes.length; i++) {
             tuples[i] = forEachNodes[i].insert(fact);
         }
+    }
+
+    /**
+     * @return true if an update of an unknown fact created the handle, and no node holds a tuple for the fact
+     */
+    boolean isInsertable() {
+        if (inserted) {
+            return false;
+        }
+        for (var tuple : tuples) {
+            if (tuple != null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

@@ -18,6 +18,8 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * Each concrete fact class has one {@link ClassPlan}: the root nodes which accept the class,
  * and the tuple which each for-each node holds for each fact of the class.
+ * Plans do not see each other, so equal facts of different classes do not fail as duplicates;
+ * the solver prevents that for entities, as it fails on equal entities in the working solution.
  * Inserts, retracts and {@link #update(Object)} find the plan by class in {@link #classPlanMap}.
  * Entity updates from the score director, {@link #update(Object, VariableDescriptor)}, are the hot path;
  * they find the plan by the ordinal of the entity descriptor in {@link #entityClassPlans}, with no map lookup,

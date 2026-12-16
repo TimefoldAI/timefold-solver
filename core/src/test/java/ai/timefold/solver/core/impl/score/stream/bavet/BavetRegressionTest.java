@@ -2842,4 +2842,36 @@ final class BavetRegressionTest extends AbstractConstraintStreamTest {
         }
     }
 
+    /**
+     * A filtered forEach accepts an insert of an entity which an earlier update of an unknown entity did not insert.
+     */
+    @TestTemplate
+    void filteredForEachAcceptsInsertAfterUnknownUpdateWithDeclarativeShadowVariables() {
+        var entity = new TestdataDeclarativeSimpleListEntity("Entity", 0, 0);
+        var known = new TestdataDeclarativeSimpleListValue("Known", 0, 1);
+        entity.setValues(new ArrayList<>(List.of(known)));
+        var solution = new TestdataDeclarativeSimpleListSolution(List.of(entity), new ArrayList<>(List.of(known)));
+        SolutionManager.updateShadowVariables(solution);
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataDeclarativeSimpleListValue.class)
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataDeclarativeSimpleListSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataDeclarativeSimpleListSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+
+            // The unknown value is in no list, so it does not pass the filter.
+            var unknown = new TestdataDeclarativeSimpleListValue("Unknown", 1, 1);
+            scoreDirector.beforeVariableChanged(unknown, "endTime");
+            scoreDirector.afterVariableChanged(unknown, "endTime");
+            assertScore(scoreDirector, assertMatch(known));
+
+            scoreDirector.beforeEntityAdded(unknown);
+            scoreDirector.afterEntityAdded(unknown);
+            assertScore(scoreDirector, assertMatch(known));
+        }
+    }
+
 }

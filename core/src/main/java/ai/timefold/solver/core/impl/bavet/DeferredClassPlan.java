@@ -31,8 +31,11 @@ final class DeferredClassPlan<A> extends ClassPlan<A> {
 
     @Override
     protected void insertForEach(A fact) {
-        var handle = new FactHandle<>(fact, forEachNodes);
-        if (handleMap.putIfAbsent(fact, handle) != null) {
+        var handle = handleMap.get(fact);
+        if (handle == null) {
+            handle = new FactHandle<>(fact, forEachNodes);
+            handleMap.put(fact, handle);
+        } else if (!handle.isInsertable()) {
             throw alreadyInserted(fact);
         }
         handle.insert();
