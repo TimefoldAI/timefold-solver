@@ -56,20 +56,20 @@ public abstract sealed class AbstractForEachUniNode<A>
     /**
      * @return the tuple of the fact, or null if this node does not hold one for it
      */
-    public abstract @Nullable UniTuple<A> insertFact(@Nullable A a);
+    public abstract @Nullable UniTuple<A> insert(@Nullable A a);
 
     /**
-     * @param tuple the tuple which {@link #insertFact(Object)} or a previous call of this method returned;
+     * @param tuple the tuple which {@link #insert(Object)} or a previous call of this method returned;
      *        null also if the fact was never inserted
      * @return the tuple to keep for the fact from now on
      */
-    public abstract @Nullable UniTuple<A> updateFact(@Nullable A a, @Nullable UniTuple<A> tuple);
+    public abstract @Nullable UniTuple<A> update(@Nullable A a, @Nullable UniTuple<A> tuple);
 
     /**
-     * @param tuple the tuple which {@link #insertFact(Object)} or {@link #updateFact(Object, UniTuple)} last returned;
+     * @param tuple the tuple which {@link #insert(Object)} or {@link #update(Object, UniTuple)} last returned;
      *        null also if the fact was never inserted
      */
-    public abstract void retractFact(@Nullable A a, @Nullable UniTuple<A> tuple);
+    public abstract void retract(@Nullable A a, @Nullable UniTuple<A> tuple);
 
     protected final UniTuple<A> insertTuple(@Nullable A a) {
         var tuple = UniTuple.of(a, outputStoreSize);

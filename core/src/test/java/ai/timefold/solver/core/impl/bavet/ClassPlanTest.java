@@ -37,13 +37,13 @@ class ClassPlanTest {
         var node = node();
         var inserted = tuple();
         var updated = tuple();
-        when(node.insertFact(FACT)).thenReturn(inserted);
-        when(node.updateFact(FACT, inserted)).thenReturn(updated);
+        when(node.insert(FACT)).thenReturn(inserted);
+        when(node.update(FACT, inserted)).thenReturn(updated);
         var plan = ClassPlan.of(Object.class, List.of(node), false);
         plan.insert(FACT);
         plan.update(FACT, dirtyHandleList);
         plan.retract(FACT);
-        verify(node).retractFact(FACT, updated);
+        verify(node).retract(FACT, updated);
         assertThat(dirtyHandleList).isEmpty();
     }
 
@@ -54,8 +54,8 @@ class ClassPlanTest {
         plan.insert(FACT);
         plan.update(FACT, dirtyHandleList);
         plan.retract(FACT);
-        verify(node).updateFact(FACT, null);
-        verify(node).retractFact(FACT, null);
+        verify(node).update(FACT, null);
+        verify(node).retract(FACT, null);
     }
 
     @Test
@@ -66,7 +66,7 @@ class ClassPlanTest {
         plan.update(FACT, dirtyHandleList);
         plan.update(FACT, dirtyHandleList);
         assertThat(dirtyHandleList).hasSize(1);
-        verify(node, never()).updateFact(any(), any());
+        verify(node, never()).update(any(), any());
     }
 
     @Test
@@ -77,7 +77,7 @@ class ClassPlanTest {
         assertThatThrownBy(() -> plan.insert(FACT))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("already inserted");
-        verify(node, times(1)).insertFact(FACT);
+        verify(node, times(1)).insert(FACT);
     }
 
     @Test
@@ -88,9 +88,9 @@ class ClassPlanTest {
             plan.update(FACT, dirtyHandleList);
             dirtyHandleList.forEach(FactHandle::flush);
             dirtyHandleList.clear();
-            verify(node).updateFact(FACT, null);
+            verify(node).update(FACT, null);
             plan.retract(FACT);
-            verify(node).retractFact(FACT, null);
+            verify(node).retract(FACT, null);
         }
     }
 
@@ -100,14 +100,14 @@ class ClassPlanTest {
             var dropped = node();
             var kept = node();
             var keptTuple = tuple();
-            when(kept.insertFact(FACT)).thenReturn(keptTuple);
+            when(kept.insert(FACT)).thenReturn(keptTuple);
             var plan = ClassPlan.of(Object.class, List.of(dropped, kept), deferred);
             plan.insert(FACT);
             var keptPlan = plan.withoutInactiveNodes(Set.<AbstractRootNode<?>> of(kept)::contains);
             assertThat(keptPlan).isInstanceOf(plan.getClass());
             keptPlan.retract(FACT);
-            verify(kept).retractFact(FACT, keptTuple);
-            verify(dropped, never()).retractFact(any(), any());
+            verify(kept).retract(FACT, keptTuple);
+            verify(dropped, never()).retract(any(), any());
         }
     }
 

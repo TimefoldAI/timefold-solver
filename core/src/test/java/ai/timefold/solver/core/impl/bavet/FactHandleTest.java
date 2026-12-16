@@ -33,26 +33,26 @@ class FactHandleTest {
         var node = node();
         var inserted = tuple();
         var updated = tuple();
-        when(node.insertFact(FACT)).thenReturn(inserted);
-        when(node.updateFact(FACT, inserted)).thenReturn(updated);
+        when(node.insert(FACT)).thenReturn(inserted);
+        when(node.update(FACT, inserted)).thenReturn(updated);
         var handle = inserted(nodes(node));
         handle.flush();
         handle.flush();
-        verify(node).updateFact(FACT, inserted);
-        verify(node).updateFact(FACT, updated);
+        verify(node).update(FACT, inserted);
+        verify(node).update(FACT, updated);
     }
 
     @Test
     void retractPassesTheTupleAndStopsLaterFlushes() {
         var node = node();
         var inserted = tuple();
-        when(node.insertFact(FACT)).thenReturn(inserted);
+        when(node.insert(FACT)).thenReturn(inserted);
         var handle = inserted(nodes(node));
         handle.markDirty();
         handle.retract();
         handle.flush();
-        verify(node).retractFact(FACT, inserted);
-        verify(node, never()).updateFact(any(), any());
+        verify(node).retract(FACT, inserted);
+        verify(node, never()).update(any(), any());
         assertThat(handle.markDirty()).isTrue();
     }
 
@@ -61,12 +61,12 @@ class FactHandleTest {
         var dropped = node();
         var kept = node();
         var keptTuple = tuple();
-        when(kept.insertFact(FACT)).thenReturn(keptTuple);
+        when(kept.insert(FACT)).thenReturn(keptTuple);
         var handle = inserted(nodes(dropped, kept));
         handle.retarget(nodes(kept), List.of(1));
         handle.flush();
-        verify(kept).updateFact(FACT, keptTuple);
-        verify(dropped, never()).updateFact(any(), any());
+        verify(kept).update(FACT, keptTuple);
+        verify(dropped, never()).update(any(), any());
     }
 
     private static FactHandle<Object> inserted(AbstractForEachUniNode<Object>[] nodes) {

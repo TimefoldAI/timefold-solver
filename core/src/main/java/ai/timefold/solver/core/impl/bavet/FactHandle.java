@@ -35,7 +35,7 @@ final class FactHandle<A> {
      */
     void insert() {
         for (var i = 0; i < forEachNodes.length; i++) {
-            tuples[i] = forEachNodes[i].insertFact(fact);
+            tuples[i] = forEachNodes[i].insert(fact);
         }
     }
 
@@ -56,7 +56,7 @@ final class FactHandle<A> {
     void retract() {
         retracted = true;
         for (var i = 0; i < forEachNodes.length; i++) {
-            forEachNodes[i].retractFact(fact, tuples[i]);
+            forEachNodes[i].retract(fact, tuples[i]);
         }
     }
 
@@ -66,7 +66,7 @@ final class FactHandle<A> {
             return;
         }
         for (var i = 0; i < forEachNodes.length; i++) {
-            tuples[i] = forEachNodes[i].updateFact(fact, tuples[i]);
+            tuples[i] = forEachNodes[i].update(fact, tuples[i]);
         }
     }
 

@@ -17,8 +17,8 @@ public final class ForEachFilteredUniNode<A>
     private final Predicate<A> filter;
     /**
      * Counts every fact currently inserted into this node, including those which do not pass the filter.
-     * Only {@link #insertFact(Object)} and {@link #retractFact(Object, UniTuple)} may mutate it;
-     * the filter transitions inside {@link #updateFact(Object, UniTuple)} concern facts already counted.
+     * Only {@link #insert(Object)} and {@link #retract(Object, UniTuple)} may mutate it;
+     * the filter transitions inside {@link #update(Object, UniTuple)} concern facts already counted.
      */
     private int tupleCountWithoutFiltering = 0;
 
@@ -44,13 +44,13 @@ public final class ForEachFilteredUniNode<A>
     }
 
     @Override
-    public @Nullable UniTuple<A> insertFact(@Nullable A a) {
+    public @Nullable UniTuple<A> insert(@Nullable A a) {
         tupleCountWithoutFiltering++;
         return filter.test(a) ? insertTuple(a) : null;
     }
 
     @Override
-    public @Nullable UniTuple<A> updateFact(@Nullable A a, @Nullable UniTuple<A> tuple) {
+    public @Nullable UniTuple<A> update(@Nullable A a, @Nullable UniTuple<A> tuple) {
         if (tuple == null) { // The fact did not pass the filter before.
             return filter.test(a) ? insertTuple(a) : null;
         } else if (filter.test(a)) {
@@ -63,7 +63,7 @@ public final class ForEachFilteredUniNode<A>
     }
 
     @Override
-    public void retractFact(@Nullable A a, @Nullable UniTuple<A> tuple) {
+    public void retract(@Nullable A a, @Nullable UniTuple<A> tuple) {
         tupleCountWithoutFiltering--;
         if (tuple != null) {
             retractExisting(a, tuple);

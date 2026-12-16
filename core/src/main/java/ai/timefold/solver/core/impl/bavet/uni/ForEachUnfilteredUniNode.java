@@ -32,13 +32,13 @@ public final class ForEachUnfilteredUniNode<A>
     }
 
     @Override
-    public UniTuple<A> insertFact(@Nullable A a) {
+    public UniTuple<A> insert(@Nullable A a) {
         factCount++;
         return insertTuple(a);
     }
 
     @Override
-    public UniTuple<A> updateFact(@Nullable A a, @Nullable UniTuple<A> tuple) {
+    public UniTuple<A> update(@Nullable A a, @Nullable UniTuple<A> tuple) {
         if (tuple == null) {
             throw neverInserted(a);
         }
@@ -47,7 +47,7 @@ public final class ForEachUnfilteredUniNode<A>
     }
 
     @Override
-    public void retractFact(@Nullable A a, @Nullable UniTuple<A> tuple) {
+    public void retract(@Nullable A a, @Nullable UniTuple<A> tuple) {
         if (tuple == null) {
             throw neverInserted(a);
         }

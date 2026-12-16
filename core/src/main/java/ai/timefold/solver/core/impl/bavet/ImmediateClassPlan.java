@@ -42,7 +42,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     @Override
     protected void insertForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
-            var tuple = forEachNodes[i].insertFact(fact);
+            var tuple = forEachNodes[i].insert(fact);
             if (tuple != null && factToTupleMaps[i].put(fact, tuple) != null) {
                 throw alreadyInserted(fact);
             }
@@ -53,7 +53,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     protected void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList) {
         for (var i = 0; i < forEachNodes.length; i++) {
             var tuple = factToTupleMaps[i].get(fact);
-            var updated = forEachNodes[i].updateFact(fact, tuple);
+            var updated = forEachNodes[i].update(fact, tuple);
             if (updated != tuple) { // The fact passed or failed the filter of the node.
                 if (updated == null) {
                     factToTupleMaps[i].remove(fact);
@@ -67,7 +67,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     @Override
     protected void retractForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
-            forEachNodes[i].retractFact(fact, factToTupleMaps[i].remove(fact));
+            forEachNodes[i].retract(fact, factToTupleMaps[i].remove(fact));
         }
     }
 

@@ -41,7 +41,7 @@ abstract sealed class AbstractForEachEnumeratingStream<Solution_, A>
         var outputStoreSize = buildHelper.extractTupleStoreSize(this);
         var node = new ForEachUnfilteredUniNode<>(forEachClass, tupleLifecycle, false, outputStoreSize);
         if (shouldIncludeNull) {
-            node.insertFact(null);
+            node.insert(null);
         }
         buildHelper.addNode(node, this, null);
     }
