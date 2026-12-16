@@ -38,11 +38,11 @@ import org.jspecify.annotations.Nullable;
  * All standard {@link List} methods are also available and may run in O(n) or worse.
  * <p>
  * This class is so very not thread safe.
- * {@code modCount} is intentionally not maintained; iteration is not fail-fast (matches {@link ElementAwareLinkedList}).
+ * Iteration is not fail-fast (matches {@link ElementAwareLinkedList}).
  * Callers which hold a physical slot from {@link #entryAt(int)}, such as the neighborhood random iterators,
  * call {@link #compactIfGappy()} before they take any slot, and rely on the list not changing while they hold slots;
  * a later call then finds at most a quarter of gaps and moves nothing.
- * Such callers can compare {@link #compactionCount()} to detect a compaction that broke this rule.
+ * Such callers can compare {@link #modCount()} to detect a change that broke this rule.
  *
  * @param <T>
  */
@@ -59,7 +59,6 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
     private int lastElementPosition = -1;
     private int gapCount = 0; // Always equals the total number of null slots in entryList.
     private int size = 0;
-    private int compactionCount = 0;
 
     /**
      * Appends the specified element to the end of this list.
@@ -72,6 +71,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
             newPosition = makeRoom();
         }
         lastElementPosition = newPosition;
+        modCount++;
         var newEntry = new Entry(element, newPosition);
         entries[newPosition] = newEntry;
         size++;
@@ -215,16 +215,17 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
     }
 
     /**
-     * Goes up on every compaction, so that callers which hold slots from {@link #entryAt(int)} can detect one.
+     * Goes up on every structural change, so that callers which hold slots from {@link #entryAt(int)} can detect one.
+     * {@link #set(int, Object)} is not a structural change, because it moves no entry.
      *
-     * @return the number of compactions so far
+     * @return the number of structural changes so far
      */
-    public int compactionCount() {
-        return compactionCount;
+    public int modCount() {
+        return modCount;
     }
 
     private void truncateTo(int newLastPosition) { // Every compaction ends here.
-        compactionCount++;
+        modCount++;
         if (newLastPosition < 0) {
             clear();
             return;
@@ -268,6 +269,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         }
         entries[index] = newEntry;
         lastElementPosition++;
+        modCount++;
         size++;
     }
 
@@ -297,6 +299,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         }
         entry.moveTo(REMOVED_POSITION); // Mark the entry as removed.
         size--;
+        modCount++;
         entries[position] = null;
         if (position == lastElementPosition) { // Removing the last element; trim and retract trailing gaps.
             lastElementPosition--;
@@ -325,6 +328,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         gapCount = 0;
         lastElementPosition = -1;
         size = 0;
+        modCount++;
     }
 
     @Override

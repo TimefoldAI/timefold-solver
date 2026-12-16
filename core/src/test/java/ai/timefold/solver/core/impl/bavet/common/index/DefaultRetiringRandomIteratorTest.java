@@ -59,7 +59,34 @@ class DefaultRetiringRandomIteratorTest {
         assertThat(list.compactIfGappy()).isTrue();
         assertThatExceptionOfType(IllegalStateException.class)
                 .isThrownBy(iterator::hasNext)
-                .withMessageContaining("compacted");
+                .withMessageContaining("changed");
+    }
+
+    @Test
+    void removingTheLastSourceElementWhileHeldFails() {
+        var list = new ElementAwareArrayList<String>();
+        var entryList = IntStream.range(0, 4).mapToObj(i -> list.addEntry("e" + i)).toList();
+        entryList.get(2).remove();
+
+        var iterator = new DefaultRetiringRandomIterator<>(list, new Random(0));
+        iterator.next();
+        entryList.get(3).remove(); // Retracts the trailing gap; no compaction.
+        assertThatExceptionOfType(IllegalStateException.class)
+                .isThrownBy(iterator::hasNext)
+                .withMessageContaining("changed");
+    }
+
+    @Test
+    void clearingTheSourceWhileHeldFails() {
+        var list = new ElementAwareArrayList<String>();
+        IntStream.range(0, 4).forEach(i -> list.addEntry("e" + i));
+
+        var iterator = new DefaultRetiringRandomIterator<>(list, new Random(0));
+        iterator.next();
+        list.clear();
+        assertThatExceptionOfType(IllegalStateException.class)
+                .isThrownBy(iterator::hasNext)
+                .withMessageContaining("changed");
     }
 
     @Test

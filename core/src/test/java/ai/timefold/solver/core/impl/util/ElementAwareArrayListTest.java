@@ -194,7 +194,7 @@ class ElementAwareArrayListTest {
 
             entry2.remove();
             entry3.remove();
-            var compactionCount = list.compactionCount();
+            var modCount = list.modCount();
 
             list.forEach(s -> {
             });
@@ -202,7 +202,7 @@ class ElementAwareArrayListTest {
             assertThat(list).hasSize(2);
             assertThat(entry1.toString()).contains("@0");
             assertThat(entry4.toString()).contains("@3");
-            assertThat(list.compactionCount()).isEqualTo(compactionCount);
+            assertThat(list.modCount()).isEqualTo(modCount);
         }
 
         @Test
