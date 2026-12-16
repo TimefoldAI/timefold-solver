@@ -13,7 +13,7 @@ https://timefold.ai[Timefold Solver] is a lightweight, embeddable constraint sat
 [TIP]
 ====
 This documentation provides guidance on using our open-source solver to build custom models from scratch.
-For common planning problems, we also offer ready-made models that can be seamlessly integrated via our REST API.
+For common planning problems, we also offer Expert models that you can integrate through our REST API.
 
 Explore our documentation and available models https://docs.timefold.ai/[here]
 ====
