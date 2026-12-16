@@ -16,6 +16,7 @@ import org.jspecify.annotations.NullMarked;
  * Root nodes of one concrete fact class in {@link AbstractSession}, and the tuples of its facts.
  * Precompute nodes receive every insert, update and retract at once;
  * the subclass decides how the for-each nodes receive them.
+ * Each subclass implements {@link #update(Object, List)} whole, to keep the hot update path short for the JIT.
  */
 @NullMarked
 abstract sealed class ClassPlan<A>
@@ -23,7 +24,7 @@ abstract sealed class ClassPlan<A>
 
     private final Class<A> factClass;
     protected final AbstractForEachUniNode<A>[] forEachNodes;
-    private final AbstractPrecomputeNode<?>[] precomputeNodes;
+    protected final AbstractPrecomputeNode<?>[] precomputeNodes;
 
     protected ClassPlan(Class<A> factClass, AbstractForEachUniNode<A>[] forEachNodes,
             AbstractPrecomputeNode<?>[] precomputeNodes) {
@@ -68,14 +69,18 @@ abstract sealed class ClassPlan<A>
     }
 
     /**
+     * @return true if no root node accepts the class; then inserts, updates and retracts do nothing
+     */
+    final boolean hasNoNodes() {
+        return forEachNodes.length == 0 && precomputeNodes.length == 0;
+    }
+
+    /**
+     * Sends the update to the precompute nodes and the for-each nodes.
+     *
      * @param dirtyHandleList receives the handle of the fact if the plan defers the update and the handle was clean
      */
-    final void update(A fact, List<? super FactHandle<A>> dirtyHandleList) {
-        for (var node : precomputeNodes) {
-            node.update(fact);
-        }
-        updateForEach(fact, dirtyHandleList);
-    }
+    abstract void update(A fact, List<? super FactHandle<A>> dirtyHandleList);
 
     final void retract(A fact) {
         for (var node : precomputeNodes) {
@@ -106,8 +111,6 @@ abstract sealed class ClassPlan<A>
     }
 
     protected abstract void insertForEach(A fact);
-
-    protected abstract void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList);
 
     protected abstract void retractForEach(A fact);
 

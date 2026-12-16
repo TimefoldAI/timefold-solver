@@ -258,6 +258,43 @@ class AbstractSessionTest {
         verify(subDownstream, times(1)).update(any());
     }
 
+    @Test
+    void ordinalPathSkipsClassWithoutNodes() {
+        var session = session(false, unfilteredNode());
+        var fact = new Fact("A", true);
+        session.insert(fact);
+        session.settle();
+
+        var factWithoutNodes = new Object();
+        session.update(factWithoutNodes, VARIABLE_DESCRIPTOR);
+        session.update(fact, VARIABLE_DESCRIPTOR);
+        session.update(factWithoutNodes, VARIABLE_DESCRIPTOR);
+        session.update(factWithoutNodes, VARIABLE_DESCRIPTOR);
+        session.settle();
+        verify(unfilteredDownstream, times(1)).update(any());
+
+        session.update(fact, VARIABLE_DESCRIPTOR);
+        session.settle();
+        verify(unfilteredDownstream, times(2)).update(any());
+    }
+
+    @Test
+    void ordinalPathForgetsPlanFromBeforeFirstSettle() {
+        when(filteredDownstream.isActive()).thenReturn(false);
+        var session = session(false, filteredNode(), unfilteredNode());
+        var fact = new Fact("A", true);
+        session.insert(fact);
+        session.update(fact, VARIABLE_DESCRIPTOR);
+        session.settle();
+        filterCallCount.set(0);
+
+        // The first settle drops the inactive filtered node; a stale plan would still call its filter.
+        session.update(fact, VARIABLE_DESCRIPTOR);
+        session.settle();
+        assertThat(filterCallCount).hasValue(0);
+        verify(unfilteredDownstream, times(1)).update(any());
+    }
+
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private static VariableDescriptor<?> mockVariableDescriptor() {
         EntityDescriptor entityDescriptor = mock(EntityDescriptor.class);

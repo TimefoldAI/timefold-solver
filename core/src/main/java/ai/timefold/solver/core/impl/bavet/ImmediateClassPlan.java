@@ -9,6 +9,7 @@ import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
 import ai.timefold.solver.core.impl.bavet.uni.AbstractForEachUniNode;
 
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Keeps one fact-to-tuple map for each for-each node; an update reaches each node at once.
@@ -46,31 +47,46 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     protected void insertForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
             var tuple = forEachNodes[i].insertFact(fact);
-            if (factToTupleMaps[i].putIfAbsent(fact, tuple == null ? NO_TUPLE : tuple) != null) {
+            if (factToTupleMaps[i].putIfAbsent(fact, tupleOrSentinel(tuple)) != null) {
                 throw alreadyInserted(fact);
             }
         }
     }
 
+    private static <A> Object tupleOrSentinel(@Nullable UniTuple<A> tuple) {
+        return tuple == null ? NO_TUPLE : tuple;
+    }
+
     @Override
-    @SuppressWarnings("unchecked")
-    protected void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList) {
+    void update(A fact, List<? super FactHandle<A>> dirtyHandleList) {
+        for (var node : precomputeNodes) {
+            node.update(fact);
+        }
         for (var i = 0; i < forEachNodes.length; i++) {
             var stored = factToTupleMaps[i].get(fact);
-            var tuple = stored == null || stored == NO_TUPLE ? null : (UniTuple<A>) stored;
+            var tuple = ImmediateClassPlan.<A> toTuple(stored);
             var updated = forEachNodes[i].updateFact(fact, tuple);
             if (updated != tuple) {
-                factToTupleMaps[i].put(fact, updated == null ? NO_TUPLE : updated);
+                factToTupleMaps[i].put(fact, tupleOrSentinel(updated));
             }
         }
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static <A> @Nullable UniTuple<A> toTuple(@Nullable Object stored) {
+        if (stored instanceof UniTuple tuple) {
+            return tuple;
+        } else {
+            return null;
+        }
+    }
+
     @Override
-    @SuppressWarnings("unchecked")
     protected void retractForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
             var stored = factToTupleMaps[i].remove(fact);
-            forEachNodes[i].retractFact(fact, stored == null || stored == NO_TUPLE ? null : (UniTuple<A>) stored);
+            var tuple = ImmediateClassPlan.<A> toTuple(stored);
+            forEachNodes[i].retractFact(fact, tuple);
         }
     }
 

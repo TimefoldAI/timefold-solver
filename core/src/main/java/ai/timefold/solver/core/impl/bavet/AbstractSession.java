@@ -20,7 +20,9 @@ import org.jspecify.annotations.Nullable;
  * and the tuple which each for-each node holds for each fact of the class.
  * Inserts, retracts and {@link #update(Object)} find the plan by class in {@link #classPlanMap}.
  * Entity updates from the score director, {@link #update(Object, VariableDescriptor)}, are the hot path;
- * they find the plan by the ordinal of the entity descriptor in {@link #entityClassPlans}, with no map lookup.
+ * they reuse the plan of the last updated class, or else find it by the ordinal of the entity descriptor
+ * in {@link #entityClassPlans}, with no map lookup.
+ * A class with no root nodes keeps no plan in that cache, so its updates touch no plan at all.
  *
  * <p>
  * A plan keeps its tuples in one of two ways:
@@ -48,6 +50,15 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
      */
     private @Nullable ClassPlan<Object>[] entityClassPlans = new ClassPlan[0];
     private @Nullable ClassPlan<Object> lastClassPlan = null;
+    /**
+     * The class of the last entity in {@link #update(Object, VariableDescriptor)}; null if there is none yet.
+     * Updates of one class come in runs, such as shadow variable updates of many entities in one move.
+     */
+    private @Nullable Class<?> lastUpdateClass = null;
+    /**
+     * The plan of {@link #lastUpdateClass}; null if no root node accepts that class, so its updates do nothing.
+     */
+    private @Nullable ClassPlan<Object> lastUpdatePlan = null;
     private boolean initialized = false;
     private boolean settled = false;
 
@@ -76,20 +87,35 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
     }
 
     /**
-     * As {@link #update(Object)}, but finds the root nodes by the ordinal of the entity descriptor.
+     * As {@link #update(Object)}, but finds the root nodes by the class of the last update,
+     * or else by the ordinal of the entity descriptor.
      */
     public final void update(Object entity, VariableDescriptor<?> variableDescriptor) {
         settled = false;
+        var entityClass = entity.getClass();
+        if (entityClass == lastUpdateClass) {
+            var plan = lastUpdatePlan;
+            if (plan != null) {
+                plan.update(entity, dirtyHandleList);
+            }
+            return;
+        }
+        var plan = findEntityClassPlan(entity, variableDescriptor);
+        lastUpdateClass = entityClass;
+        lastUpdatePlan = plan.hasNoNodes() ? null : plan;
+        plan.update(entity, dirtyHandleList);
+    }
+
+    private ClassPlan<Object> findEntityClassPlan(Object entity, VariableDescriptor<?> variableDescriptor) {
         var entityOrdinal = variableDescriptor.getEntityDescriptor().getOrdinal();
         var plans = entityClassPlans;
         if (entityOrdinal < plans.length) {
             var plan = plans[entityOrdinal];
             if (plan != null && plan.factClass() == entity.getClass()) {
-                plan.update(entity, dirtyHandleList);
-                return;
+                return plan;
             }
         }
-        getEntityClassPlan(entity, entityOrdinal).update(entity, dirtyHandleList);
+        return getEntityClassPlan(entity, entityOrdinal);
     }
 
     private ClassPlan<Object> getEntityClassPlan(Object entity, int entityOrdinal) {
@@ -138,6 +164,8 @@ public abstract class AbstractSession<Network_ extends AbstractBavetNodeNetwork>
             classPlanMap.replaceAll((factClass, plan) -> plan.withoutInactiveNodes(activeNodeSet::contains));
             // The caches hold the replaced plans; they fill again on demand.
             lastClassPlan = null;
+            lastUpdateClass = null;
+            lastUpdatePlan = null;
             entityClassPlans = new ClassPlan[0];
             initialized = true;
         }
