@@ -69,16 +69,54 @@ class AbstractSessionTest {
     }
 
     @Test
-    void immediatePathRejectsDuplicateAndUnknownFacts() {
+    void immediatePathRejectsDuplicateFacts() {
         var session = session(false, filteredNode());
         session.insert(new Fact("A", true));
 
         assertThatThrownBy(() -> session.insert(new Fact("A", true)))
                 .hasMessageContaining("was already inserted");
-        assertThatThrownBy(() -> session.update(new Fact("B", true)))
-                .hasMessageContaining("was never inserted");
-        assertThatThrownBy(() -> session.retract(new Fact("B", true)))
-                .hasMessageContaining("was never inserted");
+    }
+
+    @Test
+    void immediatePathFilteredNodeAcceptsUnknownFacts() {
+        assertFilteredNodeAcceptsUnknownFacts(false);
+    }
+
+    @Test
+    void deferredPathFilteredNodeAcceptsUnknownFacts() {
+        assertFilteredNodeAcceptsUnknownFacts(true);
+    }
+
+    private void assertFilteredNodeAcceptsUnknownFacts(boolean deferUpdates) {
+        var session = session(deferUpdates, filteredNode());
+        session.insert(new Fact("A", true));
+        session.settle();
+
+        var unknown = new Fact("B", true);
+        session.update(unknown);
+        session.settle();
+        verify(filteredDownstream, times(2)).insert(any());
+
+        session.retract(new Fact("C", true));
+        session.retract(unknown);
+        session.settle();
+        verify(filteredDownstream, times(1)).retract(any());
+    }
+
+    @Test
+    void unfilteredNodeRejectsUnknownFacts() {
+        for (var deferred : List.of(false, true)) {
+            var session = session(deferred, unfilteredNode());
+            session.insert(new Fact("A", true));
+            session.settle();
+
+            assertThatThrownBy(() -> {
+                session.update(new Fact("B", true));
+                session.settle();
+            }).hasMessageContaining("was never inserted");
+            assertThatThrownBy(() -> session.retract(new Fact("C", true)))
+                    .hasMessageContaining("was never inserted");
+        }
     }
 
     @Test

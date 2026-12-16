@@ -12,6 +12,7 @@ import org.jspecify.annotations.NullMarked;
 
 /**
  * Keeps one fact-to-tuple map for each for-each node; an update reaches each node at once.
+ * A fact missing from a map reaches its node with a null tuple; the node decides if that is an error.
  */
 @NullMarked
 final class ImmediateClassPlan<A> extends ClassPlan<A> {
@@ -56,10 +57,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     protected void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList) {
         for (var i = 0; i < forEachNodes.length; i++) {
             var stored = factToTupleMaps[i].get(fact);
-            if (stored == null) {
-                throw neverInserted(fact);
-            }
-            var tuple = stored == NO_TUPLE ? null : (UniTuple<A>) stored;
+            var tuple = stored == null || stored == NO_TUPLE ? null : (UniTuple<A>) stored;
             var updated = forEachNodes[i].updateFact(fact, tuple);
             if (updated != tuple) {
                 factToTupleMaps[i].put(fact, updated == null ? NO_TUPLE : updated);
@@ -72,10 +70,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     protected void retractForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
             var stored = factToTupleMaps[i].remove(fact);
-            if (stored == null) {
-                throw neverInserted(fact);
-            }
-            forEachNodes[i].retractFact(fact, stored == NO_TUPLE ? null : (UniTuple<A>) stored);
+            forEachNodes[i].retractFact(fact, stored == null || stored == NO_TUPLE ? null : (UniTuple<A>) stored);
         }
     }
 

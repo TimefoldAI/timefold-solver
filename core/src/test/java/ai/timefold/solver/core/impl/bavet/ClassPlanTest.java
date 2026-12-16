@@ -81,13 +81,16 @@ class ClassPlanTest {
     }
 
     @Test
-    void unknownFactFails() {
+    void unknownFactReachesTheNodesWithoutTuple() {
         for (var deferred : List.of(false, true)) {
-            var plan = ClassPlan.of(Object.class, List.of(node()), deferred);
-            assertThatThrownBy(() -> plan.update(FACT, dirtyHandleList))
-                    .hasMessageContaining("never inserted");
-            assertThatThrownBy(() -> plan.retract(FACT))
-                    .hasMessageContaining("never inserted");
+            var node = node();
+            var plan = ClassPlan.of(Object.class, List.of(node), deferred);
+            plan.update(FACT, dirtyHandleList);
+            dirtyHandleList.forEach(FactHandle::flush);
+            dirtyHandleList.clear();
+            verify(node).updateFact(FACT, null);
+            plan.retract(FACT);
+            verify(node).retractFact(FACT, null);
         }
     }
 

@@ -41,8 +41,9 @@ final class DeferredClassPlan<A> extends ClassPlan<A> {
     @Override
     protected void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList) {
         var handle = handleMap.get(fact);
-        if (handle == null) {
-            throw neverInserted(fact);
+        if (handle == null) { // The nodes decide at flush if an unknown fact is an error.
+            handle = new FactHandle<>(fact, forEachNodes);
+            handleMap.put(fact, handle);
         }
         if (handle.markDirty()) {
             dirtyHandleList.add(handle);
@@ -52,8 +53,8 @@ final class DeferredClassPlan<A> extends ClassPlan<A> {
     @Override
     protected void retractForEach(A fact) {
         var handle = handleMap.remove(fact);
-        if (handle == null) {
-            throw neverInserted(fact);
+        if (handle == null) { // The nodes decide if an unknown fact is an error.
+            handle = new FactHandle<>(fact, forEachNodes);
         }
         handle.retract();
     }

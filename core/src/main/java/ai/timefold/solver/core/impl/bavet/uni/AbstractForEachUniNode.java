@@ -59,13 +59,15 @@ public abstract sealed class AbstractForEachUniNode<A>
     public abstract @Nullable UniTuple<A> insertFact(@Nullable A a);
 
     /**
-     * @param tuple the tuple which {@link #insertFact(Object)} or a previous call of this method returned
+     * @param tuple the tuple which {@link #insertFact(Object)} or a previous call of this method returned;
+     *        null also if the fact was never inserted
      * @return the tuple to keep for the fact from now on
      */
     public abstract @Nullable UniTuple<A> updateFact(@Nullable A a, @Nullable UniTuple<A> tuple);
 
     /**
-     * @param tuple the tuple which {@link #insertFact(Object)} or {@link #updateFact(Object, UniTuple)} last returned
+     * @param tuple the tuple which {@link #insertFact(Object)} or {@link #updateFact(Object, UniTuple)} last returned;
+     *        null also if the fact was never inserted
      */
     public abstract void retractFact(@Nullable A a, @Nullable UniTuple<A> tuple);
 

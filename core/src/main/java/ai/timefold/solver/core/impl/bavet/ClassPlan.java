@@ -125,11 +125,4 @@ abstract sealed class ClassPlan<A>
                 .formatted(fact, PlanningSolution.class.getSimpleName()));
     }
 
-    protected static IllegalStateException neverInserted(Object fact) {
-        return new IllegalStateException("""
-                The fact (%s) was never inserted.
-                Maybe the fact was not in the working solution when it was set, or it was retracted before."""
-                .formatted(fact));
-    }
-
 }

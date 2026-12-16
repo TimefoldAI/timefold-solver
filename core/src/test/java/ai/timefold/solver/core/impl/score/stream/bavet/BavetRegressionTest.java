@@ -4,7 +4,9 @@ import static ai.timefold.solver.core.api.score.stream.ConstraintCollectors.toLi
 import static ai.timefold.solver.core.api.score.stream.Joiners.equal;
 import static ai.timefold.solver.core.api.score.stream.Joiners.filtering;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -15,6 +17,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.Joiners;
 import ai.timefold.solver.core.api.score.stream.bi.BiJoiner;
 import ai.timefold.solver.core.api.score.stream.tri.TriJoiner;
+import ai.timefold.solver.core.api.solver.SolutionManager;
 import ai.timefold.solver.core.impl.score.constraint.ConstraintMatchPolicy;
 import ai.timefold.solver.core.impl.score.director.InnerScoreDirector;
 import ai.timefold.solver.core.impl.score.director.stream.BavetConstraintStreamScoreDirector;
@@ -30,6 +33,9 @@ import ai.timefold.solver.core.testdomain.score.lavish.TestdataLavishSolution;
 import ai.timefold.solver.core.testdomain.score.lavish.TestdataLavishValue;
 import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMultipleShadowVariableSolution;
 import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMultipleShadowVariableValue;
+import ai.timefold.solver.core.testdomain.shadow.simple_list.TestdataDeclarativeSimpleListEntity;
+import ai.timefold.solver.core.testdomain.shadow.simple_list.TestdataDeclarativeSimpleListSolution;
+import ai.timefold.solver.core.testdomain.shadow.simple_list.TestdataDeclarativeSimpleListValue;
 
 import org.junit.jupiter.api.TestTemplate;
 
@@ -2729,6 +2735,110 @@ final class BavetRegressionTest extends AbstractConstraintStreamTest {
             assertScore(scoreDirector,
                     assertMatch(firstValue).withIndictedObjects(firstValue, firstEntity),
                     assertMatch(otherValue).withIndictedObjects(otherValue, movingEntity));
+        }
+    }
+
+    /**
+     * A filtered forEach accepts an update or a retract of an entity which was never inserted:
+     * the update inserts it if it passes the filter, and the retract does nothing.
+     */
+    @TestTemplate
+    void filteredForEachAcceptsUnknownEntity() {
+        var solution = TestdataSolution.generateSolution(1, 1);
+        var entity = solution.getEntityList().get(0);
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataEntity.class)
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector, assertMatch(entity));
+
+            var unknown = new TestdataEntity("Unknown", solution.getValueList().get(0));
+            scoreDirector.beforeVariableChanged(unknown, TestdataEntity.VALUE_FIELD);
+            scoreDirector.afterVariableChanged(unknown, TestdataEntity.VALUE_FIELD);
+            assertScore(scoreDirector, assertMatch(entity), assertMatch(unknown));
+
+            var neverSeen = new TestdataEntity("NeverSeen", solution.getValueList().get(0));
+            scoreDirector.beforeEntityRemoved(neverSeen);
+            scoreDirector.afterEntityRemoved(neverSeen);
+            assertScore(scoreDirector, assertMatch(entity), assertMatch(unknown));
+
+            scoreDirector.beforeEntityRemoved(unknown);
+            scoreDirector.afterEntityRemoved(unknown);
+            assertScore(scoreDirector, assertMatch(entity));
+        }
+    }
+
+    /**
+     * {@link #filteredForEachAcceptsUnknownEntity()} for an entity with declarative shadow variables.
+     */
+    @TestTemplate
+    void filteredForEachAcceptsUnknownEntityWithDeclarativeShadowVariables() {
+        var entity = new TestdataDeclarativeSimpleListEntity("Entity", 0, 0);
+        var known = new TestdataDeclarativeSimpleListValue("Known", 0, 1);
+        entity.setValues(new ArrayList<>(List.of(known)));
+        var solution = new TestdataDeclarativeSimpleListSolution(List.of(entity), new ArrayList<>(List.of(known)));
+        SolutionManager.updateShadowVariables(solution);
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEach(TestdataDeclarativeSimpleListValue.class)
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataDeclarativeSimpleListSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataDeclarativeSimpleListSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector, assertMatch(known));
+
+            // The unknown value is in no list, so it does not pass the filter.
+            var unknown = new TestdataDeclarativeSimpleListValue("Unknown", 1, 1);
+            scoreDirector.beforeVariableChanged(unknown, "endTime");
+            scoreDirector.afterVariableChanged(unknown, "endTime");
+            assertScore(scoreDirector, assertMatch(known));
+
+            var neverSeen = new TestdataDeclarativeSimpleListValue("NeverSeen", 2, 1);
+            scoreDirector.beforeEntityRemoved(neverSeen);
+            scoreDirector.afterEntityRemoved(neverSeen);
+            assertScore(scoreDirector, assertMatch(known));
+
+            scoreDirector.beforeEntityRemoved(unknown);
+            scoreDirector.afterEntityRemoved(unknown);
+            assertScore(scoreDirector, assertMatch(known));
+        }
+    }
+
+    /**
+     * An unfiltered forEach rejects an update or a retract of an entity which was never inserted.
+     */
+    @TestTemplate
+    void unfilteredForEachRejectsUnknownEntity() {
+        var solution = TestdataSolution.generateSolution(1, 1);
+        var entity = solution.getEntityList().get(0);
+        ConstraintProvider constraintProvider = factory -> new Constraint[] {
+                factory.forEachIncludingUnassigned(TestdataEntity.class)
+                        .penalize(SimpleScore.ONE)
+                        .asConstraint(TEST_CONSTRAINT_ID)
+        };
+
+        try (InnerScoreDirector<TestdataSolution, SimpleScore> scoreDirector =
+                buildScoreDirector(TestdataSolution.buildSolutionDescriptor(), constraintProvider)) {
+            scoreDirector.setWorkingSolution(solution);
+            assertScore(scoreDirector, assertMatch(entity));
+
+            var unknown = new TestdataEntity("Unknown", solution.getValueList().get(0));
+            assertThatThrownBy(() -> {
+                scoreDirector.beforeVariableChanged(unknown, TestdataEntity.VALUE_FIELD);
+                scoreDirector.afterVariableChanged(unknown, TestdataEntity.VALUE_FIELD);
+                scoreDirector.calculateScore();
+            }).hasMessageContaining("was never inserted");
+            assertThatThrownBy(() -> {
+                scoreDirector.beforeEntityRemoved(unknown);
+                scoreDirector.afterEntityRemoved(unknown);
+            }).hasMessageContaining("was never inserted");
         }
     }
 
