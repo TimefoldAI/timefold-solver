@@ -3,6 +3,7 @@ package ai.timefold.solver.core.impl.bavet.common.index;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -11,9 +12,12 @@ import ai.timefold.solver.core.impl.bavet.bi.joiner.DefaultBiJoiner;
 import ai.timefold.solver.core.impl.bavet.common.joiner.JoinerType;
 import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
 import ai.timefold.solver.core.impl.neighborhood.stream.joiner.DefaultBiNeighborhoodsJoiner;
+import ai.timefold.solver.core.impl.util.ListEntry;
 import ai.timefold.solver.core.preview.api.neighborhood.stream.joiner.NeighborhoodsJoiners;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ContainingAnyOfIndexerTest extends AbstractIndexerTest {
 
@@ -255,6 +259,27 @@ class ContainingAnyOfIndexerTest extends AbstractIndexerTest {
         // a repeating iterator is legitimately born dead.
         var deadIterator = indexer.randomIterator(List.of("Q"), new Random(0));
         assertThat(deadIterator.hasNext()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 })
+    void forEachKeepsUniqueRandomIteratorValid(int seed) {
+        var indexer = new ContainingAnyOfIndexer<String, String, List<String>>(KeyUnpacker.single(),
+                RandomAccessLeafIndexer::new);
+        var entries = new ArrayList<ListEntry<String>>();
+        for (var tuple : List.of("a", "b", "c", "d", "e", "f", "g", "h")) {
+            entries.add(indexer.put(List.of("X"), tuple));
+        }
+        indexer.remove(List.of("X"), entries.getFirst()); // A gap, which a compacting forEach() would close.
+
+        var iterator = indexer.uniqueRandomIterator(List.of("X"), new Random(seed));
+        var result = new ArrayList<String>();
+        result.add(iterator.next());
+        var visited = new ArrayList<String>();
+        indexer.forEach(List.of("X"), visited::add); // Single key: reaches ElementAwareArrayList.forEach().
+        assertThat(visited).hasSize(7);
+        iterator.forEachRemaining(result::add);
+        assertThat(result).containsExactlyInAnyOrder("b", "c", "d", "e", "f", "g", "h");
     }
 
     private record TestWorker(String name, List<String> skills, String department) {

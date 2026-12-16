@@ -143,7 +143,7 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
     }
 
     private int sizeSingleKey(Object queryCompositeKey, KeyCollection_ indexKeyCollection) {
-        var downstreamIndexer = downstreamIndexerMap.get(indexKeyCollection.iterator().next());
+        var downstreamIndexer = downstreamIndexerMap.get(indexKeyCollection.getFirst());
         return (downstreamIndexer == null) ? 0 : downstreamIndexer.size(queryCompositeKey);
     }
 
@@ -173,7 +173,7 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
     }
 
     private void forEachSingleKey(Object queryCompositeKey, KeyCollection_ indexKeyCollection, Consumer<T> tupleConsumer) {
-        var indexKey = indexKeyCollection.iterator().next();
+        var indexKey = indexKeyCollection.getFirst();
         var downstreamIndexer = downstreamIndexerMap.get(indexKey);
         if (downstreamIndexer != null) {
             downstreamIndexer.forEach(queryCompositeKey, tupleConsumer);
@@ -181,11 +181,8 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
     }
 
     private void forEachManyKeys(Object queryCompositeKey, KeyCollection_ indexKeyCollection, Consumer<T> tupleConsumer) {
-        var iterator = new DefaultIterator(queryCompositeKey, indexKeyCollection); // Avoid duplicating iteration logic
-        while (iterator.hasNext()) {
-            var tuple = iterator.next();
-            tupleConsumer.accept(tuple);
-        }
+        // Avoid duplicating iteration logic
+        new DefaultIterator(queryCompositeKey, indexKeyCollection).forEachRemaining(tupleConsumer);
     }
 
     @Override
@@ -202,7 +199,7 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
     }
 
     private Iterator<T> iteratorSingleKey(Object queryCompositeKey, KeyCollection_ indexKeyCollection) {
-        var indexKey = indexKeyCollection.iterator().next();
+        var indexKey = indexKeyCollection.getFirst();
         var downstreamIndexer = downstreamIndexerMap.get(indexKey);
         if (downstreamIndexer == null) {
             return Collections.emptyIterator();
@@ -266,7 +263,7 @@ final class ContainingAnyOfIndexer<T, Key_, KeyCollection_ extends SequencedColl
 
     private UniqueRandomIterator<T> uniqueRandomIteratorSingleKey(Object queryCompositeKey, KeyCollection_ indexKeyCollection,
             RandomGenerator workingRandom) {
-        var downstreamIndexer = downstreamIndexerMap.get(indexKeyCollection.iterator().next());
+        var downstreamIndexer = downstreamIndexerMap.get(indexKeyCollection.getFirst());
         if (downstreamIndexer == null) {
             return UniqueRandomIterator.empty();
         }

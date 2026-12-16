@@ -70,6 +70,7 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
      * and most of them retire only a handful of elements.
      */
     private final SlotReservationMap slotMap;
+    private final int sourceModCount;
 
     /**
      * [0, activeCount) is the live Fisher-Yates range, over {@link ElementAwareArrayList#slotCount() physical slots}.
@@ -92,6 +93,7 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
         this.source = source;
         this.workingRandom = workingRandom;
         source.compactIfGappy();
+        this.sourceModCount = source.modCount();
         this.activeCount = source.slotCount();
         this.liveRemaining = source.size();
         // activeCount only ever shrinks, so no slot outside [0, slotCount) is ever resolved.
@@ -100,6 +102,13 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
 
     @Override
     public boolean hasNext() {
+        if (source.modCount() != sourceModCount) {
+            throw new IllegalStateException("""
+                    Impossible state: the source list (size %d) changed while this iterator held slots in it.
+                    Maybe the list received an add, a remove, a clear() or a compactIfGappy() call, \
+                    while a random iterator still used it."""
+                    .formatted(source.size()));
+        }
         if (nextSlot != -1) {
             return true;
         }
