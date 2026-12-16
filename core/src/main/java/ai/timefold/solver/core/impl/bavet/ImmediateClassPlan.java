@@ -9,24 +9,20 @@ import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
 import ai.timefold.solver.core.impl.bavet.uni.AbstractForEachUniNode;
 
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Keeps one fact-to-tuple map for each for-each node; an update reaches each node at once.
- * A fact missing from a map reaches its node with a null tuple; the node decides if that is an error.
+ * A map holds only the facts which its node holds a tuple for; any other fact reaches the node with a null tuple,
+ * and the node decides if that is an error.
+ * Thus a duplicate insert fails only if the node holds a tuple for the fact.
  */
 @NullMarked
 final class ImmediateClassPlan<A> extends ClassPlan<A> {
 
     /**
-     * Value of a fact map for a fact which its node holds no tuple for.
+     * Index matches {@link #forEachNodes}.
      */
-    private static final Object NO_TUPLE = new Object();
-
-    /**
-     * Index matches {@link #forEachNodes}; value is the tuple or {@link #NO_TUPLE}.
-     */
-    private final Map<A, Object>[] factToTupleMaps;
+    private final Map<A, UniTuple<A>>[] factToTupleMaps;
 
     @SuppressWarnings("unchecked")
     ImmediateClassPlan(Class<A> factClass, AbstractForEachUniNode<A>[] forEachNodes,
@@ -38,7 +34,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     }
 
     private ImmediateClassPlan(Class<A> factClass, AbstractForEachUniNode<A>[] forEachNodes,
-            AbstractPrecomputeNode<?>[] precomputeNodes, Map<A, Object>[] factToTupleMaps) {
+            AbstractPrecomputeNode<?>[] precomputeNodes, Map<A, UniTuple<A>>[] factToTupleMaps) {
         super(factClass, forEachNodes, precomputeNodes);
         this.factToTupleMaps = factToTupleMaps;
     }
@@ -47,46 +43,31 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     protected void insertForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
             var tuple = forEachNodes[i].insertFact(fact);
-            if (factToTupleMaps[i].putIfAbsent(fact, tupleOrSentinel(tuple)) != null) {
+            if (tuple != null && factToTupleMaps[i].put(fact, tuple) != null) {
                 throw alreadyInserted(fact);
             }
         }
     }
 
-    private static <A> Object tupleOrSentinel(@Nullable UniTuple<A> tuple) {
-        return tuple == null ? NO_TUPLE : tuple;
-    }
-
     @Override
-    void update(A fact, List<? super FactHandle<A>> dirtyHandleList) {
-        for (var node : precomputeNodes) {
-            node.update(fact);
-        }
+    protected void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList) {
         for (var i = 0; i < forEachNodes.length; i++) {
-            var stored = factToTupleMaps[i].get(fact);
-            var tuple = ImmediateClassPlan.<A> toTuple(stored);
+            var tuple = factToTupleMaps[i].get(fact);
             var updated = forEachNodes[i].updateFact(fact, tuple);
-            if (updated != tuple) {
-                factToTupleMaps[i].put(fact, tupleOrSentinel(updated));
+            if (updated != tuple) { // The fact passed or failed the filter of the node.
+                if (updated == null) {
+                    factToTupleMaps[i].remove(fact);
+                } else {
+                    factToTupleMaps[i].put(fact, updated);
+                }
             }
-        }
-    }
-
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private static <A> @Nullable UniTuple<A> toTuple(@Nullable Object stored) {
-        if (stored instanceof UniTuple tuple) {
-            return tuple;
-        } else {
-            return null;
         }
     }
 
     @Override
     protected void retractForEach(A fact) {
         for (var i = 0; i < forEachNodes.length; i++) {
-            var stored = factToTupleMaps[i].remove(fact);
-            var tuple = ImmediateClassPlan.<A> toTuple(stored);
-            forEachNodes[i].retractFact(fact, tuple);
+            forEachNodes[i].retractFact(fact, factToTupleMaps[i].remove(fact));
         }
     }
 
@@ -94,7 +75,7 @@ final class ImmediateClassPlan<A> extends ClassPlan<A> {
     @SuppressWarnings("unchecked")
     protected ClassPlan<A> withKeptNodes(AbstractForEachUniNode<A>[] keptForEachNodes, List<Integer> keptPositionList,
             AbstractPrecomputeNode<?>[] keptPrecomputeNodes) {
-        Map<A, Object>[] keptFactToTupleMaps = new Map[keptForEachNodes.length];
+        Map<A, UniTuple<A>>[] keptFactToTupleMaps = new Map[keptForEachNodes.length];
         for (var i = 0; i < keptForEachNodes.length; i++) {
             keptFactToTupleMaps[i] = factToTupleMaps[keptPositionList.get(i)];
         }

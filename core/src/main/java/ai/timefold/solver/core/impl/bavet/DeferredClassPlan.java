@@ -39,10 +39,7 @@ final class DeferredClassPlan<A> extends ClassPlan<A> {
     }
 
     @Override
-    void update(A fact, List<? super FactHandle<A>> dirtyHandleList) {
-        for (var node : precomputeNodes) {
-            node.update(fact);
-        }
+    protected void updateForEach(A fact, List<? super FactHandle<A>> dirtyHandleList) {
         var handle = handleMap.get(fact);
         if (handle == null) { // The nodes decide at flush if an unknown fact is an error.
             handle = new FactHandle<>(fact, forEachNodes);
