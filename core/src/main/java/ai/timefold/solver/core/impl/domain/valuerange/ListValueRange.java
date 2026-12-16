@@ -1,8 +1,10 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
@@ -16,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 public final class ListValueRange<T> extends AbstractValueRange<T> {
 
     private final List<T> list;
-    private @Nullable ValueRangeCache<T> cache;
+    private @Nullable Set<T> lookupSet;
 
     public ListValueRange(List<T> list) {
         this.list = list;
@@ -28,7 +30,7 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
     }
 
     @Override
-    public @Nullable T get(long index) {
+    public T get(long index) {
         if (index > Integer.MAX_VALUE) {
             throw new IndexOutOfBoundsException("The index (" + index + ") must fit in an int.");
         }
@@ -37,10 +39,19 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public boolean contains(@Nullable T value) {
-        if (cache == null) {
-            cache = ValueRangeCache.of(list);
+        return getLookupSet().contains(value);
+    }
+
+    @Override
+    public long getDistinctSize() {
+        return getLookupSet().size();
+    }
+
+    private Set<T> getLookupSet() {
+        if (lookupSet == null) {
+            lookupSet = new HashSet<>(list);
         }
-        return cache.contains(value);
+        return lookupSet;
     }
 
     @Override
@@ -82,7 +93,7 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
     @Override
     public String toString() {
         // Formatting: interval (mathematics) ISO 31-11
-        return list.isEmpty() ? "[]" : "[" + list.get(0) + "-" + list.get(list.size() - 1) + "]";
+        return list.isEmpty() ? "[]" : "[" + list.getFirst() + "-" + list.getLast() + "]";
     }
 
 }

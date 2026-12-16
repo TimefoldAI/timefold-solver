@@ -9,6 +9,7 @@ public class ProblemScaleTracker<Solution_> {
     private final long logBase;
     private final ListValueRangeStatistics<Solution_> listValueRangeStatistics;
     private long basicProblemScaleLog = 0L;
+    private long listEntityCount = 0L;
     private long cachedTotalProblemScaleLog = -1L;
 
     public ProblemScaleTracker(ListVariableDescriptor<Solution_> listVariableDescriptor,
@@ -22,8 +23,13 @@ public class ProblemScaleTracker<Solution_> {
         if (cachedTotalProblemScaleLog != -1L) {
             return cachedTotalProblemScaleLog;
         }
-        cachedTotalProblemScaleLog = basicProblemScaleLog + listValueRangeStatistics.computeListProblemScaleLog(logBase);
+        cachedTotalProblemScaleLog =
+                basicProblemScaleLog + listValueRangeStatistics.computeListProblemScaleLog(logBase, listEntityCount);
         return cachedTotalProblemScaleLog;
+    }
+
+    public void addListEntity() {
+        listEntityCount++;
     }
 
     public void addBasicProblemScale(long count) {

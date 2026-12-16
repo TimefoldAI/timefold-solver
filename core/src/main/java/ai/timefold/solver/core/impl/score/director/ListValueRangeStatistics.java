@@ -1,5 +1,6 @@
 package ai.timefold.solver.core.impl.score.director;
 
+import ai.timefold.solver.core.impl.domain.valuerange.AbstractValueRange;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.util.MathUtils;
 
@@ -18,13 +19,37 @@ public class ListValueRangeStatistics<Solution_> {
         this.valueRangeManager = valueRangeManager;
     }
 
-    public long computeListProblemScaleLog(long logBase) {
+    /**
+     * @param listEntityCount the number of entities with the list variable, immovable entities included
+     */
+    public long computeListProblemScaleLog(long logBase, long listEntityCount) {
         if (listVariableDescriptor == null) {
             // No list variable
             return 0L;
         }
-        var allowsUnassignedValues = listVariableDescriptor.allowsUnassignedValues();
-        var reachableValues = valueRangeManager.getReachableValues(listVariableDescriptor);
+        if (!listVariableDescriptor.canExtractValueRangeFromSolution()) {
+            return computeListProblemScaleLogFromReachableValues(logBase);
+        }
+        if (listEntityCount == 0) {
+            // No entities
+            return 0L;
+        }
+        // Every value can reach every entity, so each value's share of reachable entities is 1 and adds nothing.
+        var entityCount = listVariableDescriptor.allowsUnassignedValues() ? listEntityCount + 1 : listEntityCount;
+        var valueRange = (AbstractValueRange<?>) valueRangeManager
+                .getFromSolution(listVariableDescriptor.getValueRangeDescriptor());
+        return MathUtils.getPossibleArrangementsScaledApproximateLog(MathUtils.LOG_PRECISION, logBase,
+                Math.toIntExact(valueRange.getDistinctSize()), Math.toIntExact(entityCount));
+    }
+
+    long computeListProblemScaleLogFromReachableValues(long logBase) {
+        var descriptor = listVariableDescriptor;
+        if (descriptor == null) {
+            // No list variable
+            return 0L;
+        }
+        var allowsUnassignedValues = descriptor.allowsUnassignedValues();
+        var reachableValues = valueRangeManager.getReachableValues(descriptor);
         var entityCount = reachableValues.extractAllEntitiesAsSet().size();
         if (entityCount == 0) {
             // No entities

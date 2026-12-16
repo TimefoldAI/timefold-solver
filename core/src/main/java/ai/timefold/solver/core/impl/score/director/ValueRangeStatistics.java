@@ -147,6 +147,9 @@ final class ValueRangeStatistics<Solution_> {
             var entityValueCountRow = entityVariableCountMatrix[entityDescriptor.getOrdinal()];
             for (var i = 0; i < genuineVariableList.size(); i++) {
                 var genuineVariable = genuineVariableList.get(i);
+                if (genuineVariable instanceof ListVariableDescriptor<Solution_>) {
+                    problemScaleTracker.addListEntity();
+                }
                 var valueRangeDescriptor = genuineVariable.getValueRangeDescriptor();
                 // The list variable's problem scale comes from the tracker's list statistics, not from here.
                 var addsProblemScale = genuineVariable instanceof BasicVariableDescriptor<Solution_>
