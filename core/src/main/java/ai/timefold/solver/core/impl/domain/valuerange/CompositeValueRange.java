@@ -14,7 +14,6 @@ import java.util.random.RandomGenerator;
 @NullMarked
 public final class CompositeValueRange<T> extends AbstractValueRange<T> {
 
-    private final List<? extends AbstractValueRange<T>> valueRangeList;
     private final ListValueRange<T> values;
 
     public CompositeValueRange(List<? extends AbstractValueRange<T>> childValueRangeList) {
@@ -42,7 +41,6 @@ public final class CompositeValueRange<T> extends AbstractValueRange<T> {
                 }
             });
         }
-        this.valueRangeList = childValueRangeList;
         this.values = new ListValueRange<>(valueList, valueSet);
     }
 
@@ -83,13 +81,12 @@ public final class CompositeValueRange<T> extends AbstractValueRange<T> {
             return true;
         }
         return o instanceof CompositeValueRange<?> that &&
-                valueRangeList.size() == that.valueRangeList.size() &&
-                valueRangeList.equals(that.valueRangeList);
+                values.equals(that.values);
     }
 
     @Override
     public int hashCode() {
-        return valueRangeList.hashCode();
+        return values.hashCode();
     }
 
 }

@@ -77,6 +77,16 @@ class CompositeValueRangeTest {
     }
 
     @Test
+    void equalityComparesValues() {
+        var valueRange = createValueRange(Arrays.asList(0, 2, 5));
+        var sameValues = createValueRange(Arrays.asList(0, 2, 5), Arrays.asList(2, 5));
+        assertThat(sameValues)
+                .isEqualTo(valueRange)
+                .hasSameHashCodeAs(valueRange);
+        assertThat(createValueRange(Arrays.asList(5, 2, 0))).isNotEqualTo(valueRange);
+    }
+
+    @Test
     void sortKeepsValuesWithEqualSortKeys() {
         Comparator<Integer> absoluteComparator = Comparator.comparingInt(Math::abs);
         var sorter = new SelectionSorterAdapter<>(null,
