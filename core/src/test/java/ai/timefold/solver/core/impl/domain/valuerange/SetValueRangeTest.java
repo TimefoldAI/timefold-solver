@@ -4,9 +4,11 @@ import static ai.timefold.solver.core.testutil.PlannerAssert.assertAllElementsOf
 import static ai.timefold.solver.core.testutil.PlannerAssert.assertElementsOfIterator;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.DayOfWeek;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Random;
 import java.util.TreeSet;
@@ -98,6 +100,16 @@ class SetValueRangeTest {
         var valueRange = new SetValueRange<>(set);
         assertThat(valueRange.contains(-1)).isTrue();
         assertThat(valueRange.sort(sorter).contains(-1)).isFalse();
+    }
+
+    @Test
+    void sortedEnumSetContains() {
+        var sorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<Object, DayOfWeek>(
+                Comparator.naturalOrder(), SelectionSorterOrder.DESCENDING));
+        var sortedValueRange = new SetValueRange<>(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)).sort(sorter);
+        assertAllElementsOfIterator(sortedValueRange.createOriginalIterator(), DayOfWeek.FRIDAY, DayOfWeek.MONDAY);
+        assertThat(sortedValueRange.contains(DayOfWeek.FRIDAY)).isTrue();
+        assertThat(sortedValueRange.contains(DayOfWeek.SUNDAY)).isFalse();
     }
 
     @Test

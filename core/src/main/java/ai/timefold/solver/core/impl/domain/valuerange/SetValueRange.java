@@ -1,6 +1,7 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -55,8 +56,9 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
-        // Only a HashSet surely looks up by equals, as the list range's equality does; other sets get a new lookup set.
-        return ListValueRange.sortedCopy(set, set instanceof HashSet<T> ? set : null, sorter);
+        // Only these sets surely look up by equals, as the list range's equality does; other sets get a new lookup set.
+        var lookupSet = set instanceof HashSet<T> || set instanceof EnumSet<?> ? set : null;
+        return ListValueRange.sortedCopy(set, lookupSet, sorter);
     }
 
     @Override
