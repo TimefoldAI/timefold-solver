@@ -3,7 +3,9 @@ package ai.timefold.solver.service.maps.definition.preview.api;
 import java.util.List;
 
 import ai.timefold.solver.service.maps.definition.api.model.Location;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Schema(name = "Waypoints", description = "The road geometry of one route, from the map service.")
