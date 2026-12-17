@@ -4,10 +4,26 @@ import java.util.List;
 
 import ai.timefold.solver.migration.AbstractRecipe;
 
+import org.openrewrite.ExecutionContext;
+import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
+import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.ChangeType;
+import org.openrewrite.java.JavaParser;
+import org.openrewrite.java.JavaTemplate;
+import org.openrewrite.java.JavaVisitor;
+import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.search.UsesMethod;
+import org.openrewrite.java.tree.J;
 
 public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
+
+    private static final String VALUE_RANGE_PACKAGE = "ai.timefold.solver.core.impl.domain.valuerange.";
+    private static final String COMPOSITE_COUNTABLE_VALUE_RANGE =
+            VALUE_RANGE_PACKAGE + "buildin.composite.CompositeCountableValueRange";
+    private static final String COMPOSITE_VALUE_RANGE = VALUE_RANGE_PACKAGE + "CompositeValueRange";
+    private static final String LIST_VALUE_RANGE = VALUE_RANGE_PACKAGE + "ListValueRange";
+
     @Override
     public String getDisplayName() {
         return "Migrate legacy code to the new class structure";
@@ -64,10 +80,70 @@ public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
                 // Value Range
                 new ChangeType("ai.timefold.solver.core.api.domain.valuerange.CountableValueRange",
                         "ai.timefold.solver.core.api.domain.valuerange.ValueRange", true),
-                new ChangeType("ai.timefold.solver.core.impl.domain.valuerange.buildin.composite.CompositeCountableValueRange",
-                        "ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange", true),
+                // Must come before the composite type changes.
+                new CompositeConstructorToComposeRecipe(),
+                new ChangeType(COMPOSITE_COUNTABLE_VALUE_RANGE, LIST_VALUE_RANGE, true),
+                new ChangeType(COMPOSITE_VALUE_RANGE, LIST_VALUE_RANGE, true),
                 new ChangeType(
                         "ai.timefold.solver.core.impl.domain.valuerange.buildin.composite.NullAllowingCountableValueRange",
                         "ai.timefold.solver.core.impl.domain.valuerange.NullAllowingValueRange", true));
+    }
+
+    /**
+     * Replaces {@code new CompositeCountableValueRange<>(childValueRangeList)}
+     * and {@code new CompositeValueRange<>(childValueRangeList)}
+     * with {@code ListValueRange.compose(childValueRangeList)}.
+     * A type change alone would make a range whose values are the child ranges.
+     * shortcut: explicit constructor type arguments are dropped, upgrade if users report inference errors.
+     */
+    static final class CompositeConstructorToComposeRecipe extends Recipe {
+
+        private static final MethodMatcher COMPOSITE_COUNTABLE_CONSTRUCTOR_MATCHER =
+                new MethodMatcher(COMPOSITE_COUNTABLE_VALUE_RANGE + " <constructor>(java.util.List)");
+        private static final MethodMatcher COMPOSITE_CONSTRUCTOR_MATCHER =
+                new MethodMatcher(COMPOSITE_VALUE_RANGE + " <constructor>(java.util.List)");
+
+        @Override
+        public String getDisplayName() {
+            return "Replace the composite value range constructor with `ListValueRange.compose(...)`";
+        }
+
+        @Override
+        public String getDescription() {
+            return "The composite value range was replaced by `ListValueRange.compose(...)`.";
+        }
+
+        @Override
+        public TreeVisitor<?, ExecutionContext> getVisitor() {
+            return Preconditions.check(
+                    Preconditions.or(new UsesMethod<>(COMPOSITE_COUNTABLE_CONSTRUCTOR_MATCHER),
+                            new UsesMethod<>(COMPOSITE_CONSTRUCTOR_MATCHER)),
+                    new JavaVisitor<>() {
+
+                        @Override
+                        public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
+                            J visited = super.visitNewClass(newClass, ctx);
+                            if (!(visited instanceof J.NewClass nc) || nc.getBody() != null
+                                    || !(COMPOSITE_COUNTABLE_CONSTRUCTOR_MATCHER.matches(nc)
+                                            || COMPOSITE_CONSTRUCTOR_MATCHER.matches(nc))) {
+                                return visited;
+                            }
+                            return JavaTemplate.builder("ListValueRange.compose(#{any(java.util.List)})")
+                                    .imports(LIST_VALUE_RANGE)
+                                    .javaParser(JavaParser.fromJavaVersion()
+                                            .dependsOn(
+                                                    """
+                                                            package ai.timefold.solver.core.impl.domain.valuerange;
+                                                            public class ListValueRange<T> {
+                                                                public static <T> ListValueRange<T> compose(java.util.List<?> childValueRangeList) {
+                                                                    return null;
+                                                                }
+                                                            }
+                                                            """))
+                                    .build()
+                                    .apply(getCursor(), nc.getCoordinates().replace(), nc.getArguments().get(0));
+                        }
+                    });
+        }
     }
 }

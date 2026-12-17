@@ -9,7 +9,7 @@ import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRangeProvider;
 import ai.timefold.solver.core.impl.domain.common.accessor.MemberAccessor;
 import ai.timefold.solver.core.impl.domain.valuerange.AbstractValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import ai.timefold.solver.core.impl.score.director.ValueRangeManager;
 import ai.timefold.solver.core.impl.util.CollectionUtils;
@@ -42,7 +42,7 @@ public final class FromEntityPropertyValueRangeDescriptor<Solution_>
             }
             rangesFromEntities.add((AbstractValueRange<T>) this.<T> processValueRange(rawValueRange, entity));
         }
-        return new CompositeValueRange<>(rangesFromEntities);
+        return ListValueRange.compose(rangesFromEntities);
     }
 
     @Override

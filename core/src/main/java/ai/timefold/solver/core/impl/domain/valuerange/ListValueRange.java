@@ -21,6 +21,38 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
     private final List<T> list;
     private @Nullable Set<T> lookupSet;
 
+    /**
+     * Combines the values of the child value ranges, in their order and without duplicates.
+     * Null values are ignored; a {@link NullAllowingValueRange} wrapper adds them if necessary.
+     */
+    public static <T> ListValueRange<T> compose(List<? extends AbstractValueRange<T>> childValueRangeList) {
+        var maximumSize = 0L;
+        for (var childValueRange : childValueRangeList) {
+            // We choose to select the larger size instead of summing all sizes, as they may not be distinct.
+            // This approach opts for the cost of resizing instead of allocating larger chunks of memory.
+            var size = childValueRange.getSize();
+            if (size > maximumSize) {
+                maximumSize = size;
+            }
+        }
+        // To eliminate duplicates, we immediately expand the child value ranges.
+        var valueList = new ArrayList<T>((int) maximumSize);
+        var valueSet = HashSet.<T> newHashSet((int) maximumSize);
+        for (var childValueRange : childValueRangeList) {
+            // If the child value range includes nulls, we will ignore them.
+            // They will be added later by the wrapper, if necessary.
+            if (childValueRange instanceof NullAllowingValueRange<T> nullAllowingValueRange) {
+                childValueRange = nullAllowingValueRange.getChildValueRange();
+            }
+            childValueRange.createOriginalIterator().forEachRemaining(value -> {
+                if (valueSet.add(value)) {
+                    valueList.add(value);
+                }
+            });
+        }
+        return new ListValueRange<>(valueList, valueSet);
+    }
+
     public ListValueRange(List<T> list) {
         this.list = list;
     }
