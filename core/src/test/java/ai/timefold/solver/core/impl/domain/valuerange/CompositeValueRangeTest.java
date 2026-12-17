@@ -77,6 +77,17 @@ class CompositeValueRangeTest {
     }
 
     @Test
+    void sortKeepsValuesWithEqualSortKeys() {
+        Comparator<Integer> absoluteComparator = Comparator.comparingInt(Math::abs);
+        var sorter = new SelectionSorterAdapter<>(null,
+                new ComparatorSelectionSorter<>(absoluteComparator, SelectionSorterOrder.ASCENDING));
+        var valueRange = createValueRange(Arrays.asList(-1, 1, 0), Arrays.asList(2, -2, 1));
+        var sortedValueRange = valueRange.sort(sorter);
+        assertAllElementsOfIterator(sortedValueRange.createOriginalIterator(), 0, -1, 1, 2, -2);
+        assertThat(sortedValueRange).isNotEqualTo(valueRange);
+    }
+
+    @Test
     void sort() {
         var ascComparatorSorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<>(
                 Comparator.comparingInt(Integer::intValue), SelectionSorterOrder.ASCENDING));

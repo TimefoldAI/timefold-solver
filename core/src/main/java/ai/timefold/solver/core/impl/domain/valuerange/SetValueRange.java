@@ -1,17 +1,18 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
-import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
-import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
+
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
+import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
+
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public final class SetValueRange<T> extends AbstractValueRange<T> {

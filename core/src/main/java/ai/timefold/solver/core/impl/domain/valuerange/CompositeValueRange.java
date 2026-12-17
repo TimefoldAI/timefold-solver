@@ -1,5 +1,7 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.random.RandomGenerator;
@@ -14,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 public final class CompositeValueRange<T> extends AbstractValueRange<T> {
 
     private final List<? extends AbstractValueRange<T>> valueRangeList;
-    private final ValueRangeCache<T> cache;
+    private final ListValueRange<T> values;
 
     public CompositeValueRange(List<? extends AbstractValueRange<T>> childValueRangeList) {
         var maximumSize = 0L;
@@ -26,53 +28,53 @@ public final class CompositeValueRange<T> extends AbstractValueRange<T> {
                 maximumSize = size;
             }
         }
-        // To eliminate duplicates, we immediately expand the child value ranges into a cache.
-        this.cache = ValueRangeCache.of((int) maximumSize);
+        // To eliminate duplicates, we immediately expand the child value ranges.
+        var valueList = new ArrayList<T>((int) maximumSize);
+        var valueSet = HashSet.<T> newHashSet((int) maximumSize);
         for (var childValueRange : childValueRangeList) {
             // If the child value range includes nulls, we will ignore them.
             // They will be added later by the wrapper, if necessary.
             if (childValueRange instanceof NullAllowingValueRange<T> nullAllowingValueRange) {
                 childValueRange = nullAllowingValueRange.getChildValueRange();
             }
-            childValueRange.createOriginalIterator().forEachRemaining(cache::add);
+            childValueRange.createOriginalIterator().forEachRemaining(value -> {
+                if (valueSet.add(value)) {
+                    valueList.add(value);
+                }
+            });
         }
         this.valueRangeList = childValueRangeList;
-    }
-
-    private CompositeValueRange(List<? extends AbstractValueRange<T>> valueRangeList, ValueRangeCache<T> cache) {
-        this.valueRangeList = valueRangeList;
-        this.cache = cache;
+        this.values = new ListValueRange<>(valueList, valueSet);
     }
 
     @Override
     public long getSize() {
-        return cache.getSize();
+        return values.getSize();
     }
 
     @Override
     public T get(long index) {
-        return cache.get((int) index);
+        return values.get(index);
     }
 
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
-        var sortedCache = this.cache.sort(sorter);
-        return new CompositeValueRange<>(valueRangeList, sortedCache);
+        return values.sort(sorter);
     }
 
     @Override
     public boolean contains(@Nullable T value) {
-        return cache.contains(value);
+        return values.contains(value);
     }
 
     @Override
     public Iterator<T> createOriginalIterator() {
-        return cache.iterator();
+        return values.createOriginalIterator();
     }
 
     @Override
     public Iterator<T> createRandomIterator(RandomGenerator workingRandom) {
-        return cache.iterator(workingRandom);
+        return values.createRandomIterator(workingRandom);
     }
 
     @Override

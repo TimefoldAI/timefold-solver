@@ -4,9 +4,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.SortedSet;
-import java.util.TreeSet;
 
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.config.heuristic.selector.common.decorator.SelectionSorterOrder;
@@ -41,13 +38,6 @@ public final class ComparatorSelectionSorter<Solution_, T> implements SelectionS
     @Override
     public void sort(Solution_ solution, List<T> selectionList) {
         selectionList.sort(appliedComparator);
-    }
-
-    @Override
-    public SortedSet<T> sort(Solution_ solution, Set<T> selectionSet) {
-        var treeSet = new TreeSet<>(appliedComparator);
-        treeSet.addAll(selectionSet);
-        return Collections.unmodifiableSortedSet(treeSet);
     }
 
     @Override

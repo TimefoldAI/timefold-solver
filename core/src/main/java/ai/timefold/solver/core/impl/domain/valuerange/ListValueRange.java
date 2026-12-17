@@ -1,5 +1,11 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
+import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -7,13 +13,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.random.RandomGenerator;
-
-import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
-import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
-
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public final class ListValueRange<T> extends AbstractValueRange<T> {
@@ -23,6 +22,14 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
 
     public ListValueRange(List<T> list) {
         this.list = list;
+    }
+
+    /**
+     * @param lookupSet the same values as the list, already built by the caller
+     */
+    ListValueRange(List<T> list, Set<T> lookupSet) {
+        this.list = list;
+        this.lookupSet = lookupSet;
     }
 
     @Override
