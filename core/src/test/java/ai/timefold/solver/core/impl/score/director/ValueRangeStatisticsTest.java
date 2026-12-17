@@ -11,7 +11,7 @@ import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnass
 
 import org.junit.jupiter.api.Test;
 
-class ListValueRangeStatisticsTest {
+class ValueRangeStatisticsTest {
 
     private static final long LOG_BASE = 10L;
 
@@ -49,12 +49,12 @@ class ListValueRangeStatisticsTest {
     private static <Solution_> void assertClosedFormMatchesReachableValues(SolutionDescriptor<Solution_> solutionDescriptor,
             Solution_ solution, int entityCount) {
         var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
-        var closedForm = new ListValueRangeStatistics<>(listVariableDescriptor,
-                ValueRangeManager.of(solutionDescriptor, solution))
-                .computeProblemScaleLogFromSolutionValueRange(LOG_BASE, entityCount);
-        var fromReachableValues = new ListValueRangeStatistics<>(listVariableDescriptor,
-                ValueRangeManager.of(solutionDescriptor, solution))
-                .computeProblemScaleLogFromEntityValueRanges(LOG_BASE);
+        var closedForm = new ValueRangeStatistics<>(ValueRangeManager.of(solutionDescriptor, solution), solutionDescriptor,
+                solution)
+                .computeProblemScaleLogFromSolutionValueRange(listVariableDescriptor, LOG_BASE, entityCount);
+        var fromReachableValues = new ValueRangeStatistics<>(ValueRangeManager.of(solutionDescriptor, solution),
+                solutionDescriptor, solution)
+                .computeProblemScaleLogFromEntityValueRanges(listVariableDescriptor, LOG_BASE);
         assertThat(closedForm)
                 .isPositive()
                 .isEqualTo(fromReachableValues);
