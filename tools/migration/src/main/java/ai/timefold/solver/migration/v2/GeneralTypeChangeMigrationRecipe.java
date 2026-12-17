@@ -14,6 +14,7 @@ import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
+import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 
 public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
@@ -92,9 +93,9 @@ public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
     /**
      * Replaces {@code new CompositeCountableValueRange<>(childValueRangeList)}
      * and {@code new CompositeValueRange<>(childValueRangeList)}
-     * with {@code ListValueRange.compose(childValueRangeList)}.
+     * with {@code ListValueRange.compose(childValueRangeList)},
+     * and their constructor references with {@code ListValueRange::compose}.
      * A type change alone would make a range whose values are the child ranges.
-     * shortcut: explicit constructor type arguments are dropped, upgrade if users report inference errors.
      */
     static final class CompositeConstructorToComposeRecipe extends Recipe {
 
@@ -121,15 +122,23 @@ public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
                     new JavaVisitor<>() {
 
                         @Override
+                        public J visitMemberReference(J.MemberReference memberReference, ExecutionContext ctx) {
+                            J visited = super.visitMemberReference(memberReference, ctx);
+                            if (!(visited instanceof J.MemberReference reference) || !isCompositeConstructor(reference)) {
+                                return visited;
+                            }
+                            // The type changes that follow rename the containing type.
+                            return reference.withReference(reference.getReference().withSimpleName("compose"));
+                        }
+
+                        @Override
                         public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
                             J visited = super.visitNewClass(newClass, ctx);
-                            if (!(visited instanceof J.NewClass nc) || nc.getBody() != null
-                                    || !(COMPOSITE_COUNTABLE_CONSTRUCTOR_MATCHER.matches(nc)
-                                            || COMPOSITE_CONSTRUCTOR_MATCHER.matches(nc))) {
+                            if (!(visited instanceof J.NewClass nc) || nc.getBody() != null || !isCompositeConstructor(nc)) {
                                 return visited;
                             }
                             maybeAddImport(LIST_VALUE_RANGE);
-                            return JavaTemplate.builder("ListValueRange.compose(#{any(java.util.List)})")
+                            J.MethodInvocation compose = JavaTemplate.builder("ListValueRange.compose(#{any(java.util.List)})")
                                     .imports(LIST_VALUE_RANGE)
                                     .javaParser(JavaParser.fromJavaVersion()
                                             .dependsOn(
@@ -143,8 +152,20 @@ public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
                                                             """))
                                     .build()
                                     .apply(getCursor(), nc.getCoordinates().replace(), nc.getArguments().get(0));
+                            // Keep explicit type arguments, which the diamond would infer; the diamond holds one J.Empty.
+                            if (nc.getClazz() instanceof J.ParameterizedType type && type.getTypeParameters() != null
+                                    && !(type.getTypeParameters().size() == 1
+                                            && type.getTypeParameters().getFirst() instanceof J.Empty)) {
+                                return compose.getPadding().withTypeParameters(type.getPadding().getTypeParameters());
+                            }
+                            return compose;
                         }
                     });
+        }
+
+        private static boolean isCompositeConstructor(Expression expression) {
+            return COMPOSITE_COUNTABLE_CONSTRUCTOR_MATCHER.matches(expression)
+                    || COMPOSITE_CONSTRUCTOR_MATCHER.matches(expression);
         }
     }
 }

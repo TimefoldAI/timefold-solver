@@ -40,7 +40,7 @@ class GeneralTypeChangeMigrationRecipeTest extends AbstractRecipeTest {
                                 "package ai.timefold.solver.core.api.domain.valuerange; public class ValueRange {}",
                                 "package ai.timefold.solver.core.impl.domain.valuerange.buildin.composite; public class CompositeCountableValueRange<T> { public CompositeCountableValueRange(java.util.List<?> childValueRangeList) {} }",
                                 "package ai.timefold.solver.core.impl.domain.valuerange.buildin.composite; public class NullAllowingCountableValueRange {}",
-                                "package ai.timefold.solver.core.impl.domain.valuerange; public class CompositeValueRange<T> { public CompositeValueRange(java.util.List<?> childValueRangeList) {} }",
+                                "package ai.timefold.solver.core.impl.domain.valuerange; public class CompositeValueRange<T> { public CompositeValueRange(java.util.List<?> childValueRangeList) {} public T get(long index) { return null; } }",
                                 "package ai.timefold.solver.core.impl.heuristic.move; public interface Move {}",
                                 "package ai.timefold.solver.core.impl.heuristic.move; public interface AbstractMove {}",
                                 "package ai.timefold.solver.core.impl.heuristic.move; public interface NoChangeMove {}",
@@ -284,6 +284,85 @@ class GeneralTypeChangeMigrationRecipeTest extends AbstractRecipeTest {
                         public class Test {
                                 Object compose(List<?> childValueRangeList) {
                                     return ListValueRange.compose(childValueRangeList);
+                                }
+                        }"""));
+    }
+
+    @Test
+    void migrateCompositeCountableValueRangeConstructorReference() {
+        rewriteRun(java(
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.buildin.composite.CompositeCountableValueRange;
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                                Function<List<?>, CompositeCountableValueRange<String>> factory = CompositeCountableValueRange::new;
+                        }""",
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                                Function<List<?>, ListValueRange<String>> factory = ListValueRange::compose;
+                        }"""));
+    }
+
+    @Test
+    void migrateCompositeValueRangeConstructorReference() {
+        rewriteRun(java(
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange;
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                                Function<List<?>, CompositeValueRange<String>> factory = CompositeValueRange::new;
+                        }""",
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                                Function<List<?>, ListValueRange<String>> factory = ListValueRange::compose;
+                        }"""));
+    }
+
+    @Test
+    void migrateCompositeValueRangeWithTypeArguments() {
+        rewriteRun(java(
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange;
+                        import java.util.List;
+
+                        public class Test {
+                                String first(List<?> childValueRangeList) {
+                                    var valueRange = new CompositeValueRange<String>(childValueRangeList);
+                                    return valueRange.get(0);
+                                }
+                        }""",
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
+                        import java.util.List;
+
+                        public class Test {
+                                String first(List<?> childValueRangeList) {
+                                    var valueRange = ListValueRange.<String>compose(childValueRangeList);
+                                    return valueRange.get(0);
                                 }
                         }"""));
     }
