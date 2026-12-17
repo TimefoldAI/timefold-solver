@@ -54,7 +54,7 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
-        return ListValueRange.sortedCopy(set, sorter);
+        return ListValueRange.sortedCopy(set, set, sorter);
     }
 
     @Override

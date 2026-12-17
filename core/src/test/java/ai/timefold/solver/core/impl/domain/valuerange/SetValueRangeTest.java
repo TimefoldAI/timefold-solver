@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Random;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import ai.timefold.solver.core.config.heuristic.selector.common.decorator.SelectionSorterOrder;
@@ -85,6 +86,18 @@ class SetValueRangeTest {
                 -2);
         assertAllElementsOfIterator(createRange(-1, 1, 0, 2, -2).sort(comparatorFactorySorter).createOriginalIterator(), 0, -1,
                 1, 2, -2);
+    }
+
+    @Test
+    void sortReusesTheSetForContains() {
+        // This set finds -1 when it holds 1, which a newly built lookup set would not.
+        var set = new TreeSet<Integer>(Comparator.comparingInt(Math::abs));
+        set.addAll(Arrays.asList(1, 2));
+        var sorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<>(
+                Comparator.comparingInt(Integer::intValue), SelectionSorterOrder.DESCENDING));
+        var valueRange = new SetValueRange<>(set);
+        assertThat(valueRange.contains(-1)).isTrue();
+        assertThat(valueRange.sort(sorter).contains(-1)).isTrue();
     }
 
     @Test

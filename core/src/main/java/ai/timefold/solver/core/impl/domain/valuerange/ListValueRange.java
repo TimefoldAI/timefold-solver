@@ -1,11 +1,5 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
-import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
-import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -13,6 +7,13 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.random.RandomGenerator;
+
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
+import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
+
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public final class ListValueRange<T> extends AbstractValueRange<T> {
@@ -25,9 +26,9 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
     }
 
     /**
-     * @param lookupSet the same values as the list, already built by the caller
+     * @param lookupSet the same values as the list, already built by the caller; null to build it when needed
      */
-    ListValueRange(List<T> list, Set<T> lookupSet) {
+    ListValueRange(List<T> list, @Nullable Set<T> lookupSet) {
         this.list = list;
         this.lookupSet = lookupSet;
     }
@@ -55,17 +56,20 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
-        return sortedCopy(list, sorter);
+        return sortedCopy(list, lookupSet, sorter);
     }
 
     /**
      * Sorts a copy, so the source collection stays unchanged even if it is immutable.
      * A stable list sort keeps values with equal sort keys, which a comparator-based sorted set would drop.
+     *
+     * @param lookupSet the same values, reused for {@link #contains(Object)}; null to build it when needed
      */
-    static <T> ListValueRange<T> sortedCopy(Collection<T> values, ValueRangeSorter<T> sorter) {
+    static <T> ListValueRange<T> sortedCopy(Collection<T> values, @Nullable Set<T> lookupSet,
+            ValueRangeSorter<T> sorter) {
         var sortedList = new ArrayList<>(values);
         sorter.sort(sortedList);
-        return new ListValueRange<>(sortedList);
+        return new ListValueRange<>(sortedList, lookupSet);
     }
 
     @Override

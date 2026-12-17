@@ -1,16 +1,15 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.random.RandomGenerator;
-
-import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
-
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public final class CompositeValueRange<T> extends AbstractValueRange<T> {
@@ -20,7 +19,7 @@ public final class CompositeValueRange<T> extends AbstractValueRange<T> {
 
     public CompositeValueRange(List<? extends AbstractValueRange<T>> childValueRangeList) {
         var maximumSize = 0L;
-        for (AbstractValueRange<T> childValueRange : childValueRangeList) {
+        for (var childValueRange : childValueRangeList) {
             // We choose to select the larger size instead of summing all sizes, as they may not be distinct.
             // This approach opts for the cost of resizing instead of allocating larger chunks of memory.
             var size = childValueRange.getSize();
@@ -84,15 +83,13 @@ public final class CompositeValueRange<T> extends AbstractValueRange<T> {
             return true;
         }
         return o instanceof CompositeValueRange<?> that &&
+                valueRangeList.size() == that.valueRangeList.size() &&
                 valueRangeList.equals(that.valueRangeList);
     }
 
     @Override
     public int hashCode() {
-        // We do not use Objects.hash(...) because it creates an array each time.
-        // We do not use Objects.hashCode() due to https://bugs.openjdk.org/browse/JDK-8015417.
-        var hash = 1;
-        return 31 * hash + valueRangeList.hashCode();
+        return valueRangeList.hashCode();
     }
 
 }
