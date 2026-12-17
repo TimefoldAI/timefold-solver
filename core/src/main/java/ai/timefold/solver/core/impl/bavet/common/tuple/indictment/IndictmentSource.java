@@ -67,15 +67,13 @@ public sealed interface IndictmentSource {
     }
 
     /**
-     * Get the corroborators set for a given node id.
-     * 
+     * Get the corroborators set for a given node id, creating it if it does not exist yet.
+     *
      * @param nodeId The node id to get the support set of
      * @return A set to be used as the support of a given node id
      * @see #corroborators()
      */
-    default Set<IndictmentSource> getCorroboratorsForNodeId(long nodeId) {
-        return corroborators().computeIfAbsent(nodeId, ignored -> new LinkedHashSet<>());
-    }
+    Set<IndictmentSource> getOrCreateCorroboratorsForNodeId(long nodeId);
 
     static boolean checkIfAlreadyVisitedAndVisitSupport(IndictmentSource self, Set<IndictmentSource> visited,
             long @Nullable [] involvedNodeIds, Consumer<Object> sourceConsumer) {
@@ -106,7 +104,7 @@ public sealed interface IndictmentSource {
      * @return a new indictment source indicting only the given object
      */
     static IndictmentSource of(Object source) {
-        return new RootIndictmentSource(source, new LinkedHashMap<>());
+        return new RootIndictmentSource(source);
     }
 
     /**
@@ -118,7 +116,7 @@ public sealed interface IndictmentSource {
         if (left.getIndictmentSource() == DISABLED) {
             return DISABLED;
         }
-        return new JoinedIndictmentSource(left.getIndictmentSource(), right.getIndictmentSource(), new LinkedHashMap<>());
+        return new JoinedIndictmentSource(left.getIndictmentSource(), right.getIndictmentSource());
     }
 
     /**
@@ -128,7 +126,7 @@ public sealed interface IndictmentSource {
         if (outTuple.getIndictmentSource() != DISABLED) {
             return (AggregateIndictmentSource) outTuple.getIndictmentSource();
         }
-        var out = new AggregateIndictmentSource(new ArrayList<>(), new LinkedHashMap<>());
+        var out = new AggregateIndictmentSource(new ArrayList<>());
         outTuple.setIndictmentSource(out);
         return out;
     }
@@ -152,7 +150,7 @@ public sealed interface IndictmentSource {
         } else {
             var collection = new ArrayList<IndictmentSource>();
             collection.add(elementTuple.getIndictmentSource());
-            return new AggregateIndictmentSource(collection, new LinkedHashMap<>());
+            return new AggregateIndictmentSource(collection);
         }
     }
 
@@ -175,7 +173,7 @@ public sealed interface IndictmentSource {
         } else {
             var collection = new ArrayList<IndictmentSource>();
             collection.add(elementTuple.getIndictmentSource());
-            return new AggregateIndictmentSource(collection, new LinkedHashMap<>());
+            return new AggregateIndictmentSource(collection);
         }
     }
 
@@ -190,7 +188,7 @@ public sealed interface IndictmentSource {
         if (carry.getIndictmentSource() == DISABLED) {
             return;
         }
-        carry.getIndictmentSource().getCorroboratorsForNodeId(nodeId).add(corroborator.getIndictmentSource());
+        carry.getIndictmentSource().getOrCreateCorroboratorsForNodeId(nodeId).add(corroborator.getIndictmentSource());
     }
 
     /**
@@ -203,7 +201,10 @@ public sealed interface IndictmentSource {
         if (carry.getIndictmentSource() == DISABLED) {
             return;
         }
-        carry.getIndictmentSource().getCorroboratorsForNodeId(nodeId).clear();
+        var corroborators = carry.getIndictmentSource().corroborators().get(nodeId);
+        if (corroborators != null) {
+            corroborators.clear();
+        }
     }
 
     /**
@@ -217,7 +218,10 @@ public sealed interface IndictmentSource {
         if (carry.getIndictmentSource() == DISABLED) {
             return;
         }
-        carry.getIndictmentSource().getCorroboratorsForNodeId(nodeId).remove(corroborator.getIndictmentSource());
+        var corroborators = carry.getIndictmentSource().corroborators().get(nodeId);
+        if (corroborators != null) {
+            corroborators.remove(corroborator.getIndictmentSource());
+        }
     }
 
     record DisabledIndictmentSource() implements IndictmentSource {
@@ -231,9 +235,44 @@ public sealed interface IndictmentSource {
         public Map<Long, Set<IndictmentSource>> corroborators() {
             throw new UnsupportedOperationException("Impossible state: indictments are disabled.");
         }
+
+        @Override
+        public Set<IndictmentSource> getOrCreateCorroboratorsForNodeId(long nodeId) {
+            throw new UnsupportedOperationException("Impossible state: indictments are disabled.");
+        }
     }
 
-    record RootIndictmentSource(Object source, Map<Long, Set<IndictmentSource>> corroborators) implements IndictmentSource {
+    /**
+     * Equality is identity.
+     * The corroborators map is created on first use, as most sources never get a corroborator.
+     */
+    abstract sealed class AbstractIndictmentSource implements IndictmentSource
+            permits RootIndictmentSource, JoinedIndictmentSource, AggregateIndictmentSource {
+
+        private @Nullable Map<Long, Set<IndictmentSource>> corroborators = null;
+
+        @Override
+        public final Map<Long, Set<IndictmentSource>> corroborators() {
+            return corroborators == null ? Collections.emptyMap() : corroborators;
+        }
+
+        @Override
+        public final Set<IndictmentSource> getOrCreateCorroboratorsForNodeId(long nodeId) {
+            if (corroborators == null) {
+                corroborators = new LinkedHashMap<>();
+            }
+            return corroborators.computeIfAbsent(nodeId, ignored -> new LinkedHashSet<>());
+        }
+    }
+
+    final class RootIndictmentSource extends AbstractIndictmentSource {
+
+        private final Object source;
+
+        RootIndictmentSource(Object source) {
+            this.source = source;
+        }
+
         @Override
         public void visitSources(Set<IndictmentSource> visited, long @Nullable [] involvedNodeIds,
                 Consumer<Object> sourceConsumer) {
@@ -242,20 +281,18 @@ public sealed interface IndictmentSource {
             }
             sourceConsumer.accept(source);
         }
-
-        @Override
-        public boolean equals(Object o) {
-            return this == o;
-        }
-
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(this);
-        }
     }
 
-    record JoinedIndictmentSource(IndictmentSource left, IndictmentSource right,
-            Map<Long, Set<IndictmentSource>> corroborators) implements IndictmentSource {
+    final class JoinedIndictmentSource extends AbstractIndictmentSource {
+
+        private final IndictmentSource left;
+        private final IndictmentSource right;
+
+        JoinedIndictmentSource(IndictmentSource left, IndictmentSource right) {
+            this.left = left;
+            this.right = right;
+        }
+
         @Override
         public void visitSources(Set<IndictmentSource> visited, long @Nullable [] involvedNodeIds,
                 Consumer<Object> sourceConsumer) {
@@ -265,20 +302,20 @@ public sealed interface IndictmentSource {
             left.visitSources(visited, involvedNodeIds, sourceConsumer);
             right.visitSources(visited, involvedNodeIds, sourceConsumer);
         }
-
-        @Override
-        public boolean equals(Object o) {
-            return this == o;
-        }
-
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(this);
-        }
     }
 
-    record AggregateIndictmentSource(List<IndictmentSource> sourceList,
-            Map<Long, Set<IndictmentSource>> corroborators) implements IndictmentSource {
+    final class AggregateIndictmentSource extends AbstractIndictmentSource {
+
+        private final List<IndictmentSource> sourceList;
+
+        AggregateIndictmentSource(List<IndictmentSource> sourceList) {
+            this.sourceList = sourceList;
+        }
+
+        public List<IndictmentSource> sourceList() {
+            return sourceList;
+        }
+
         @Override
         public void visitSources(Set<IndictmentSource> visited, long @Nullable [] involvedNodeIds,
                 Consumer<Object> sourceConsumer) {
@@ -288,21 +325,6 @@ public sealed interface IndictmentSource {
             for (var source : sourceList) {
                 source.visitSources(visited, involvedNodeIds, sourceConsumer);
             }
-        }
-
-        @Override
-        public Set<IndictmentSource> getCorroboratorsForNodeId(long nodeId) {
-            return corroborators.computeIfAbsent(nodeId, ignored -> new LinkedHashSet<>());
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            return this == o;
-        }
-
-        @Override
-        public int hashCode() {
-            return System.identityHashCode(this);
         }
     }
 }
