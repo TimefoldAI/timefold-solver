@@ -90,19 +90,11 @@ public abstract class AbstractIndexerFactory<Right_> {
     private final int equalPrefixLength;
 
     /**
-     * @return the factory of the edition in use, chosen once per JVM
+     * @return the factory of the edition in use
      */
-    @SuppressWarnings("unchecked")
     public static <Right_> AbstractIndexerFactory<Right_> of(AbstractJoiner<Right_> joiner) {
-        return (AbstractIndexerFactory<Right_>) FactoryCreatorHolder.FACTORY_CREATOR.apply(joiner);
-    }
-
-    private static final class FactoryCreatorHolder {
-
-        private static final Function<AbstractJoiner<?>, AbstractIndexerFactory<?>> FACTORY_CREATOR =
-                TimefoldSolverEnterpriseService.loadOrDefault(service -> service::buildIndexerFactory,
-                        () -> DefaultIndexerFactory::new);
-
+        return TimefoldSolverEnterpriseService.loadOrDefault(service -> service.buildIndexerFactory(joiner),
+                () -> new DefaultIndexerFactory<>(joiner));
     }
 
     protected AbstractIndexerFactory(AbstractJoiner<Right_> joiner) {
