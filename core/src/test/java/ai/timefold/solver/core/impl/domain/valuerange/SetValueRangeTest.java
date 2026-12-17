@@ -75,6 +75,19 @@ class SetValueRangeTest {
     }
 
     @Test
+    void sortKeepsValuesWithEqualSortKeys() {
+        Comparator<Integer> absoluteComparator = Comparator.comparingInt(Math::abs);
+        var comparatorSorter = new SelectionSorterAdapter<>(null,
+                new ComparatorSelectionSorter<>(absoluteComparator, SelectionSorterOrder.ASCENDING));
+        var comparatorFactorySorter = new SelectionSorterAdapter<>(null,
+                new ComparatorFactorySelectionSorter<>(solution -> absoluteComparator, SelectionSorterOrder.ASCENDING));
+        assertAllElementsOfIterator(createRange(-1, 1, 0, 2, -2).sort(comparatorSorter).createOriginalIterator(), 0, -1, 1, 2,
+                -2);
+        assertAllElementsOfIterator(createRange(-1, 1, 0, 2, -2).sort(comparatorFactorySorter).createOriginalIterator(), 0, -1,
+                1, 2, -2);
+    }
+
+    @Test
     void sort() {
         var ascComparatorSorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<>(
                 Comparator.comparingInt(Integer::intValue), SelectionSorterOrder.ASCENDING));

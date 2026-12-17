@@ -1,15 +1,17 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
+import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
+import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.CachedListRandomIterator;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
-
-import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.sort.ValueRangeSorter;
-
-import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public final class SetValueRange<T> extends AbstractValueRange<T> {
@@ -18,7 +20,7 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
     private static final String VALUE_DELIMITER = ", ";
 
     private final Set<T> set;
-    private @Nullable ValueRangeCache<T> cache;
+    private @Nullable List<T> indexedList;
 
     public SetValueRange(Set<T> set) {
         this.set = set;
@@ -31,14 +33,17 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public T get(long index) {
-        return getCache().get((int) index);
+        if (index > Integer.MAX_VALUE) {
+            throw new IndexOutOfBoundsException("The index (" + index + ") must fit in an int.");
+        }
+        return getIndexedList().get((int) index);
     }
 
-    private ValueRangeCache<T> getCache() {
-        if (cache == null) {
-            cache = ValueRangeCache.of(set);
+    private List<T> getIndexedList() {
+        if (indexedList == null) {
+            indexedList = new ArrayList<>(set);
         }
-        return cache;
+        return indexedList;
     }
 
     @Override
@@ -48,8 +53,7 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
-        var sortedSet = sorter.sort(set);
-        return new SetValueRange<>(sortedSet);
+        return ListValueRange.sortedCopy(set, sorter);
     }
 
     @Override
@@ -59,7 +63,7 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public Iterator<T> createRandomIterator(RandomGenerator workingRandom) {
-        return getCache().iterator(workingRandom);
+        return new CachedListRandomIterator<>(getIndexedList(), workingRandom);
     }
 
     @Override
@@ -69,15 +73,13 @@ public final class SetValueRange<T> extends AbstractValueRange<T> {
             return true;
         }
         return o instanceof SetValueRange<?> that &&
+                set.size() == that.set.size() && // Do this before comparing full sets.
                 set.equals(that.set);
     }
 
     @Override
     public int hashCode() {
-        // We do not use Objects.hash(...) because it creates an array each time.
-        // We do not use Objects.hashCode() due to https://bugs.openjdk.org/browse/JDK-8015417.
-        var hash = 1;
-        return 31 * hash + set.hashCode();
+        return set.hashCode();
     }
 
     @Override

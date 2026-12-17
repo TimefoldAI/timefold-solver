@@ -1,6 +1,7 @@
 package ai.timefold.solver.core.impl.domain.valuerange;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -47,10 +48,17 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
-        // The list may be immutable and need to be copied
-        var sortableList = new ArrayList<>(list);
-        sorter.sort(sortableList);
-        return new ListValueRange<>(sortableList);
+        return sortedCopy(list, sorter);
+    }
+
+    /**
+     * Sorts a copy, so the source collection stays unchanged even if it is immutable.
+     * A stable list sort keeps values with equal sort keys, which a comparator-based sorted set would drop.
+     */
+    static <T> ListValueRange<T> sortedCopy(Collection<T> values, ValueRangeSorter<T> sorter) {
+        var sortedList = new ArrayList<>(values);
+        sorter.sort(sortedList);
+        return new ListValueRange<>(sortedList);
     }
 
     @Override
@@ -70,15 +78,13 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
             return true;
         }
         return o instanceof ListValueRange<?> that &&
+                list.size() == that.list.size() && // Do this before comparing full lists.
                 list.equals(that.list);
     }
 
     @Override
     public int hashCode() {
-        // We do not use Objects.hash(...) because it creates an array each time.
-        // We do not use Objects.hashCode() due to https://bugs.openjdk.org/browse/JDK-8015417.
-        var hash = 1;
-        return 31 * hash + list.hashCode();
+        return list.hashCode();
     }
 
     @Override
