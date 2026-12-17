@@ -19,9 +19,9 @@ public class ListValueRangeStatistics<Solution_> {
     }
 
     /**
-     * @param listEntityCount the number of entities with the list variable, immovable entities included
+     * @param entityCount the number of entities with the list variable, immovable entities included
      */
-    public long computeListProblemScaleLog(long logBase, long listEntityCount) {
+    public long computeListProblemScaleLog(long logBase, long entityCount) {
         if (listVariableDescriptor == null) {
             // No list variable
             return 0L;
@@ -29,15 +29,16 @@ public class ListValueRangeStatistics<Solution_> {
         if (!listVariableDescriptor.canExtractValueRangeFromSolution()) {
             return computeListProblemScaleLogFromReachableValues(logBase);
         }
-        if (listEntityCount == 0) {
+        if (entityCount == 0) {
             // No entities
             return 0L;
         }
         // Every value can reach every entity, so each value's share of reachable entities is 1 and adds nothing.
-        var entityCount = listVariableDescriptor.allowsUnassignedValues() ? listEntityCount + 1 : listEntityCount;
+        // Unassigned values are treated as if they are assigned to a virtual entity.
+        var arrangedEntityCount = listVariableDescriptor.allowsUnassignedValues() ? entityCount + 1 : entityCount;
         var valueCount = valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor());
         return MathUtils.getPossibleArrangementsScaledApproximateLog(MathUtils.LOG_PRECISION, logBase,
-                Math.toIntExact(valueCount), Math.toIntExact(entityCount));
+                Math.toIntExact(valueCount), Math.toIntExact(arrangedEntityCount));
     }
 
     long computeListProblemScaleLogFromReachableValues(long logBase) {

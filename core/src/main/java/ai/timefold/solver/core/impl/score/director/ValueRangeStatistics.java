@@ -147,9 +147,6 @@ final class ValueRangeStatistics<Solution_> {
             var entityValueCountRow = entityVariableCountMatrix[entityDescriptor.getOrdinal()];
             for (var i = 0; i < genuineVariableList.size(); i++) {
                 var genuineVariable = genuineVariableList.get(i);
-                if (genuineVariable instanceof ListVariableDescriptor<Solution_>) {
-                    problemScaleTracker.addListEntity();
-                }
                 var valueRangeDescriptor = genuineVariable.getValueRangeDescriptor();
                 // The list variable's problem scale comes from the tracker's list statistics, not from here.
                 var addsProblemScale = genuineVariable instanceof BasicVariableDescriptor<Solution_>
@@ -178,7 +175,10 @@ final class ValueRangeStatistics<Solution_> {
         this.solutionValueCountArray = valueCountArray;
         this.entityValueCountMatrix = entityVariableCountMatrix;
         this.cachedApproximateValueCount = approximateValueCount.longValue();
-        var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog();
+        // A list variable entity class cannot be extended by another entity class, so one descriptor counts them all.
+        var listVariableEntityCount = listVariableDescriptor == null ? 0L
+                : entityCountArray[listVariableDescriptor.getEntityDescriptor().getOrdinal()];
+        var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog(listVariableEntityCount);
         var scale = (problemScaleLogAsLong / (double) MathUtils.LOG_PRECISION) / MathUtils.getLogInBase(logBase, 10d);
         if (Double.isNaN(scale) || Double.isInfinite(scale)) {
             cachedProblemScale = 0.0;
