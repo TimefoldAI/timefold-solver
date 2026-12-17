@@ -25,7 +25,12 @@ public final class EmptyInstances {
      */
     @SuppressWarnings("unchecked")
     public static <T> T of(Class<T> type) throws ReflectiveOperationException {
-        if (type.isRecord()) {
+        try {
+            return type.getDeclaredConstructor().newInstance();
+        } catch (NoSuchMethodException e) {
+            if (!type.isRecord()) {
+                throw e;
+            }
             RecordComponent[] components = type.getRecordComponents();
             Class<?>[] paramTypes = Arrays.stream(components)
                     .map(RecordComponent::getType)
@@ -35,7 +40,6 @@ public final class EmptyInstances {
                     .toArray();
             return type.getDeclaredConstructor(paramTypes).newInstance(args);
         }
-        return type.getDeclaredConstructor().newInstance();
     }
 
     static Object defaultValueFor(Class<?> type) {
