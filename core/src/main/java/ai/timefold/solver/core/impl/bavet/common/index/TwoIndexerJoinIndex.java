@@ -34,8 +34,9 @@ public final class TwoIndexerJoinIndex<L, R> implements JoinIndex<L, R> {
     @Override
     public ListEntry<L> updateLeft(Tuple leftOwner, Object oldLeftCompositeKey, Object newLeftCompositeKey,
             ListEntry<L> entry) {
+        var element = entry.element(); // A removed entry may no longer expose its element.
         indexerLeft.remove(oldLeftCompositeKey, entry);
-        return indexerLeft.put(newLeftCompositeKey, entry.element());
+        return indexerLeft.put(newLeftCompositeKey, element);
     }
 
     @Override
@@ -56,8 +57,9 @@ public final class TwoIndexerJoinIndex<L, R> implements JoinIndex<L, R> {
     @Override
     public ListEntry<R> updateRight(Tuple rightOwner, Object oldRightCompositeKey, Object newRightCompositeKey,
             ListEntry<R> entry) {
+        var element = entry.element();
         indexerRight.remove(oldRightCompositeKey, entry);
-        return indexerRight.put(newRightCompositeKey, entry.element());
+        return indexerRight.put(newRightCompositeKey, element);
     }
 
     @Override
