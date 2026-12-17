@@ -128,6 +128,7 @@ public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
                                             || COMPOSITE_CONSTRUCTOR_MATCHER.matches(nc))) {
                                 return visited;
                             }
+                            maybeAddImport(LIST_VALUE_RANGE);
                             return JavaTemplate.builder("ListValueRange.compose(#{any(java.util.List)})")
                                     .imports(LIST_VALUE_RANGE)
                                     .javaParser(JavaParser.fromJavaVersion()

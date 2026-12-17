@@ -261,4 +261,31 @@ class GeneralTypeChangeMigrationRecipeTest extends AbstractRecipeTest {
                         }"""));
     }
 
+    @Test
+    void migrateFullyQualifiedCompositeValueRange() {
+        rewriteRun(java(
+                """
+                        package timefold;
+
+                        import java.util.List;
+
+                        public class Test {
+                                Object compose(List<?> childValueRangeList) {
+                                    return new ai.timefold.solver.core.impl.domain.valuerange.buildin.composite.CompositeCountableValueRange<>(
+                                            childValueRangeList);
+                                }
+                        }""",
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
+                        import java.util.List;
+
+                        public class Test {
+                                Object compose(List<?> childValueRangeList) {
+                                    return ListValueRange.compose(childValueRangeList);
+                                }
+                        }"""));
+    }
+
 }
