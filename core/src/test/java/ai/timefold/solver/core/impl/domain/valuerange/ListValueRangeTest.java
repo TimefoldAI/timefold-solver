@@ -29,13 +29,6 @@ class ListValueRangeTest {
     }
 
     @Test
-    void getDistinctSize() {
-        assertThat(new ListValueRange<>(Arrays.asList(0, 2, 5, 10)).getDistinctSize()).isEqualTo(4L);
-        assertThat(new ListValueRange<>(Arrays.asList(0, 2, 2, 5, 0)).getDistinctSize()).isEqualTo(3L);
-        assertThat(new ListValueRange<>(Collections.emptyList()).getDistinctSize()).isZero();
-    }
-
-    @Test
     void get() {
         assertThat(new ListValueRange<>(Arrays.asList(0, 2, 5, 10)).get(2L).intValue()).isEqualTo(5);
         assertThat(new ListValueRange<>(Arrays.asList(100, -120)).get(1L).intValue()).isEqualTo(-120);

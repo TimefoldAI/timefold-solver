@@ -39,19 +39,10 @@ public final class ListValueRange<T> extends AbstractValueRange<T> {
 
     @Override
     public boolean contains(@Nullable T value) {
-        return getLookupSet().contains(value);
-    }
-
-    @Override
-    public long getDistinctSize() {
-        return getLookupSet().size();
-    }
-
-    private Set<T> getLookupSet() {
         if (lookupSet == null) {
             lookupSet = new HashSet<>(list);
         }
-        return lookupSet;
+        return lookupSet.contains(value);
     }
 
     @Override

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.testdomain.list.TestdataListSolution;
+import ai.timefold.solver.core.testdomain.list.composite.TestdataListCompositeSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 
 import org.junit.jupiter.api.Test;
@@ -29,12 +30,19 @@ class ListValueRangeStatisticsTest {
     }
 
     @Test
-    void solutionValueRangeWithRepeatedValue() {
-        var solution = TestdataListSolution.generateUninitializedSolution(7, 3);
-        var valueList = new ArrayList<>(solution.getValueList());
-        valueList.add(valueList.get(2));
-        solution.setValueList(valueList);
-        assertClosedFormMatchesReachableValues(TestdataListSolution.buildSolutionDescriptor(), solution,
+    void compositeSolutionValueRange() {
+        var solution = TestdataListCompositeSolution.generateSolution(4, 3);
+        assertClosedFormMatchesReachableValues(TestdataListCompositeSolution.buildSolutionDescriptor(), solution,
+                solution.getEntityList().size());
+    }
+
+    @Test
+    void compositeSolutionValueRangeWithSharedValues() {
+        var solution = TestdataListCompositeSolution.generateSolution(4, 3);
+        var secondValueList = new ArrayList<>(solution.getSecondValueList());
+        secondValueList.addAll(solution.getFirstValueList().subList(0, 2));
+        solution.setSecondValueList(secondValueList);
+        assertClosedFormMatchesReachableValues(TestdataListCompositeSolution.buildSolutionDescriptor(), solution,
                 solution.getEntityList().size());
     }
 

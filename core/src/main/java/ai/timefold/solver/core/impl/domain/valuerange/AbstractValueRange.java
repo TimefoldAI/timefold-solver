@@ -23,14 +23,6 @@ public abstract sealed class AbstractValueRange<T> implements ValueRange<T>, Sor
         return getSize() == 0L;
     }
 
-    /**
-     * @return the number of values that are not {@link Object#equals(Object) equal};
-     *         the same as {@link #getSize()} unless the value range can hold duplicates
-     */
-    public long getDistinctSize() {
-        return getSize();
-    }
-
     @Override
     public ValueRange<T> sort(ValueRangeSorter<T> sorter) {
         // The sorting operation is not supported by default

@@ -1,6 +1,5 @@
 package ai.timefold.solver.core.impl.score.director;
 
-import ai.timefold.solver.core.impl.domain.valuerange.AbstractValueRange;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.util.MathUtils;
 
@@ -36,10 +35,9 @@ public class ListValueRangeStatistics<Solution_> {
         }
         // Every value can reach every entity, so each value's share of reachable entities is 1 and adds nothing.
         var entityCount = listVariableDescriptor.allowsUnassignedValues() ? listEntityCount + 1 : listEntityCount;
-        var valueRange = (AbstractValueRange<?>) valueRangeManager
-                .getFromSolution(listVariableDescriptor.getValueRangeDescriptor());
+        var valueCount = valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor());
         return MathUtils.getPossibleArrangementsScaledApproximateLog(MathUtils.LOG_PRECISION, logBase,
-                Math.toIntExact(valueRange.getDistinctSize()), Math.toIntExact(entityCount));
+                Math.toIntExact(valueCount), Math.toIntExact(entityCount));
     }
 
     long computeListProblemScaleLogFromReachableValues(long logBase) {
