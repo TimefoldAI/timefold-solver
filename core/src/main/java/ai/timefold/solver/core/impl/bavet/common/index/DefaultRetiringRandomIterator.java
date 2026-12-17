@@ -131,7 +131,7 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
 
     @Override
     public T next() {
-        if (!hasNext()) {
+        if (nextSlot == -1 && !hasNext()) {
             throw new NoSuchElementException();
         }
         slotToOptionallyRetire = nextSlot;

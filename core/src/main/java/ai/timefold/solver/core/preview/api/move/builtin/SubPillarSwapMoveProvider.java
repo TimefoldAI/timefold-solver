@@ -199,7 +199,7 @@ public final class SubPillarSwapMoveProvider<Solution_, Entity_>
 
         @Override
         public Move<Solution_> next() {
-            if (!hasNext()) {
+            if (nextMove == null && !hasNext()) {
                 throw new NoSuchElementException();
             }
             var move = Objects.requireNonNull(nextMove);
