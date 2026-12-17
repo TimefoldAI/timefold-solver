@@ -367,4 +367,29 @@ class GeneralTypeChangeMigrationRecipeTest extends AbstractRecipeTest {
                         }"""));
     }
 
+    @Test
+    void migrateCompositeValueRangeConstructorReferenceWithTypeArguments() {
+        rewriteRun(java(
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange;
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                                Function<List<?>, CompositeValueRange<String>> factory = CompositeValueRange<String>::new;
+                        }""",
+                """
+                        package timefold;
+
+                        import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
+                        import java.util.List;
+                        import java.util.function.Function;
+
+                        public class Test {
+                                Function<List<?>, ListValueRange<String>> factory = ListValueRange::<String>compose;
+                        }"""));
+    }
+
 }

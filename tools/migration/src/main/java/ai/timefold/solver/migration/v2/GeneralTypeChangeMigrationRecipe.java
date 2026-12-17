@@ -128,7 +128,14 @@ public class GeneralTypeChangeMigrationRecipe extends AbstractRecipe {
                                 return visited;
                             }
                             // The type changes that follow rename the containing type.
-                            return reference.withReference(reference.getReference().withSimpleName("compose"));
+                            var compose = reference.withReference(reference.getReference().withSimpleName("compose"));
+                            // A static method reference cannot go through a parameterized type; type arguments go to the method.
+                            if (compose.getContaining() instanceof J.ParameterizedType type && type.getTypeParameters() != null
+                                    && type.getClazz() instanceof Expression clazz) {
+                                return compose.withContaining(clazz)
+                                        .getPadding().withTypeParameters(type.getPadding().getTypeParameters());
+                            }
+                            return compose;
                         }
 
                         @Override
