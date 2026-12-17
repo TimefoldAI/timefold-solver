@@ -89,15 +89,15 @@ class SetValueRangeTest {
     }
 
     @Test
-    void sortReusesTheSetForContains() {
-        // This set finds -1 when it holds 1, which a newly built lookup set would not.
+    void sortedContainsUsesEquals() {
+        // This set finds -1 when it holds 1; a sorted range must not, as it may be shared with equal list ranges.
         var set = new TreeSet<Integer>(Comparator.comparingInt(Math::abs));
         set.addAll(Arrays.asList(1, 2));
         var sorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<>(
                 Comparator.comparingInt(Integer::intValue), SelectionSorterOrder.DESCENDING));
         var valueRange = new SetValueRange<>(set);
         assertThat(valueRange.contains(-1)).isTrue();
-        assertThat(valueRange.sort(sorter).contains(-1)).isTrue();
+        assertThat(valueRange.sort(sorter).contains(-1)).isFalse();
     }
 
     @Test
