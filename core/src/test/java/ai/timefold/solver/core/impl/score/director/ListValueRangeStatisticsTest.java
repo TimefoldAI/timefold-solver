@@ -51,10 +51,10 @@ class ListValueRangeStatisticsTest {
         var listVariableDescriptor = solutionDescriptor.getListVariableDescriptor();
         var closedForm = new ListValueRangeStatistics<>(listVariableDescriptor,
                 ValueRangeManager.of(solutionDescriptor, solution))
-                .computeListProblemScaleLog(LOG_BASE, entityCount);
+                .computeProblemScaleLogFromSolutionValueRange(LOG_BASE, entityCount);
         var fromReachableValues = new ListValueRangeStatistics<>(listVariableDescriptor,
                 ValueRangeManager.of(solutionDescriptor, solution))
-                .computeListProblemScaleLogFromReachableValues(LOG_BASE);
+                .computeProblemScaleLogFromEntityValueRanges(LOG_BASE);
         assertThat(closedForm)
                 .isPositive()
                 .isEqualTo(fromReachableValues);

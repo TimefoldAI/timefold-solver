@@ -135,7 +135,7 @@ final class ValueRangeStatistics<Solution_> {
         }
 
         var logBase = (maxValueRangeSize.longValue() < 2) ? 10 : maxValueRangeSize.longValue();
-        var problemScaleTracker = new ProblemScaleTracker<>(listVariableDescriptor, valueRangeManager, logBase);
+        var problemScaleTracker = new ProblemScaleTracker(logBase);
 
         solutionDescriptor.visitAllEntities(solution, entity -> {
             var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
@@ -154,7 +154,7 @@ final class ValueRangeStatistics<Solution_> {
                 if (genuineVariable.canExtractValueRangeFromSolution()) {
                     if (addsProblemScale) {
                         // Counted once before this loop; this reads the cached value range.
-                        problemScaleTracker.addBasicProblemScale(valueRangeManager.countOnSolution(valueRangeDescriptor));
+                        problemScaleTracker.addValueCount(valueRangeManager.countOnSolution(valueRangeDescriptor));
                     }
                 } else {
                     // Counted once per entity, for both the value count and the problem scale.
@@ -166,7 +166,7 @@ final class ValueRangeStatistics<Solution_> {
                     approximateValueCount.add(rangeValueCount);
                     entityValueCountRow[i] += rangeValueCount;
                     if (addsProblemScale) {
-                        problemScaleTracker.addBasicProblemScale(rangeValueCount);
+                        problemScaleTracker.addValueCount(rangeValueCount);
                     }
                 }
             }
@@ -175,10 +175,19 @@ final class ValueRangeStatistics<Solution_> {
         this.solutionValueCountArray = valueCountArray;
         this.entityValueCountMatrix = entityVariableCountMatrix;
         this.cachedApproximateValueCount = approximateValueCount.longValue();
-        // A list variable entity class cannot be extended by another entity class, so one descriptor counts them all.
-        var listVariableEntityCount = listVariableDescriptor == null ? 0L
-                : entityCountArray[listVariableDescriptor.getEntityDescriptor().getOrdinal()];
-        var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog(listVariableEntityCount);
+        if (listVariableDescriptor != null) {
+            var listValueRangeStatistics = new ListValueRangeStatistics<>(listVariableDescriptor, valueRangeManager);
+            if (listVariableDescriptor.canExtractValueRangeFromSolution()) {
+                // A list variable entity class cannot be extended by another entity class, so one descriptor counts them all.
+                var listVariableEntityCount = entityCountArray[listVariableDescriptor.getEntityDescriptor().getOrdinal()];
+                problemScaleTracker.addProblemScaleLog(listValueRangeStatistics
+                        .computeProblemScaleLogFromSolutionValueRange(logBase, listVariableEntityCount));
+            } else {
+                problemScaleTracker.addProblemScaleLog(listValueRangeStatistics
+                        .computeProblemScaleLogFromEntityValueRanges(logBase));
+            }
+        }
+        var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog();
         var scale = (problemScaleLogAsLong / (double) MathUtils.LOG_PRECISION) / MathUtils.getLogInBase(logBase, 10d);
         if (Double.isNaN(scale) || Double.isInfinite(scale)) {
             cachedProblemScale = 0.0;

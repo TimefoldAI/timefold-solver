@@ -1,41 +1,32 @@
 package ai.timefold.solver.core.impl.domain.solution.descriptor;
 
-import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
-import ai.timefold.solver.core.impl.score.director.ListValueRangeStatistics;
-import ai.timefold.solver.core.impl.score.director.ValueRangeManager;
 import ai.timefold.solver.core.impl.util.MathUtils;
 
-public class ProblemScaleTracker<Solution_> {
+public class ProblemScaleTracker {
     private final long logBase;
-    private final ListValueRangeStatistics<Solution_> listValueRangeStatistics;
-    private long basicProblemScaleLog = 0L;
-    private long cachedTotalProblemScaleLog = -1L;
+    private long problemScaleLog = 0L;
 
-    public ProblemScaleTracker(ListVariableDescriptor<Solution_> listVariableDescriptor,
-            ValueRangeManager<Solution_> valueRangeManager,
-            long logBase) {
+    public ProblemScaleTracker(long logBase) {
         this.logBase = logBase;
-        this.listValueRangeStatistics = new ListValueRangeStatistics<>(listVariableDescriptor, valueRangeManager);
+    }
+
+    public long getProblemScaleLog() {
+        return problemScaleLog;
     }
 
     /**
-     * @param listVariableEntityCount the number of entities with the list variable, immovable entities included
+     * @param count the number of values a basic variable can take
      */
-    public long getProblemScaleLog(long listVariableEntityCount) {
-        if (cachedTotalProblemScaleLog != -1L) {
-            return cachedTotalProblemScaleLog;
-        }
-        cachedTotalProblemScaleLog =
-                basicProblemScaleLog + listValueRangeStatistics.computeListProblemScaleLog(logBase, listVariableEntityCount);
-        return cachedTotalProblemScaleLog;
-    }
-
-    public void addBasicProblemScale(long count) {
+    public void addValueCount(long count) {
         if (count == 0) {
             // Log(0) = -infinity; also an invalid problem (since there are no
             // valid values for the variable, including null)
             return;
         }
-        basicProblemScaleLog += MathUtils.getScaledApproximateLog(MathUtils.LOG_PRECISION, logBase, count);
+        addProblemScaleLog(MathUtils.getScaledApproximateLog(MathUtils.LOG_PRECISION, logBase, count));
+    }
+
+    public void addProblemScaleLog(long problemScaleLog) {
+        this.problemScaleLog += problemScaleLog;
     }
 }

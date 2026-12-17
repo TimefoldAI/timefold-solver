@@ -4,31 +4,24 @@ import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescr
 import ai.timefold.solver.core.impl.util.MathUtils;
 
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public class ListValueRangeStatistics<Solution_> {
-    @Nullable
     private final ListVariableDescriptor<Solution_> listVariableDescriptor;
     private final ValueRangeManager<Solution_> valueRangeManager;
 
-    public ListValueRangeStatistics(@Nullable ListVariableDescriptor<Solution_> listVariableDescriptor,
+    public ListValueRangeStatistics(ListVariableDescriptor<Solution_> listVariableDescriptor,
             ValueRangeManager<Solution_> valueRangeManager) {
         this.listVariableDescriptor = listVariableDescriptor;
         this.valueRangeManager = valueRangeManager;
     }
 
     /**
+     * For a list variable whose value range comes from the solution.
+     *
      * @param entityCount the number of entities with the list variable, immovable entities included
      */
-    public long computeListProblemScaleLog(long logBase, long entityCount) {
-        if (listVariableDescriptor == null) {
-            // No list variable
-            return 0L;
-        }
-        if (!listVariableDescriptor.canExtractValueRangeFromSolution()) {
-            return computeListProblemScaleLogFromReachableValues(logBase);
-        }
+    public long computeProblemScaleLogFromSolutionValueRange(long logBase, long entityCount) {
         if (entityCount == 0) {
             // No entities
             return 0L;
@@ -41,12 +34,11 @@ public class ListValueRangeStatistics<Solution_> {
                 Math.toIntExact(valueCount), Math.toIntExact(arrangedEntityCount));
     }
 
-    long computeListProblemScaleLogFromReachableValues(long logBase) {
+    /**
+     * For a list variable whose value ranges come from the entities.
+     */
+    public long computeProblemScaleLogFromEntityValueRanges(long logBase) {
         var descriptor = listVariableDescriptor;
-        if (descriptor == null) {
-            // No list variable
-            return 0L;
-        }
         var allowsUnassignedValues = descriptor.allowsUnassignedValues();
         var reachableValues = valueRangeManager.getReachableValues(descriptor);
         var entityCount = reachableValues.extractAllEntitiesAsSet().size();
