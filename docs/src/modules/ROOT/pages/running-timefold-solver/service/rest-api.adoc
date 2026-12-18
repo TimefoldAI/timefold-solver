@@ -592,3 +592,28 @@ For example, if you want to override the OpenAPI summary for the `schedule` oper
 ----
 timefold.model.rest.schedule.summary=Request a timetable to be solved asynchronously.
 ----
+
+[#durationBound]
+=== Validating duration bounds
+
+To restrict `Duration` fields in JSON schema validation while keeping `"format": "duration"` in the OpenAPI specification,
+add the `x-durationBound` extension via `@Schema(extensions = ...)` or `@Extension`.
+
+Supported `x-durationBound` values:
+
+* `nonNegative`: accepts zero and positive durations (`>= 0`).
+* `positive`: accepts strictly positive durations (`> 0`).
+* `nonPositive`: accepts zero and negative durations (`<= 0`).
+* `negative`: accepts strictly negative durations (`< 0`).
+
+For example:
+
+[source,java,options="nowrap"]
+----
+@Schema(description = "Duration of the visit", nullable = true,
+        extensions = @Extension(name = "x-durationBound", value = "nonNegative"))
+private Duration serviceDuration;
+----
+
+Invalid `x-durationBound` extension values fail fast during Quarkus build and schema initialization.
+When a field's JSON schema allows `null` (for example `"type": ["string", "null"]`), `null` values pass the `x-durationBound` check.
