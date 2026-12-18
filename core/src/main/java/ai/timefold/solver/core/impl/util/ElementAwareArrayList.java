@@ -23,14 +23,14 @@ import org.jspecify.annotations.Nullable;
  * therefore, the insertion position of later elements isn't changed.
  * Compaction removes the gaps and moves later elements to other slots. It happens only here:
  * <ul>
- * <li>{@link #forEach(Consumer)} compacts, as it visits every slot anyway.
  * <li>{@link #add(int, Object)} compacts, being a write which relocates entries regardless.
  * <li>{@link #addEntry(Object)} compacts instead of growing a full backing array, once the gaps pass a quarter of
  * {@link #size()}; this stops the backing array from growing without bound on a list nothing ever traverses.
  * <li>{@link #compactIfGappy()} compacts once the gaps pass a quarter of {@link #size()}.
  * </ul>
- * {@link Entry#remove()}, {@link #iterator()}, {@link #listIterator(int)}, {@link #get(int)}, {@link #set(int, Object)}
- * and {@link #entryAt(int)} never compact.
+ * {@link Entry#remove()}, {@link #forEach(Consumer)}, {@link #iterator()}, {@link #listIterator(int)}, {@link #get(int)},
+ * {@link #set(int, Object)} and {@link #entryAt(int)} never compact,
+ * so that outside code decides when a compaction happens.
  * This keeps the overhead low while giving us most benefits of an array-backed list.
  * <p>
  * Primary fast-path methods are {@link #addEntry(Object)} and {@link Entry#remove()},
@@ -38,10 +38,11 @@ import org.jspecify.annotations.Nullable;
  * All standard {@link List} methods are also available and may run in O(n) or worse.
  * <p>
  * This class is so very not thread safe.
- * {@code modCount} is intentionally not maintained; iteration is not fail-fast (matches {@link ElementAwareLinkedList}).
+ * Iteration is not fail-fast (matches {@link ElementAwareLinkedList}).
  * Callers which hold a physical slot from {@link #entryAt(int)}, such as the neighborhood random iterators,
  * call {@link #compactIfGappy()} before they take any slot, and rely on the list not changing while they hold slots;
  * a later call then finds at most a quarter of gaps and moves nothing.
+ * Such callers can compare {@link #modCount()} to detect a change that broke this rule.
  *
  * @param <T>
  */
@@ -70,6 +71,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
             newPosition = makeRoom();
         }
         lastElementPosition = newPosition;
+        modCount++;
         var newEntry = new Entry(element, newPosition);
         entries[newPosition] = newEntry;
         size++;
@@ -212,7 +214,18 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         return false;
     }
 
-    private void truncateTo(int newLastPosition) {
+    /**
+     * Goes up on every structural change, so that callers which hold slots from {@link #entryAt(int)} can detect one.
+     * {@link #set(int, Object)} is not a structural change, because it moves no entry.
+     *
+     * @return the number of structural changes so far
+     */
+    public int modCount() {
+        return modCount;
+    }
+
+    private void truncateTo(int newLastPosition) { // Every compaction ends here.
+        modCount++;
         if (newLastPosition < 0) {
             clear();
             return;
@@ -256,6 +269,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         }
         entries[index] = newEntry;
         lastElementPosition++;
+        modCount++;
         size++;
     }
 
@@ -285,6 +299,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         }
         entry.moveTo(REMOVED_POSITION); // Mark the entry as removed.
         size--;
+        modCount++;
         entries[position] = null;
         if (position == lastElementPosition) { // Removing the last element; trim and retract trailing gaps.
             lastElementPosition--;
@@ -313,6 +328,7 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         gapCount = 0;
         lastElementPosition = -1;
         size = 0;
+        modCount++;
     }
 
     @Override
@@ -324,17 +340,14 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
      * Performs the given action for each element of the list
      * until all elements have been processed.
      *
-     * @param action the action to be performed for each element;
-     *        mustn't modify the list and mustn't throw exceptions,
-     *        as that'd leave the list in an inconsistent state
+     * @param action the action to be performed for each element; mustn't modify the list
      */
     @Override
     public void forEach(Consumer<? super T> action) {
         if (gapCount == 0) {
             forEachWithoutGaps(action);
         } else {
-            // Compact the collection as we iterate.
-            forEachCompacting(action);
+            forEachSkippingGaps(action);
         }
     }
 
@@ -344,37 +357,15 @@ public final class ElementAwareArrayList<T extends @Nullable Object>
         }
     }
 
-    /**
-     * Compacts during iteration.
-     * Elements are moved to their new position (if needed) after the consumer is called on them,
-     * so that the consumer sees the original insertion order.
-     * Gaps end up at the end of the list, which is cleared in one go.
-     *
-     * @param elementConsumer to be executed over every element
-     */
-    private void forEachCompacting(Consumer<? super T> elementConsumer) {
-        var liveCount = size();
-        if (liveCount == 0) {
-            clear();
-            return;
-        }
-        var compactPosition = 0;
-        for (var currentPosition = 0; currentPosition <= lastElementPosition; currentPosition++) {
+    private void forEachSkippingGaps(Consumer<? super T> elementConsumer) {
+        var remaining = size;
+        for (var currentPosition = 0; remaining > 0; currentPosition++) {
             var entry = uncheckedEntryAt(currentPosition);
-            if (entry == null) {
-                continue;
-            }
-            elementConsumer.accept(entry.element); // entry is provably live (post null-skip)
-            if (currentPosition != compactPosition) {
-                entry.moveTo(compactPosition);
-                entries[compactPosition] = entry;
-                entries[currentPosition] = null; // Prevent stale data.
-            }
-            if (++compactPosition == liveCount) {
-                break;
+            if (entry != null) {
+                elementConsumer.accept(entry.element);
+                remaining--;
             }
         }
-        truncateTo(compactPosition - 1);
     }
 
     @Override

@@ -14,9 +14,10 @@ that offers xref:commercial-editions/commercial-editions.adoc[additional feature
 to scale out to very large datasets.
 To find out more, see xref:commercial-editions/commercial-editions.adoc[Enterprise Edition section] of this documentation.
 
-== Does Timefold offer pre-built models?
+[#_does_timefold_offer_pre_built_models]
+== Does Timefold offer Expert models?
 
-Timefold offers a suite of pre-built planning models designed to expedite development by addressing complex scheduling and routing challenges across various industries.
+The Timefold team offers a suite of Expert models designed to expedite development by addressing complex scheduling and routing challenges across various industries.
 These models are built upon _Timefold Solver Enterprise Edition_ technology and are accessible through a REST API, facilitating seamless integration into your applications.
 
 See all available models on https://app.timefold.ai/[our platform].

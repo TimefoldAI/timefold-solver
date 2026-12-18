@@ -74,7 +74,7 @@ In short, deploying to the platform turns your model from "a service I have to r
 
 A few terms come up throughout this section of the documentation:
 
-Custom model:: The model you build and deploy yourself, as opposed to one of Timefold's https://docs.timefold.ai/[pre-built, off-the-shelf models].
+Custom model:: The model you build and deploy yourself, as opposed to one of the https://docs.timefold.ai/[Expert models] that the Timefold team builds and maintains.
 This is what this section of the documentation is about.
 
 Model registration:: The act of publishing your model's descriptor and container image to the platform under a registration key, using `timefold:deploy`.

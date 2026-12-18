@@ -56,7 +56,7 @@ public final class ScalingSequencedSet<E extends @Nullable Object>
         extends AbstractSet<E>
         implements SequencedSet<E> {
 
-    static final int LIST_SIZE_THRESHOLD = 16;
+    public static final int LIST_SIZE_THRESHOLD = 16;
 
     private static final Object[] EMPTY_ARRAY = new Object[0];
 
