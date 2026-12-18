@@ -37,6 +37,47 @@ class StepGainLimiterTest {
     }
 
     @Test
+    void limitExistsAfterTwentyGainsInLargeWindow() {
+        var limiter = new StepGainLimiter<SimpleScore>(400);
+        var score = -10_000;
+        for (var i = 0; i < 19; i++) {
+            limiter.findExcess(simple(score), simple(score + 10));
+            score += 10;
+        }
+        // 19 gains: no limit yet. This gain is the 20th and sets the limit to 100.
+        assertThat(limiter.findExcess(simple(score), simple(score + 10))).isNull();
+        score += 10;
+        assertThat(limiter.findExcess(simple(score), simple(score + 500))).isEqualTo(SimpleScore.of(400));
+    }
+
+    @Test
+    void noLimitBeforeTwentyGainsInLargeWindow() {
+        var limiter = new StepGainLimiter<SimpleScore>(400);
+        var score = -10_000;
+        for (var i = 0; i < 18; i++) {
+            limiter.findExcess(simple(score), simple(score + 10));
+            score += 10;
+        }
+        assertThat(limiter.findExcess(simple(score), simple(score + 500))).isNull();
+    }
+
+    @Test
+    void limitIsRefreshedEveryTwentyGains() {
+        var limiter = new StepGainLimiter<SimpleScore>(400);
+        var score = -100_000;
+        for (var i = 0; i < 20; i++) {
+            limiter.findExcess(simple(score), simple(score + 10));
+            score += 10;
+        }
+        for (var i = 0; i < 20; i++) {
+            limiter.findExcess(simple(score), simple(score + 20));
+            score += 20;
+        }
+        // 40 gains, of which the upper half is 20: the limit is 200.
+        assertThat(limiter.findExcess(simple(score), simple(score + 500))).isEqualTo(SimpleScore.of(300));
+    }
+
+    @Test
     void gainAboveLimitReturnsExcess() {
         var limiter = limiterWithLimitOfHundred();
         assertThat(limiter.findExcess(simple(-970), simple(-470))).isEqualTo(SimpleScore.of(400));

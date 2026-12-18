@@ -17,7 +17,8 @@ import org.jspecify.annotations.Nullable;
  * {@link LateAcceptanceAcceptor} uses the excess of such a step to shift the late scores.
  * <p>
  * The limit is a multiple of a high quantile of the last {@code windowSize} gains.
- * It is recomputed each time the window is refilled, and there is no limit before the window is first full.
+ * It is recomputed every 20 gains over the gains in the window, and there is no limit before the first 20 gains.
+ * A jump often occurs early in the phase, before the window is full.
  * A gain above the limit enters the window as the limit, so one outlier does not raise the next limit.
  */
 @NullMarked
@@ -25,9 +26,11 @@ final class StepGainLimiter<Score_ extends Score<Score_>> {
 
     private static final double LIMIT_QUANTILE = 0.95;
     private static final double LIMIT_MULTIPLIER = 10.0;
+    private static final int LIMIT_REFRESH_INTERVAL = 20;
 
     private final Score_[] gainArray;
     private int gainIndex = 0;
+    private long gainCount = 0;
     private @Nullable Score_ limit = null;
 
     @SuppressWarnings("unchecked")
@@ -72,10 +75,10 @@ final class StepGainLimiter<Score_ extends Score<Score_>> {
 
     private void record(Score_ gain) {
         gainArray[gainIndex] = gain;
-        gainIndex++;
-        if (gainIndex == gainArray.length) {
-            gainIndex = 0;
-            var sortedGainArray = gainArray.clone();
+        gainIndex = (gainIndex + 1) % gainArray.length;
+        gainCount++;
+        if (gainCount % Math.min(LIMIT_REFRESH_INTERVAL, gainArray.length) == 0) {
+            var sortedGainArray = Arrays.copyOf(gainArray, (int) Math.min(gainCount, gainArray.length));
             Arrays.sort(sortedGainArray);
             var quantileIndex = Math.min(sortedGainArray.length - 1, (int) (sortedGainArray.length * LIMIT_QUANTILE));
             limit = sortedGainArray[quantileIndex].multiply(LIMIT_MULTIPLIER);
