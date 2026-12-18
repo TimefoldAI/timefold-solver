@@ -12,7 +12,8 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
     protected int lateAcceptanceSize = -1;
     protected boolean hillClimbingEnabled = true;
 
-    protected boolean outlierShiftEnabled = false;
+    private boolean outlierShiftEnabled = false;
+    private int outlierShiftCount = 0;
 
     private LateAcceptanceScoreBuffer scoreBuffer;
     private LevelScoreState<Solution_> bestScoreState;
@@ -37,6 +38,13 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
         this.outlierShiftEnabled = outlierShiftEnabled;
     }
 
+    /**
+     * @return the number of times the late scores were shifted in the current or last phase
+     */
+    int getOutlierShiftCount() {
+        return outlierShiftCount;
+    }
+
     public void setHillClimbingEnabled(boolean hillClimbingEnabled) {
         this.hillClimbingEnabled = hillClimbingEnabled;
     }
@@ -56,6 +64,7 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
                 : new NoOpLevelScoreState<>();
         stepGainLimiter = outlierShiftEnabled ? new StepGainLimiter<>(lateAcceptanceSize) : null;
         previousStepScore = initialScore;
+        outlierShiftCount = 0;
     }
 
     private void validate() {
@@ -107,6 +116,8 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
         var excess = (Score) stepGainLimiter.findExcess(previousStepScore, stepScore);
         if (excess != null) {
             scoreBuffer.shift(excess);
+            outlierShiftCount++;
+            logger.trace("        Late scores shifted by ({}) after a step with an outlier gain.", excess);
         }
         previousStepScore = stepScore;
     }
@@ -114,6 +125,9 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
     @Override
     public void phaseEnded(LocalSearchPhaseScope<Solution_> phaseScope) {
         super.phaseEnded(phaseScope);
+        if (stepGainLimiter != null) {
+            logger.debug("Late Acceptance shifted its late scores ({}) times in this phase.", outlierShiftCount);
+        }
         scoreBuffer = null;
         bestScoreState = null;
         stepGainLimiter = null;

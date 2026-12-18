@@ -384,6 +384,7 @@ class LateAcceptanceAcceptorTest extends AbstractAcceptorTest {
         assertThat(acceptor.getScore(0)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-470)));
         assertThat(acceptor.getScore(1)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-580)));
         assertThat(acceptor.getScore(2)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-570)));
+        assertThat(acceptor.getOutlierShiftCount()).isEqualTo(1);
     }
 
     @Test
@@ -392,6 +393,7 @@ class LateAcceptanceAcceptorTest extends AbstractAcceptorTest {
         assertThat(acceptor.getScore(0)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-470)));
         assertThat(acceptor.getScore(1)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-980)));
         assertThat(acceptor.getScore(2)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-970)));
+        assertThat(acceptor.getOutlierShiftCount()).isZero();
     }
 
     /**
