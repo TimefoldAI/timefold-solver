@@ -552,6 +552,19 @@ class DefaultSolverTest {
     }
 
     @Test
+    void solveWithLateAcceptanceOutlierShift() {
+        var solverConfig = PlannerTestUtils.buildSolverConfig(TestdataSolution.class, TestdataEntity.class)
+                .withPreviewFeature(PreviewFeature.LATE_ACCEPTANCE_OUTLIER_SHIFT);
+
+        var solution = TestdataSolution.generateSolution(3, 2);
+
+        solution = PlannerTestUtils.solve(solverConfig, solution);
+        assertThat(solution).isNotNull();
+        assertThat(solution.getEntityList().stream()
+                .filter(e -> e.getValue() == null)).isEmpty();
+    }
+
+    @Test
     void solveWithNeighborhoods() {
         var solverConfig = new SolverConfig()
                 .withPreviewFeature(PreviewFeature.NEIGHBORHOODS)

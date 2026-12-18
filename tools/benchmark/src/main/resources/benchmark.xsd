@@ -1657,6 +1657,8 @@
             
       <xs:enumeration value="DIVERSIFIED_LATE_ACCEPTANCE"/>
             
+      <xs:enumeration value="LATE_ACCEPTANCE_OUTLIER_SHIFT"/>
+            
       <xs:enumeration value="PLANNING_SOLUTION_DIFF"/>
             
       <xs:enumeration value="NEIGHBORHOODS"/>

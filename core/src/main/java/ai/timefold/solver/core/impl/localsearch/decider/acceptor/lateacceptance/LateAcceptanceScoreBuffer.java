@@ -61,6 +61,21 @@ final class LateAcceptanceScoreBuffer {
     }
 
     /**
+     * Adds the score to every slot.
+     * The current late index does not move.
+     *
+     * @param addend the score to be added to every slot
+     */
+    <Score_ extends Score<Score_>> void shift(Score_ addend) {
+        for (var i = 0; i < size; i++) {
+            InnerScore<Score_> score = get(i);
+            scores[i] = InnerScore.withUnassignedCount(score.raw().add(addend), score.unassignedCount());
+            slotEpoch[i] = resetEpoch;
+        }
+        writtenSinceReset = true;
+    }
+
+    /**
      * Lazily resets all slots to {@code newScore}.
      * Updating the score array is unnecessary since the related counter ensures the new score is returned if no changes have
      * occurred.
