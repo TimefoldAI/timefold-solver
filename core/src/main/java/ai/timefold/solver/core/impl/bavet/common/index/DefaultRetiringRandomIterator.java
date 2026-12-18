@@ -103,11 +103,7 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
     @Override
     public boolean hasNext() {
         if (source.modCount() != sourceModCount) {
-            throw new IllegalStateException("""
-                    Impossible state: the source list (size %d) changed while this iterator held slots in it.
-                    Maybe the list received an add, a remove, a clear() or a compactIfGappy() call, \
-                    while a random iterator still used it."""
-                    .formatted(source.size()));
+            throw newSourceChangedException();
         }
         if (nextSlot != -1) {
             return true;
@@ -131,14 +127,26 @@ final class DefaultRetiringRandomIterator<T extends @Nullable Object>
 
     @Override
     public T next() {
-        if (nextSlot == -1 && !hasNext()) {
-            throw new NoSuchElementException();
+        if (nextSlot == -1) {
+            if (!hasNext()) {
+                throw new NoSuchElementException();
+            }
+        } else if (source.modCount() != sourceModCount) {
+            throw newSourceChangedException();
         }
         slotToOptionallyRetire = nextSlot;
         var returnValue = next;
         nextSlot = -1;
         next = null;
         return returnValue;
+    }
+
+    private IllegalStateException newSourceChangedException() {
+        return new IllegalStateException("""
+                Impossible state: the source list (size %d) changed while this iterator held slots in it.
+                Maybe the list received an add, a remove, a clear() or a compactIfGappy() call, \
+                while a random iterator still used it."""
+                .formatted(source.size()));
     }
 
     @Override
