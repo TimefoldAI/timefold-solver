@@ -27,7 +27,10 @@ final class StepGainLimiter<Score_ extends Score<Score_>> {
     private static final double LIMIT_MULTIPLIER = 10.0;
 
     private final Score_[] gainArray;
+    private static final int LIMIT_REFRESH_INTERVAL = 20;
+
     private int gainIndex = 0;
+    private long gainCount = 0;
     private @Nullable Score_ limit = null;
 
     @SuppressWarnings("unchecked")
@@ -72,10 +75,11 @@ final class StepGainLimiter<Score_ extends Score<Score_>> {
 
     private void record(Score_ gain) {
         gainArray[gainIndex] = gain;
-        gainIndex++;
-        if (gainIndex == gainArray.length) {
-            gainIndex = 0;
-            var sortedGainArray = gainArray.clone();
+        gainIndex = (gainIndex + 1) % gainArray.length;
+        gainCount++;
+        // The first limit exists after a few gains; it is recomputed at the same interval over the gains seen so far.
+        if (gainCount % Math.min(LIMIT_REFRESH_INTERVAL, gainArray.length) == 0) {
+            var sortedGainArray = Arrays.copyOf(gainArray, (int) Math.min(gainCount, gainArray.length));
             Arrays.sort(sortedGainArray);
             var quantileIndex = Math.min(sortedGainArray.length - 1, (int) (sortedGainArray.length * LIMIT_QUANTILE));
             limit = sortedGainArray[quantileIndex].multiply(LIMIT_MULTIPLIER);
