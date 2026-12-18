@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.heuristic.selector.AbstractSelector;
+import ai.timefold.solver.core.impl.heuristic.selector.common.ReplayBeforeRecordException;
 import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.SelectionIterator;
 import ai.timefold.solver.core.impl.heuristic.selector.list.SubList;
 import ai.timefold.solver.core.impl.heuristic.selector.list.SubListSelector;
@@ -57,7 +58,8 @@ public class MimicReplayingSubListSelector<Solution_> extends AbstractSelector<S
 
     @Override
     public boolean isNeverEnding() {
-        return subListMimicRecorder.isNeverEnding();
+        // Each replay ends after the current recording.
+        return false;
     }
 
     @Override
@@ -107,9 +109,7 @@ public class MimicReplayingSubListSelector<Solution_> extends AbstractSelector<S
         @Override
         public boolean hasNext() {
             if (!hasRecordingCreated) {
-                throw new IllegalStateException("Replay must occur after record."
-                        + " The recordingSubListSelector (" + subListMimicRecorder
-                        + ")'s hasNext() has not been called yet. ");
+                throw new ReplayBeforeRecordException(MimicReplayingSubListSelector.this, subListMimicRecorder);
             }
             return hasRecording && !recordingAlreadyReturned;
         }
@@ -117,9 +117,7 @@ public class MimicReplayingSubListSelector<Solution_> extends AbstractSelector<S
         @Override
         public SubList next() {
             if (!recordingCreated) {
-                throw new IllegalStateException("Replay must occur after record."
-                        + " The recordingSubListSelector (" + subListMimicRecorder
-                        + ")'s next() has not been called yet. ");
+                throw new ReplayBeforeRecordException(MimicReplayingSubListSelector.this, subListMimicRecorder);
             }
             if (recordingAlreadyReturned) {
                 throw new NoSuchElementException("The recordingAlreadyReturned (" + recordingAlreadyReturned

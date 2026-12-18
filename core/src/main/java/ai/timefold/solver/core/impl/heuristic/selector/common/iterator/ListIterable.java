@@ -5,6 +5,10 @@ import java.util.ListIterator;
 
 /**
  * An extension on the {@link Iterable} interface that supports {@link #listIterator()} and {@link #listIterator(int)}.
+ * <p>
+ * Selectors in original (non-random) selection order support list iterators.
+ * Selectors in random selection order, and mimic replaying selectors, may throw an exception instead:
+ * the content of a replay changes with each recording, so it has no stable list.
  *
  * @param <T> the element type
  */
