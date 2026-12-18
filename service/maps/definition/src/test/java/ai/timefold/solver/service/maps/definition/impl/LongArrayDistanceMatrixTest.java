@@ -208,6 +208,31 @@ public class LongArrayDistanceMatrixTest {
     }
 
     @Test
+    void putResizesWhenTheIndexIsTheArrayLength() {
+        // The array has 4 entries, and the distance from a to b is at index 4.
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        distanceMatrix.put(a, a, 5L);
+
+        distanceMatrix.put(a, b, 7L);
+
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(5L);
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
+    }
+
+    @Test
+    void getReturnsMinusOneWhenTheIndexIsTheArrayLength() {
+        // The array has 4 entries, and the distance from a to b is at index 4.
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        distanceMatrix.put(a, a, 5L);
+
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(-1L);
+    }
+
+    @Test
     void manyPutWithResize() {
         DoubleFunction<Location> locationGenerator = (id) -> Location.of(id, id);
         LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
@@ -341,6 +366,20 @@ public class LongArrayDistanceMatrixTest {
 
         assertThat(distanceMatrix.getLocationToId()).containsOnly(entry(a, (short) 0));
         assertThat(distanceMatrix.get(a, a)).isEqualTo(7L);
+    }
+
+    @Test
+    void putAndGetAfterBulkWriterResized() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(0);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+        distanceMatrix.bulkWriter(List.of(a), List.of(a)).put(0, 0, 5L);
+
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(-1L);
+        distanceMatrix.put(a, b, 7L);
+
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(5L);
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
     }
 
     @Test

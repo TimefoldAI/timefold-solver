@@ -186,7 +186,7 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
     @Override
     public long get(Location from, Location to) {
         int index = getIndex(from, to);
-        if (index > distanceBuckets.length) {
+        if (index >= distanceBuckets.length) {
             return -1L;
         }
         return distanceBuckets[index];
@@ -199,7 +199,7 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
     @Override
     public void put(Location from, Location to, long distance) {
         int index = getIndex(from, to);
-        if (index > distanceBuckets.length) {
+        if (index >= distanceBuckets.length) {
             // Note: this is space efficient, but not time efficient if
             // locations are frequently added.
             resize(Math.max(
