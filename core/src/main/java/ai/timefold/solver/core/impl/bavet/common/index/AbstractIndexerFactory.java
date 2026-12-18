@@ -9,10 +9,12 @@ import java.util.function.Supplier;
 
 import ai.timefold.solver.core.api.function.QuadFunction;
 import ai.timefold.solver.core.api.function.TriFunction;
+import ai.timefold.solver.core.enterprise.TimefoldSolverEnterpriseService;
 import ai.timefold.solver.core.impl.bavet.bi.joiner.DefaultBiJoiner;
 import ai.timefold.solver.core.impl.bavet.common.joiner.AbstractJoiner;
 import ai.timefold.solver.core.impl.bavet.common.joiner.JoinerType;
 import ai.timefold.solver.core.impl.bavet.common.tuple.BiTuple;
+import ai.timefold.solver.core.impl.bavet.common.tuple.InTupleStorePositionTracker;
 import ai.timefold.solver.core.impl.bavet.common.tuple.QuadTuple;
 import ai.timefold.solver.core.impl.bavet.common.tuple.TriTuple;
 import ai.timefold.solver.core.impl.bavet.common.tuple.Tuple;
@@ -26,6 +28,10 @@ import ai.timefold.solver.core.impl.util.Quadruple;
 import ai.timefold.solver.core.impl.util.Triple;
 
 /**
+ * Builds the key extractors and the indexes of the indexed join and ifExists nodes.
+ * Subclasses decide which {@link JoinIndex} a node gets;
+ * {@link DefaultIndexerFactory} is the default, and {@link #of(AbstractJoiner)} selects the subclass.
+ * <p>
  * {@link Indexer Indexers} form a parent-child hierarchy,
  * each child has exactly one parent.
  * {@link LeafIndexer} is always at the bottom of the hierarchy,
@@ -70,7 +76,7 @@ import ai.timefold.solver.core.impl.util.Triple;
  *
  * @param <Right_>
  */
-public final class IndexerFactory<Right_> {
+public abstract class AbstractIndexerFactory<Right_> {
 
     private final AbstractJoiner<Right_> joiner;
     /**
@@ -83,7 +89,15 @@ public final class IndexerFactory<Right_> {
      */
     private final int equalPrefixLength;
 
-    public IndexerFactory(AbstractJoiner<Right_> joiner) {
+    /**
+     * @return the factory of the edition in use
+     */
+    public static <Right_> AbstractIndexerFactory<Right_> of(AbstractJoiner<Right_> joiner) {
+        return TimefoldSolverEnterpriseService.loadOrDefault(service -> service.buildIndexerFactory(joiner),
+                () -> new DefaultIndexerFactory<>(joiner));
+    }
+
+    protected AbstractIndexerFactory(AbstractJoiner<Right_> joiner) {
         this.joiner = joiner;
         var joinerCount = joiner.getJoinerCount();
         var prefix = 0;
@@ -101,7 +115,7 @@ public final class IndexerFactory<Right_> {
      * For {@code [EQUAL, EQUAL, LESS_THAN]} this is {@code [2, 3]}
      * (one merged level spanning indices 0..1, then a single level at index 2).
      */
-    private int[] levelEndIndices() {
+    protected final int[] levelEndIndices() {
         var joinerCount = joiner.getJoinerCount();
         if (joinerCount == 0) {
             return new int[0];
@@ -113,6 +127,13 @@ public final class IndexerFactory<Right_> {
             endIndices[i] = firstEndExclusive + i;
         }
         return endIndices;
+    }
+
+    /**
+     * @return the number of leading {@link JoinerType#EQUAL} joiners, merged into level 0 when positive
+     */
+    protected final int getEqualPrefixLength() {
+        return equalPrefixLength;
     }
 
     public AbstractJoiner<Right_> getJoiner() {
@@ -530,7 +551,11 @@ public final class IndexerFactory<Right_> {
         return buildUniTupleKeysExtractor(joiner::getRightMapping);
     }
 
-    public <T> Indexer<T> buildIndexer(boolean isLeftBridge) {
+    /**
+     * Builds the indexer of one side as a chain of community indexers, one per level.
+     * Random-access callers (Neighborhoods datasets) use it directly.
+     */
+    public final <T> Indexer<T> buildIndexer(boolean isLeftBridge) {
         Supplier<Indexer<T>> backendSupplier =
                 joiner.requiresRandomAccess() ? RandomAccessLeafIndexer::new : LinkedListLeafIndexer::new;
         if (!hasJoiners()) { // NoneJoiner results in a bare backend (NoneIndexer).
@@ -542,80 +567,49 @@ public final class IndexerFactory<Right_> {
     /**
      * Builds the indexer chain for levels {@code [fromLevelInclusive, last]}, children-first,
      * and returns a supplier of its top indexer.
+     */
+    protected final <T> Supplier<Indexer<T>> buildIndexerChain(boolean isLeftBridge, int fromLevelInclusive,
+            Supplier<Indexer<T>> backendSupplier) {
+        return buildIndexerChain(isLeftBridge, fromLevelInclusive, levelEndIndices().length, backendSupplier);
+    }
+
+    /**
+     * Builds the indexer chain for levels {@code [fromLevelInclusive, toLevelExclusive)}, children-first,
+     * on top of {@code downstreamSupplier}, and returns a supplier of its top indexer.
      * Level ids (hence the {@link KeyUnpacker#composite(int)} ids)
      * are anchored to the FULL chain;
-     * {@code fromLevelInclusive} only bounds where the build stops.
+     * the bounds only limit which levels are built.
      * Therefore a suffix built with {@code fromLevelInclusive == 1} still uses
-     * {@code KeyUnpacker.composite(1)} for its top level and never takes the
-     * {@code indexPropertyId == 0} leaf-fuse / single-key shortcut
-     * (that would hand it the whole composite key instead of component 1).
-     * <p>
-     * {@code buildIndexer(isLeftBridge)} is {@code buildIndexerChain(isLeftBridge, 0, backendSupplier)};
-     * {@link #buildFusedEqualIndex()} uses {@code fromLevelInclusive == 1} to build the per-side suffix sub-chains.
+     * {@code KeyUnpacker.composite(1)} for its top level.
+     * With only one level, the key is the level key itself, so that level uses {@link KeyUnpacker#single()}.
+     *
+     * @param downstreamSupplier the indexer below the lowest built level
      */
-    private <T> Supplier<Indexer<T>> buildIndexerChain(boolean isLeftBridge, int fromLevelInclusive,
-            Supplier<Indexer<T>> backendSupplier) {
+    protected final <T> Supplier<Indexer<T>> buildIndexerChain(boolean isLeftBridge, int fromLevelInclusive,
+            int toLevelExclusive, Supplier<Indexer<T>> downstreamSupplier) {
         // Build children-first, so iterate the levels bottom-up (the leaf is the highest indexPropertyId).
         // A level's joiner type is the type of any joiner it spans; the merged equal prefix (level 0) is EQUAL.
         var endIndices = levelEndIndices();
-        var downstreamIndexerSupplier = backendSupplier;
-        for (var indexPropertyId = endIndices.length - 1; indexPropertyId >= fromLevelInclusive; indexPropertyId--) {
+        var downstreamIndexerSupplier = downstreamSupplier;
+        for (var indexPropertyId = toLevelExclusive - 1; indexPropertyId >= fromLevelInclusive; indexPropertyId--) {
             var joinerType = joiner.getJoinerType(endIndices[indexPropertyId] - 1);
-            if (downstreamIndexerSupplier == backendSupplier && indexPropertyId == 0) {
-                // Leaf-most level whose index key equals the whole composite key: no KeyUnpacker indirection.
-                if (joinerType == JoinerType.EQUAL) {
-                    // Fuse the leaf-most equal indexer with its backend.
-                    downstreamIndexerSupplier = () -> new EqualIndexer<>(KeyUnpacker.single(),
-                            joiner.requiresRandomAccess() ? RandomAccessLeafIndexer::new : LinkedListLeafIndexer::new);
-                } else {
-                    KeyUnpacker<?> keyUnpacker = KeyUnpacker.single();
-                    downstreamIndexerSupplier = () -> buildIndexerPart(isLeftBridge, joinerType, keyUnpacker, backendSupplier);
-                }
-            } else {
-                KeyUnpacker<?> keyUnpacker = KeyUnpacker.composite(indexPropertyId);
-                var actualDownstreamIndexerSupplier = downstreamIndexerSupplier;
-                downstreamIndexerSupplier =
-                        () -> buildIndexerPart(isLeftBridge, joinerType, keyUnpacker, actualDownstreamIndexerSupplier);
-            }
+            KeyUnpacker<?> keyUnpacker =
+                    endIndices.length == 1 ? KeyUnpacker.single() : KeyUnpacker.composite(indexPropertyId);
+            var actualDownstreamIndexerSupplier = downstreamIndexerSupplier;
+            downstreamIndexerSupplier =
+                    () -> buildIndexerPart(isLeftBridge, joinerType, keyUnpacker, actualDownstreamIndexerSupplier);
         }
         return downstreamIndexerSupplier;
     }
 
     /**
-     * Whether this join/ifExists can use a unified {@link FusedEqualIndex} instead of two parallel indexers.
-     * Eligible iff the joiner has a leading EQUAL run
-     * (always true iff it has any equal, since the comber reorders equal-first)
-     * and random access is not required.
-     */
-    public boolean isFusedEqualIndexEligible() {
-        return equalPrefixLength >= 1 && !joiner.requiresRandomAccess();
-    }
-
-    /**
-     * Builds a unified {@link FusedEqualIndex} for an {@link #isFusedEqualIndexEligible() eligible} join/ifExists.
-     * The top map is keyed by the equal prefix;
-     * each bucket holds the per-side downstream for the remaining comparison/containing suffix
-     * (built right-flipped on the right side),
-     * or a bare tuple-list backend when the join is pure-equal.
+     * Builds the index of a node with two inputs (join, ifExists), for both of its sides.
+     * It may reserve tuple-store slots from the tracker.
      *
-     * @param <L> the left element type (a left tuple, or {@code ExistsCounter} for ifExists)
-     * @param <R> the right element type (a right {@code UniTuple})
+     * @param <L> the left element type (a left tuple, or the counter of a left tuple for ifExists)
+     * @param <R> the right element type (a right tuple)
      */
-    public <L, R> FusedEqualIndex<L, R> buildFusedEqualIndex() {
-        var joinerCount = joiner.getJoinerCount();
-        // Pure-equal ⇒ the composite key IS the equal key (KeyUnpacker.single());
-        // otherwise it is component 0.
-        var topEqualKeyUnpacker = equalPrefixLength == joinerCount ? KeyUnpacker.single() : KeyUnpacker.composite(0);
-        if (equalPrefixLength == joinerCount) {
-            // Pure equal: the per-side downstream is just the tuple list; the bucket is the equal-key group.
-            return new FusedEqualIndex<>(topEqualKeyUnpacker, false, LinkedListLeafIndexer::new, LinkedListLeafIndexer::new);
-        } else {
-            // Equal prefix + suffix: build the per-side suffix sub-chain (the right side flips comparisons).
-            var leftDownstreamSupplier = this.<L> buildIndexerChain(true, 1, LinkedListLeafIndexer::new);
-            var rightDownstreamSupplier = this.<R> buildIndexerChain(false, 1, LinkedListLeafIndexer::new);
-            return new FusedEqualIndex<>(topEqualKeyUnpacker, true, leftDownstreamSupplier, rightDownstreamSupplier);
-        }
-    }
+    public abstract <L, R> JoinIndex<L, R> buildJoinIndex(InTupleStorePositionTracker tupleStorePositionTracker);
 
     /**
      * A right bridge node stores B, keyed by rightMapping,
