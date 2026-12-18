@@ -21,6 +21,9 @@ With Timefold Solver Enterprise, constraint streams use faster indexes for `join
 Models that use many of these joins can expect higher move evaluation speed.
 Timefold Solver Enterprise with a valid license enables faster joins by default, without configuration.
 
+NOTE: To make joins faster, Timefold Solver Enterprise can evaluate the joiners in a different order
+than the order in which they are written.
+
 [#automaticNodeSharing]
 == Node sharing
 

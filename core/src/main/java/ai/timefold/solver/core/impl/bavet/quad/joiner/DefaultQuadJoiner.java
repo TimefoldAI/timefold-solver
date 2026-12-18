@@ -26,7 +26,7 @@ public final class DefaultQuadJoiner<A, B, C, D>
         this.leftMappings = new TriFunction[] { leftMapping };
     }
 
-    private DefaultQuadJoiner(TriFunction<A, B, C, ?>[] leftMappings, JoinerType[] joinerTypes,
+    public DefaultQuadJoiner(TriFunction<A, B, C, ?>[] leftMappings, JoinerType[] joinerTypes,
             Function<D, ?>[] rightMappings) {
         super(rightMappings, joinerTypes);
         this.leftMappings = (TriFunction<A, B, C, Object>[]) Objects.requireNonNull(leftMappings);
@@ -54,29 +54,6 @@ public final class DefaultQuadJoiner<A, B, C, D>
             newJoinerTypes[newJoinerIndex] = castJoiner.getJoinerType(i);
             newLeftMappings[newJoinerIndex] = castJoiner.getLeftMapping(i);
             newRightMappings[newJoinerIndex] = castJoiner.getRightMapping(i);
-        }
-        return new DefaultQuadJoiner<>(newLeftMappings, newJoinerTypes, newRightMappings);
-    }
-
-    /**
-     * @return this if already equal-first (or single joiner); otherwise a copy with all
-     *         {@link JoinerType#EQUAL} joiners moved to the front (stable, see
-     *         {@link AbstractJoiner#equalsFirstSortedPositions}).
-     */
-    DefaultQuadJoiner<A, B, C, D> reorderedEqualsFirst() {
-        var order = equalsFirstSortedPositions(joinerTypes);
-        if (order == null) {
-            return this;
-        }
-        var count = order.length;
-        var newLeftMappings = new TriFunction[count];
-        var newJoinerTypes = new JoinerType[count];
-        var newRightMappings = new Function[count];
-        for (var i = 0; i < count; i++) {
-            var from = order[i];
-            newLeftMappings[i] = leftMappings[from];
-            newJoinerTypes[i] = joinerTypes[from];
-            newRightMappings[i] = rightMappings[from];
         }
         return new DefaultQuadJoiner<>(newLeftMappings, newJoinerTypes, newRightMappings);
     }

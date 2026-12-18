@@ -23,9 +23,6 @@ import ai.timefold.solver.core.impl.bavet.penta.joiner.DefaultPentaJoiner;
 import ai.timefold.solver.core.impl.bavet.quad.joiner.DefaultQuadJoiner;
 import ai.timefold.solver.core.impl.bavet.tri.joiner.DefaultTriJoiner;
 import ai.timefold.solver.core.impl.neighborhood.stream.joiner.DefaultBiNeighborhoodsJoiner;
-import ai.timefold.solver.core.impl.util.Pair;
-import ai.timefold.solver.core.impl.util.Quadruple;
-import ai.timefold.solver.core.impl.util.Triple;
 
 /**
  * Builds the key extractors and the indexes of the indexed join and ifExists nodes.
@@ -55,39 +52,13 @@ import ai.timefold.solver.core.impl.util.Triple;
  * each keyFunction in {@link CompositeKey} is associated with a
  * single indexer.
  * <p>
- * Comparison joiners result in a single indexer each.
- * The comber reorders joiners equal-first, so all equal joiners form a single leading run;
- * that run is merged into a single (top-most) indexer.
- * In that case,
- * a composite keyFunction is created of type {@link Pair}, {@link Triple},
- * {@link Quadruple} or {@link IndexerKey},
- * based on the length of the equal prefix (number of leading equal joiners).
- *
- * <ul>
- * <li>Example 2: For an EQUAL+LESS_THAN joiner,
- * there are two indexers in the chain with keyFunction length of 1 each.</li>
- * <li>Example 3: For an EQUAL+EQUAL+LESS_THAN joiner,
- * there are still two indexers,
- * but the first (equal) indexer's keyFunction length is 2.</li>
- * <li>Example 4: For an EQUAL+EQUAL+LESS_THAN+GREATER_THAN joiner,
- * there are three indexers in the chain,
- * and the first (equal) one's keyFunction length is 2.</li>
- * </ul>
+ * Each joiner is one level, with one indexer.
  *
  * @param <Right_>
  */
 public abstract class AbstractIndexerFactory<Right_> {
 
     private final AbstractJoiner<Right_> joiner;
-    /**
-     * The number of leading {@link JoinerType#EQUAL} joiners.
-     * The comber reorders joiners equal-first (see {@code reorderedEqualsFirst()}),
-     * so all equal joiners form a single run at the front;
-     * this is its length (0 if the joiner starts with a non-equal joiner).
-     * The equal run is merged into one indexer level (the composite key);
-     * every remaining joiner becomes its own single-key level.
-     */
-    private final int equalPrefixLength;
 
     /**
      * @return the factory of the edition in use
@@ -99,41 +70,6 @@ public abstract class AbstractIndexerFactory<Right_> {
 
     protected AbstractIndexerFactory(AbstractJoiner<Right_> joiner) {
         this.joiner = joiner;
-        var joinerCount = joiner.getJoinerCount();
-        var prefix = 0;
-        while (prefix < joinerCount && joiner.getJoinerType(prefix) == JoinerType.EQUAL) {
-            prefix++;
-        }
-        this.equalPrefixLength = prefix;
-    }
-
-    /**
-     * The end-exclusive boundary of each indexer level, top-to-bottom:
-     * the merged equal-prefix level (length {@link #equalPrefixLength}, when {@code >= 1})
-     * followed by one single-joiner level each.
-     * Empty when the joiner has no joiners.
-     * For {@code [EQUAL, EQUAL, LESS_THAN]} this is {@code [2, 3]}
-     * (one merged level spanning indices 0..1, then a single level at index 2).
-     */
-    protected final int[] levelEndIndices() {
-        var joinerCount = joiner.getJoinerCount();
-        if (joinerCount == 0) {
-            return new int[0];
-        }
-        var firstEndExclusive = equalPrefixLength == 0 ? 1 : equalPrefixLength;
-        var levelCount = joinerCount - firstEndExclusive + 1;
-        var endIndices = new int[levelCount];
-        for (var i = 0; i < levelCount; i++) {
-            endIndices[i] = firstEndExclusive + i;
-        }
-        return endIndices;
-    }
-
-    /**
-     * @return the number of leading {@link JoinerType#EQUAL} joiners, merged into level 0 when positive
-     */
-    protected final int getEqualPrefixLength() {
-        return equalPrefixLength;
     }
 
     public AbstractJoiner<Right_> getJoiner() {
@@ -171,7 +107,7 @@ public abstract class AbstractIndexerFactory<Right_> {
             var keyFunction = mappingExtractor.apply(0);
             return a -> CompositeKey.of(keyFunction.apply(a));
         }
-        return combineFactKeysExtractor(buildLevelKeyFunctionList(mappingExtractor));
+        return combineFactKeysExtractor(buildKeyFunctionList(mappingExtractor));
     }
 
     /**
@@ -189,61 +125,16 @@ public abstract class AbstractIndexerFactory<Right_> {
             var keyFunction = mappingExtractor.apply(0);
             return tuple -> CompositeKey.of(keyFunction.apply(tuple.getA()));
         }
-        return combineTupleKeysExtractor(buildLevelKeyFunctionList(mappingExtractor));
+        return combineTupleKeysExtractor(buildKeyFunctionList(mappingExtractor));
     }
 
-    @SuppressWarnings("unchecked")
-    private <A> List<Function<A, Object>> buildLevelKeyFunctionList(IntFunction<Function<A, Object>> mappingExtractor) {
-        var startIndexInclusive = 0;
-        var keyFunctionList = new ArrayList<Function<A, Object>>();
-        for (var endIndexExclusive : levelEndIndices()) {
-            var keyFunctionLength = endIndexExclusive - startIndexInclusive;
-            var levelStart = startIndexInclusive;
-            // The leading EQUAL run is merged into a single composite keyFunction; every other level has length 1.
-            Function<A, Object> keyFunction = switch (keyFunctionLength) {
-                case 1 -> mappingExtractor.apply(levelStart);
-                case 2 -> {
-                    var mapping1 = mappingExtractor.apply(levelStart);
-                    var mapping2 = mappingExtractor.apply(levelStart + 1);
-                    yield a -> new Pair<>(mapping1.apply(a), mapping2.apply(a));
-                }
-                case 3 -> {
-                    var mapping1 = mappingExtractor.apply(levelStart);
-                    var mapping2 = mappingExtractor.apply(levelStart + 1);
-                    var mapping3 = mappingExtractor.apply(levelStart + 2);
-                    yield a -> new Triple<>(mapping1.apply(a), mapping2.apply(a), mapping3.apply(a));
-                }
-                case 4 -> {
-                    var mapping1 = mappingExtractor.apply(levelStart);
-                    var mapping2 = mappingExtractor.apply(levelStart + 1);
-                    var mapping3 = mappingExtractor.apply(levelStart + 2);
-                    var mapping4 = mappingExtractor.apply(levelStart + 3);
-                    yield a -> new Quadruple<>(mapping1.apply(a), mapping2.apply(a), mapping3.apply(a), mapping4.apply(a));
-                }
-                default -> {
-                    Function<A, Object>[] mappings = new Function[keyFunctionLength];
-                    for (var i = 0; i < keyFunctionLength; i++) {
-                        mappings[i] = mappingExtractor.apply(levelStart + i);
-                    }
-                    yield toCompositeKeyFunction(mappings);
-                }
-            };
-            keyFunctionList.add(keyFunction);
-            startIndexInclusive = endIndexExclusive;
+    private <A> List<Function<A, Object>> buildKeyFunctionList(IntFunction<Function<A, Object>> mappingExtractor) {
+        var joinerCount = joiner.getJoinerCount();
+        var keyFunctionList = new ArrayList<Function<A, Object>>(joinerCount);
+        for (var i = 0; i < joinerCount; i++) {
+            keyFunctionList.add(mappingExtractor.apply(i));
         }
         return keyFunctionList;
-    }
-
-    @SafeVarargs
-    private static <A> Function<A, Object> toCompositeKeyFunction(Function<A, Object>... mappings) {
-        return a -> {
-            var mappingCount = mappings.length;
-            var result = new Object[mappingCount];
-            for (var i = 0; i < mappingCount; i++) {
-                result[i] = mappings[i].apply(a);
-            }
-            return new IndexerKey(result);
-        };
     }
 
     private static <A> Function<A, Object> combineFactKeysExtractor(List<Function<A, Object>> keyFunctionList) {
@@ -303,50 +194,9 @@ public abstract class AbstractIndexerFactory<Right_> {
         } else if (joinerCount == 1) {
             return toKeysExtractor(castJoiner.getLeftMapping(0));
         }
-        var startIndexInclusive = 0;
-        var keyFunctionList = new ArrayList<BiFunction<A, B, Object>>();
-        for (var endIndexExclusive : levelEndIndices()) {
-            var keyFunctionLength = endIndexExclusive - startIndexInclusive;
-            var levelStart = startIndexInclusive;
-            // The leading EQUAL run is merged into a single composite keyFunction; every other level has length 1.
-            BiFunction<A, B, Object> keyFunction = switch (keyFunctionLength) {
-                case 1 -> castJoiner.getLeftMapping(levelStart);
-                case 2 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    yield (a, b) -> new Pair<>(mapping1.apply(a, b), mapping2.apply(a, b));
-                }
-                case 3 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    var mapping3 = castJoiner.getLeftMapping(levelStart + 2);
-                    yield (a, b) -> new Triple<>(mapping1.apply(a, b), mapping2.apply(a, b), mapping3.apply(a, b));
-                }
-                case 4 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    var mapping3 = castJoiner.getLeftMapping(levelStart + 2);
-                    var mapping4 = castJoiner.getLeftMapping(levelStart + 3);
-                    yield (a, b) -> new Quadruple<>(mapping1.apply(a, b), mapping2.apply(a, b), mapping3.apply(a, b),
-                            mapping4.apply(a, b));
-                }
-                default -> {
-                    BiFunction<A, B, Object>[] mappings = new BiFunction[keyFunctionLength];
-                    for (var i = 0; i < keyFunctionLength; i++) {
-                        mappings[i] = castJoiner.getLeftMapping(levelStart + i);
-                    }
-                    yield (a, b) -> {
-                        var mappingCount = mappings.length;
-                        var result = new Object[mappingCount];
-                        for (var i = 0; i < mappingCount; i++) {
-                            result[i] = mappings[i].apply(a, b);
-                        }
-                        return new IndexerKey(result);
-                    };
-                }
-            };
-            keyFunctionList.add(keyFunction);
-            startIndexInclusive = endIndexExclusive;
+        var keyFunctionList = new ArrayList<BiFunction<A, B, Object>>(joinerCount);
+        for (var i = 0; i < joinerCount; i++) {
+            keyFunctionList.add(castJoiner.getLeftMapping(i));
         }
         var keyFunctionCount = keyFunctionList.size();
         return switch (keyFunctionCount) {
@@ -385,50 +235,9 @@ public abstract class AbstractIndexerFactory<Right_> {
         } else if (joinerCount == 1) {
             return toKeysExtractor(castJoiner.getLeftMapping(0));
         }
-        var startIndexInclusive = 0;
-        var keyFunctionList = new ArrayList<TriFunction<A, B, C, Object>>();
-        for (var endIndexExclusive : levelEndIndices()) {
-            var keyFunctionLength = endIndexExclusive - startIndexInclusive;
-            var levelStart = startIndexInclusive;
-            // The leading EQUAL run is merged into a single composite keyFunction; every other level has length 1.
-            TriFunction<A, B, C, Object> keyFunction = switch (keyFunctionLength) {
-                case 1 -> castJoiner.getLeftMapping(levelStart);
-                case 2 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    yield (a, b, c) -> new Pair<>(mapping1.apply(a, b, c), mapping2.apply(a, b, c));
-                }
-                case 3 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    var mapping3 = castJoiner.getLeftMapping(levelStart + 2);
-                    yield (a, b, c) -> new Triple<>(mapping1.apply(a, b, c), mapping2.apply(a, b, c), mapping3.apply(a, b, c));
-                }
-                case 4 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    var mapping3 = castJoiner.getLeftMapping(levelStart + 2);
-                    var mapping4 = castJoiner.getLeftMapping(levelStart + 3);
-                    yield (a, b, c) -> new Quadruple<>(mapping1.apply(a, b, c), mapping2.apply(a, b, c),
-                            mapping3.apply(a, b, c), mapping4.apply(a, b, c));
-                }
-                default -> {
-                    TriFunction<A, B, C, Object>[] mappings = new TriFunction[keyFunctionLength];
-                    for (var i = 0; i < keyFunctionLength; i++) {
-                        mappings[i] = castJoiner.getLeftMapping(levelStart + i);
-                    }
-                    yield (a, b, c) -> {
-                        var mappingCount = mappings.length;
-                        var result = new Object[mappingCount];
-                        for (var i = 0; i < mappingCount; i++) {
-                            result[i] = mappings[i].apply(a, b, c);
-                        }
-                        return new IndexerKey(result);
-                    };
-                }
-            };
-            keyFunctionList.add(keyFunction);
-            startIndexInclusive = endIndexExclusive;
+        var keyFunctionList = new ArrayList<TriFunction<A, B, C, Object>>(joinerCount);
+        for (var i = 0; i < joinerCount; i++) {
+            keyFunctionList.add(castJoiner.getLeftMapping(i));
         }
         var keyFunctionCount = keyFunctionList.size();
         return switch (keyFunctionCount) {
@@ -469,51 +278,9 @@ public abstract class AbstractIndexerFactory<Right_> {
         } else if (joinerCount == 1) {
             return toKeysExtractor(castJoiner.getLeftMapping(0));
         }
-        var startIndexInclusive = 0;
-        var keyFunctionList = new ArrayList<QuadFunction<A, B, C, D, Object>>();
-        for (var endIndexExclusive : levelEndIndices()) {
-            var keyFunctionLength = endIndexExclusive - startIndexInclusive;
-            var levelStart = startIndexInclusive;
-            // The leading EQUAL run is merged into a single composite keyFunction; every other level has length 1.
-            QuadFunction<A, B, C, D, Object> keyFunction = switch (keyFunctionLength) {
-                case 1 -> castJoiner.getLeftMapping(levelStart);
-                case 2 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    yield (a, b, c, d) -> new Pair<>(mapping1.apply(a, b, c, d), mapping2.apply(a, b, c, d));
-                }
-                case 3 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    var mapping3 = castJoiner.getLeftMapping(levelStart + 2);
-                    yield (a, b, c, d) -> new Triple<>(mapping1.apply(a, b, c, d), mapping2.apply(a, b, c, d),
-                            mapping3.apply(a, b, c, d));
-                }
-                case 4 -> {
-                    var mapping1 = castJoiner.getLeftMapping(levelStart);
-                    var mapping2 = castJoiner.getLeftMapping(levelStart + 1);
-                    var mapping3 = castJoiner.getLeftMapping(levelStart + 2);
-                    var mapping4 = castJoiner.getLeftMapping(levelStart + 3);
-                    yield (a, b, c, d) -> new Quadruple<>(mapping1.apply(a, b, c, d), mapping2.apply(a, b, c, d),
-                            mapping3.apply(a, b, c, d), mapping4.apply(a, b, c, d));
-                }
-                default -> {
-                    QuadFunction<A, B, C, D, Object>[] mappings = new QuadFunction[keyFunctionLength];
-                    for (var i = 0; i < keyFunctionLength; i++) {
-                        mappings[i] = castJoiner.getLeftMapping(levelStart + i);
-                    }
-                    yield (a, b, c, d) -> {
-                        var mappingCount = mappings.length;
-                        var result = new Object[mappingCount];
-                        for (var i = 0; i < mappingCount; i++) {
-                            result[i] = mappings[i].apply(a, b, c, d);
-                        }
-                        return new IndexerKey(result);
-                    };
-                }
-            };
-            keyFunctionList.add(keyFunction);
-            startIndexInclusive = endIndexExclusive;
+        var keyFunctionList = new ArrayList<QuadFunction<A, B, C, D, Object>>(joinerCount);
+        for (var i = 0; i < joinerCount; i++) {
+            keyFunctionList.add(castJoiner.getLeftMapping(i));
         }
         var keyFunctionCount = keyFunctionList.size();
         return switch (keyFunctionList.size()) {
@@ -570,7 +337,7 @@ public abstract class AbstractIndexerFactory<Right_> {
      */
     protected final <T> Supplier<Indexer<T>> buildIndexerChain(boolean isLeftBridge, int fromLevelInclusive,
             Supplier<Indexer<T>> backendSupplier) {
-        return buildIndexerChain(isLeftBridge, fromLevelInclusive, levelEndIndices().length, backendSupplier);
+        return buildIndexerChain(isLeftBridge, fromLevelInclusive, joiner.getJoinerCount(), backendSupplier);
     }
 
     /**
@@ -588,13 +355,12 @@ public abstract class AbstractIndexerFactory<Right_> {
     protected final <T> Supplier<Indexer<T>> buildIndexerChain(boolean isLeftBridge, int fromLevelInclusive,
             int toLevelExclusive, Supplier<Indexer<T>> downstreamSupplier) {
         // Build children-first, so iterate the levels bottom-up (the leaf is the highest indexPropertyId).
-        // A level's joiner type is the type of any joiner it spans; the merged equal prefix (level 0) is EQUAL.
-        var endIndices = levelEndIndices();
+        var levelCount = joiner.getJoinerCount();
         var downstreamIndexerSupplier = downstreamSupplier;
         for (var indexPropertyId = toLevelExclusive - 1; indexPropertyId >= fromLevelInclusive; indexPropertyId--) {
-            var joinerType = joiner.getJoinerType(endIndices[indexPropertyId] - 1);
+            var joinerType = joiner.getJoinerType(indexPropertyId);
             KeyUnpacker<?> keyUnpacker =
-                    endIndices.length == 1 ? KeyUnpacker.single() : KeyUnpacker.composite(indexPropertyId);
+                    levelCount == 1 ? KeyUnpacker.single() : KeyUnpacker.composite(indexPropertyId);
             var actualDownstreamIndexerSupplier = downstreamIndexerSupplier;
             downstreamIndexerSupplier =
                     () -> buildIndexerPart(isLeftBridge, joinerType, keyUnpacker, actualDownstreamIndexerSupplier);
