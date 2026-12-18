@@ -18,8 +18,11 @@ import ai.timefold.solver.core.api.solver.change.ProblemChange;
  * <p>
  * The constraints in a {@link ConstraintProvider} rely on problem facts for {@link ConstraintFactory#forEach(Class)}.
  * <p>
- * Do not annotate {@link PlanningEntity} or {@link ConstraintWeightOverrides} fields as a problem fact:
- * they are automatically available as facts for {@link ConstraintFactory#forEach(Class)}.
+ * The property must not hold a {@link PlanningEntity planning entity}, genuine or shadow,
+ * not even when its declared type allows it; the solver fails fast if it does.
+ * Planning entities belong in a {@link PlanningEntityCollectionProperty} or a {@link PlanningEntityProperty}.
+ * Do not annotate {@link ConstraintWeightOverrides} fields as a problem fact either.
+ * Both are automatically available as facts for {@link ConstraintFactory#forEach(Class)}.
  *
  * @see ProblemFactCollectionProperty
  */
