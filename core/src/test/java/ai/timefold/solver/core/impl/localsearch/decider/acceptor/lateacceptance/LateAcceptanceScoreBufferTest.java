@@ -106,4 +106,40 @@ class LateAcceptanceScoreBufferTest {
             assertThat(buffer.<SimpleScore> get(i)).isEqualTo(resetScore);
         }
     }
+
+    @Test
+    void shiftAddsToEverySlot() {
+        var buffer = new LateAcceptanceScoreBuffer(3, InnerScore.fullyAssigned(SimpleScore.of(-1000)));
+        buffer.update(InnerScore.fullyAssigned(SimpleScore.of(-900))); // slot 0; cursor → 1
+        buffer.shift(SimpleScore.of(400));
+        assertThat(buffer.<SimpleScore> get(0)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-500)));
+        assertThat(buffer.<SimpleScore> get(1)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-600)));
+        assertThat(buffer.<SimpleScore> get(2)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-600)));
+        // The cursor does not move
+        assertThat(buffer.<SimpleScore> getCurrent()).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-600)));
+    }
+
+    @Test
+    void shiftAppliesToLazilyResetSlots() {
+        var buffer = new LateAcceptanceScoreBuffer(3, InnerScore.fullyAssigned(SimpleScore.of(-1000)));
+        buffer.update(InnerScore.fullyAssigned(SimpleScore.of(-900)));
+        buffer.tryReset(InnerScore.fullyAssigned(SimpleScore.of(-200)));
+        buffer.shift(SimpleScore.of(50));
+        for (var i = 0; i < 3; i++) {
+            assertThat(buffer.<SimpleScore> get(i)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-150)));
+        }
+        // A later reset still replaces the shifted slots
+        var resetScore = InnerScore.fullyAssigned(SimpleScore.of(-100));
+        buffer.tryReset(resetScore);
+        for (var i = 0; i < 3; i++) {
+            assertThat(buffer.<SimpleScore> get(i)).isEqualTo(resetScore);
+        }
+    }
+
+    @Test
+    void shiftKeepsUnassignedCount() {
+        var buffer = new LateAcceptanceScoreBuffer(1, InnerScore.withUnassignedCount(SimpleScore.of(-1000), 2));
+        buffer.shift(SimpleScore.of(400));
+        assertThat(buffer.<SimpleScore> get(0)).isEqualTo(InnerScore.withUnassignedCount(SimpleScore.of(-600), 2));
+    }
 }

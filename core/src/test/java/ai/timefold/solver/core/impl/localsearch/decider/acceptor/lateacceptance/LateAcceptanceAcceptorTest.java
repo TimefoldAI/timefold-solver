@@ -378,6 +378,53 @@ class LateAcceptanceAcceptorTest extends AbstractAcceptorTest {
     }
 
     @Test
+    void shiftLateScoresOnOutlierGain() {
+        var acceptor = stepThroughOutlierGain(true);
+        // The gain of 500 is 400 above the limit of 100: the two older late scores move up by 400.
+        assertThat(acceptor.getScore(0)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-470)));
+        assertThat(acceptor.getScore(1)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-580)));
+        assertThat(acceptor.getScore(2)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-570)));
+    }
+
+    @Test
+    void keepLateScoresOnOutlierGainByDefault() {
+        var acceptor = stepThroughOutlierGain(false);
+        assertThat(acceptor.getScore(0)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-470)));
+        assertThat(acceptor.getScore(1)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-980)));
+        assertThat(acceptor.getScore(2)).isEqualTo(InnerScore.fullyAssigned(SimpleScore.of(-970)));
+    }
+
+    /**
+     * Takes three steps with a gain of 10 each, then one step with a gain of 500.
+     */
+    private static LateAcceptanceAcceptor<Object> stepThroughOutlierGain(boolean outlierShiftEnabled) {
+        var acceptor = new LateAcceptanceAcceptor<>();
+        acceptor.setLateAcceptanceSize(3);
+        acceptor.setOutlierShiftEnabled(outlierShiftEnabled);
+
+        var scoreDirector = mock(InnerScoreDirector.class);
+        when(scoreDirector.getScoreDefinition()).thenReturn(new SimpleScoreDefinition());
+        var solverScope = new SolverScope<>();
+        solverScope.setScoreDirector(scoreDirector);
+        solverScope.setInitializedBestScore(SimpleScore.of(-1000));
+        var phaseScope = new LocalSearchPhaseScope<>(solverScope, 0);
+        var lastCompletedStepScope = new LocalSearchStepScope<>(phaseScope, -1);
+        lastCompletedStepScope.setInitializedScore(SimpleScore.of(-1000));
+        phaseScope.setLastCompletedStepScope(lastCompletedStepScope);
+        acceptor.phaseStarted(phaseScope);
+
+        for (var stepScore : new int[] { -990, -980, -970, -470 }) {
+            var stepScope = new LocalSearchStepScope<>(phaseScope);
+            acceptor.stepStarted(stepScope);
+            stepScope.setInitializedScore(SimpleScore.of(stepScore));
+            solverScope.setInitializedBestScore(SimpleScore.of(stepScore));
+            acceptor.stepEnded(stepScope);
+            phaseScope.setLastCompletedStepScope(stepScope);
+        }
+        return acceptor;
+    }
+
+    @Test
     void zeroLateAcceptanceSize() {
         var acceptor = new LateAcceptanceAcceptor<>();
         acceptor.setLateAcceptanceSize(0);

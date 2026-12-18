@@ -46,7 +46,7 @@ public class AcceptorFactory<Solution_> {
                 buildValueTabuAcceptor(configPolicy),
                 buildMoveTabuAcceptor(configPolicy),
                 buildSimulatedAnnealingAcceptor(configPolicy),
-                buildLateAcceptanceAcceptor(),
+                buildLateAcceptanceAcceptor(configPolicy),
                 buildDiversifiedLateAcceptanceAcceptor(configPolicy),
                 buildGreatDelugeAcceptor(configPolicy))
                 .filter(Objects::nonNull)
@@ -189,7 +189,7 @@ public class AcceptorFactory<Solution_> {
         return acceptor;
     }
 
-    private LateAcceptanceAcceptor<Solution_> buildLateAcceptanceAcceptor() {
+    private LateAcceptanceAcceptor<Solution_> buildLateAcceptanceAcceptor(HeuristicConfigPolicy<Solution_> configPolicy) {
         var hasLA = acceptorTypeListsContainsAcceptorType(AcceptorType.LATE_ACCEPTANCE);
         var hasDLAS = acceptorTypeListsContainsAcceptorType(AcceptorType.DIVERSIFIED_LATE_ACCEPTANCE);
         var hasSetting = acceptorConfig.getLateAcceptanceSize() != null;
@@ -198,6 +198,7 @@ public class AcceptorFactory<Solution_> {
         }
         var acceptor = new LateAcceptanceAcceptor<Solution_>();
         acceptor.setLateAcceptanceSize(Objects.requireNonNullElse(acceptorConfig.getLateAcceptanceSize(), 400));
+        acceptor.setOutlierShiftEnabled(configPolicy.isPreviewFeatureEnabled(PreviewFeature.LATE_ACCEPTANCE_OUTLIER_SHIFT));
         return acceptor;
     }
 

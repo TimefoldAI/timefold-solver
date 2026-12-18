@@ -20,6 +20,13 @@ package ai.timefold.solver.core.config.solver;
 public enum PreviewFeature {
 
     DIVERSIFIED_LATE_ACCEPTANCE,
+    /**
+     * Makes Late Acceptance shift its late scores
+     * when one step improves the last score level by much more than the recent steps did.
+     * Without it, such a step lets the next steps undo many small improvements.
+     * This is an experiment, and it has no effect on other local search types.
+     */
+    LATE_ACCEPTANCE_OUTLIER_SHIFT,
     PLANNING_SOLUTION_DIFF,
     /**
      * Unlike other preview features, Neighborhoods are an active research project.

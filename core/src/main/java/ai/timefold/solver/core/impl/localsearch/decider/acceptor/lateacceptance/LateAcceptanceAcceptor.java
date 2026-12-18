@@ -12,11 +12,29 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
     protected int lateAcceptanceSize = -1;
     protected boolean hillClimbingEnabled = true;
 
+    protected boolean outlierShiftEnabled = false;
+
     private LateAcceptanceScoreBuffer scoreBuffer;
     private LevelScoreState<Solution_> bestScoreState;
+    @SuppressWarnings("rawtypes")
+    private StepGainLimiter stepGainLimiter;
+    @SuppressWarnings("rawtypes")
+    private InnerScore previousStepScore;
 
     public void setLateAcceptanceSize(int lateAcceptanceSize) {
         this.lateAcceptanceSize = lateAcceptanceSize;
+    }
+
+    public boolean isOutlierShiftEnabled() {
+        return outlierShiftEnabled;
+    }
+
+    /**
+     * @param outlierShiftEnabled true to shift the late scores when one step improves the last score level
+     *        by much more than the recent steps did
+     */
+    public void setOutlierShiftEnabled(boolean outlierShiftEnabled) {
+        this.outlierShiftEnabled = outlierShiftEnabled;
     }
 
     public void setHillClimbingEnabled(boolean hillClimbingEnabled) {
@@ -36,6 +54,8 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
         var scoreDefinition = phaseScope.getSolverScope().getScoreDefinition();
         bestScoreState = scoreDefinition.getLevelsSize() > 1 ? new DefaultLevelScoreState<>(initialScore, scoreDefinition)
                 : new NoOpLevelScoreState<>();
+        stepGainLimiter = outlierShiftEnabled ? new StepGainLimiter<>(lateAcceptanceSize) : null;
+        previousStepScore = initialScore;
     }
 
     private void validate() {
@@ -70,10 +90,25 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
     @Override
     public void stepEnded(LocalSearchStepScope<Solution_> stepScope) {
         super.stepEnded(stepScope);
+        if (stepGainLimiter != null) {
+            shiftOnOutlierGain(stepScope.getScore());
+        }
         scoreBuffer.update(stepScope.getScore());
         if (bestScoreState.isNonDominatedLevelChanged(stepScope)) {
             scoreBuffer.tryReset(stepScope.getPhaseScope().getBestScore());
         }
+    }
+
+    /**
+     * Runs before the step score enters the buffer, so only the older late scores move.
+     */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private void shiftOnOutlierGain(InnerScore stepScore) {
+        var excess = (Score) stepGainLimiter.findExcess(previousStepScore, stepScore);
+        if (excess != null) {
+            scoreBuffer.shift(excess);
+        }
+        previousStepScore = stepScore;
     }
 
     @Override
@@ -81,6 +116,8 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
         super.phaseEnded(phaseScope);
         scoreBuffer = null;
         bestScoreState = null;
+        stepGainLimiter = null;
+        previousStepScore = null;
     }
 
     protected <Score_ extends Score<Score_>> InnerScore<Score_> getScore(int i) {

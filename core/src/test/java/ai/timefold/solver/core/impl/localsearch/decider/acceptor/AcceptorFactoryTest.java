@@ -16,6 +16,7 @@ import ai.timefold.solver.core.config.localsearch.decider.acceptor.AcceptorType;
 import ai.timefold.solver.core.config.localsearch.decider.acceptor.LocalSearchAcceptorConfig;
 import ai.timefold.solver.core.config.localsearch.decider.acceptor.stepcountinghillclimbing.StepCountingHillClimbingType;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
+import ai.timefold.solver.core.config.solver.PreviewFeature;
 import ai.timefold.solver.core.impl.heuristic.HeuristicConfigPolicy;
 import ai.timefold.solver.core.impl.localsearch.decider.acceptor.greatdeluge.GreatDelugeAcceptor;
 import ai.timefold.solver.core.impl.localsearch.decider.acceptor.hillclimbing.HillClimbingAcceptor;
@@ -88,6 +89,22 @@ class AcceptorFactoryTest {
         acceptorFactory = AcceptorFactory.create(localSearchAcceptorConfig);
         acceptor = acceptorFactory.buildAcceptor(heuristicConfigPolicy);
         assertThat(acceptor).isExactlyInstanceOf(LateAcceptanceAcceptor.class);
+    }
+
+    @Test
+    <Solution_> void lateAcceptanceOutlierShiftFollowsPreviewFeature() {
+        var localSearchAcceptorConfig = new LocalSearchAcceptorConfig()
+                .withAcceptorTypeList(List.of(AcceptorType.LATE_ACCEPTANCE));
+        HeuristicConfigPolicy<Solution_> heuristicConfigPolicy = mock(HeuristicConfigPolicy.class);
+        AcceptorFactory<Solution_> acceptorFactory = AcceptorFactory.create(localSearchAcceptorConfig);
+        assertThat(acceptorFactory.buildAcceptor(heuristicConfigPolicy))
+                .isInstanceOfSatisfying(LateAcceptanceAcceptor.class,
+                        acceptor -> assertThat(acceptor.isOutlierShiftEnabled()).isFalse());
+
+        when(heuristicConfigPolicy.isPreviewFeatureEnabled(PreviewFeature.LATE_ACCEPTANCE_OUTLIER_SHIFT)).thenReturn(true);
+        assertThat(acceptorFactory.buildAcceptor(heuristicConfigPolicy))
+                .isInstanceOfSatisfying(LateAcceptanceAcceptor.class,
+                        acceptor -> assertThat(acceptor.isOutlierShiftEnabled()).isTrue());
     }
 
     @Test
