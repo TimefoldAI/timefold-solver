@@ -26,6 +26,11 @@ class NodeTopologicalOrderQueueTest {
             }
 
             @Override
+            public PrimitiveIterator.OfInt nodeComponent(int query) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public boolean isLooped(LoopedTracker loopedTracker, int node) {
                 throw new UnsupportedOperationException();
             }

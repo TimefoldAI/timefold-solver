@@ -84,7 +84,7 @@ public class DefaultShadowVariableSessionFactory<Solution_> {
         public GraphDescriptor(SolutionDescriptor<Solution_> solutionDescriptor,
                 ChangedVariableNotifier<Solution_> changedVariableNotifier,
                 Object... entities) {
-            this(new ConsistencyTracker<>(), solutionDescriptor, !solutionDescriptor.hasAnyShadowVariablesInconsistentMember(),
+            this(new ConsistencyTracker<>(), solutionDescriptor, !solutionDescriptor.mustProcessLoops(),
                     new VariableReferenceGraphBuilder<>(changedVariableNotifier),
                     entities, DefaultTopologicalOrderGraph::new);
         }

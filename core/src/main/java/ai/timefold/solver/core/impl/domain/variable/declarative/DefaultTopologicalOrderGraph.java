@@ -90,6 +90,12 @@ public class DefaultTopologicalOrderGraph implements TopologicalOrderGraph {
     }
 
     @Override
+    public PrimitiveIterator.OfInt nodeComponent(int query) {
+        return componentMap.get(query).stream().mapToInt(Integer::intValue)
+                .iterator();
+    }
+
+    @Override
     public boolean isLooped(LoopedTracker loopedTracker, int node) {
         return switch (loopedTracker.status(node)) {
             case UNKNOWN -> {
@@ -154,12 +160,13 @@ public class DefaultTopologicalOrderGraph implements TopologicalOrderGraph {
                     isNodeInLoopedComponent[node] = isComponentLooped;
                     changed.set(node);
                 }
-                ordIndex++;
 
                 if (node == Integer.MAX_VALUE) {
                     break;
                 }
             }
+            // All nodes in the same component have the same topological index
+            ordIndex++;
         }
         return anyLooped;
     }

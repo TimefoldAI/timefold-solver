@@ -34,6 +34,8 @@ public sealed interface VariableUpdater<Solution_> permits DefaultVariableUpdate
      */
     EntityConsistencyState<Solution_, Object> entityConsistencyState();
 
+    boolean isLoopable();
+
     /**
      * Recomputes the updater's shadow variables on the given entity,
      * or sets them to null when the entity is part of a dependency loop.

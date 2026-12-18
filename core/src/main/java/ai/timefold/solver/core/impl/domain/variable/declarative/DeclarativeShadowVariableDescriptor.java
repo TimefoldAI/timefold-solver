@@ -24,6 +24,7 @@ public class DeclarativeShadowVariableDescriptor<Solution_> extends ShadowVariab
     String[] sourcePaths;
     String alignmentKey;
     Function<Object, Object> alignmentKeyMap;
+    boolean loopable;
 
     public DeclarativeShadowVariableDescriptor(int ordinal,
             EntityDescriptor<Solution_> entityDescriptor,
@@ -38,7 +39,7 @@ public class DeclarativeShadowVariableDescriptor<Solution_> extends ShadowVariab
         if (methodName.isEmpty()) {
             throw new IllegalStateException("DeclarativeShadowVariableDescriptor was created when method is empty.");
         }
-
+        this.loopable = annotation.loopable();
         var solutionClass = entityDescriptor.getSolutionDescriptor().getSolutionClass();
         var method = ReflectionHelper.getDeclaredMethod(variableMemberAccessor.getDeclaringClass(), methodName);
         if (method == null) {
@@ -173,5 +174,9 @@ public class DeclarativeShadowVariableDescriptor<Solution_> extends ShadowVariab
 
     public RootVariableSource<?, ?>[] getSources() {
         return sources;
+    }
+
+    public boolean isLoopable() {
+        return loopable;
     }
 }
