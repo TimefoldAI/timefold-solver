@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Random;
 
 import ai.timefold.solver.core.api.score.stream.Joiners;
+import ai.timefold.solver.core.impl.bavet.bi.joiner.BiJoinerComber;
 import ai.timefold.solver.core.impl.bavet.bi.joiner.DefaultBiJoiner;
 import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
 
@@ -35,14 +36,14 @@ class WrittenOrderIndexTest {
 
     @Test
     void equalAfterOtherJoinerIsNotTheTopLevel() {
-        var factory = new DefaultIndexerFactory<>(JOINERS.getFirst());
+        var factory = new DefaultIndexerFactory<>(combed(JOINERS.getFirst()));
         assertThat(factory.buildIndexer(true)).isInstanceOf(ComparisonIndexer.class);
         assertThat(factory.buildIndexer(false)).isInstanceOf(ComparisonIndexer.class);
     }
 
     @Test
     void eachJoinerIsOneLevel() {
-        var factory = new DefaultIndexerFactory<>(JOINERS.getLast());
+        var factory = new DefaultIndexerFactory<>(combed(JOINERS.getLast()));
         var key = (CompositeKey) factory.<Item> buildUniLeftFactKeysExtractor()
                 .apply(new Item(7, 2, 5, 9, List.of()));
         assertThat((Object) key.get(0)).isEqualTo(2);
@@ -69,7 +70,7 @@ class WrittenOrderIndexTest {
     }
 
     private static void assertSameMatches(DefaultBiJoiner<Item, Item> joiner, List<Item> items) {
-        var factory = new DefaultIndexerFactory<>(joiner);
+        var factory = new DefaultIndexerFactory<>(combed(joiner));
         var leftKeys = factory.<Item> buildUniLeftKeysExtractor();
         var rightKeys = factory.buildRightKeysExtractor();
         Indexer<Item> leftIndexer = factory.buildIndexer(true);
@@ -101,4 +102,12 @@ class WrittenOrderIndexTest {
             assertThat(rightIndexer.size(leftKey)).isEqualTo(expectedRight.size());
         }
     }
+
+    /**
+     * The joiner as the stream gives it to the factory.
+     */
+    private static DefaultBiJoiner<Item, Item> combed(DefaultBiJoiner<Item, Item> joiner) {
+        return BiJoinerComber.comb(joiner).getMergedJoiner();
+    }
+
 }
