@@ -62,7 +62,10 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
         var scoreDefinition = phaseScope.getSolverScope().getScoreDefinition();
         bestScoreState = scoreDefinition.getLevelsSize() > 1 ? new DefaultLevelScoreState<>(initialScore, scoreDefinition)
                 : new NoOpLevelScoreState<>();
-        stepGainLimiter = outlierShiftEnabled ? new StepGainLimiter<>(lateAcceptanceSize) : null;
+        var experimentEnabled = outlierShiftEnabled || Boolean.getBoolean("timefold.experiment.lateAcceptanceOutlierShift");
+        logger.info("EXPERIMENT Late Acceptance outlier shift enabled ({}), lateAcceptanceSize ({}).", experimentEnabled,
+                lateAcceptanceSize);
+        stepGainLimiter = experimentEnabled ? new StepGainLimiter<>(lateAcceptanceSize) : null;
         previousStepScore = initialScore;
         outlierShiftCount = 0;
     }
@@ -117,7 +120,8 @@ public class LateAcceptanceAcceptor<Solution_> extends AbstractAcceptor<Solution
         if (excess != null) {
             scoreBuffer.shift(excess);
             outlierShiftCount++;
-            logger.trace("        Late scores shifted by ({}) after a step with an outlier gain.", excess);
+            logger.info("EXPERIMENT Late scores shifted by ({}) at step score ({}), shift count ({}).", excess, stepScore,
+                    outlierShiftCount);
         }
         previousStepScore = stepScore;
     }
