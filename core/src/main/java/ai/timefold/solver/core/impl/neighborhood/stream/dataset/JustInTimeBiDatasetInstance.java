@@ -107,9 +107,6 @@ public final class JustInTimeBiDatasetInstance<Solution_, A, B> implements BiDat
 
         @Override
         public @Nullable B next() {
-            if (!hasNext()) {
-                throw new NoSuchElementException();
-            }
             return tupleIterator.next().getA();
         }
 
@@ -165,7 +162,7 @@ public final class JustInTimeBiDatasetInstance<Solution_, A, B> implements BiDat
 
         @Override
         public final void next() {
-            if (!hasNext()) {
+            if (pendingRightTuple == null && !hasNext()) {
                 throw new NoSuchElementException();
             }
             currentLeftTuple = pendingLeftTuple;

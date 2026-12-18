@@ -55,7 +55,7 @@ final class UniRandomMoveIterator<Solution_, A> implements Iterator<Move<Solutio
 
     @Override
     public Move<Solution_> next() {
-        if (!hasNext()) {
+        if (nextMove == null && !hasNext()) {
             throw new NoSuchElementException();
         }
         var result = Objects.requireNonNull(nextMove);

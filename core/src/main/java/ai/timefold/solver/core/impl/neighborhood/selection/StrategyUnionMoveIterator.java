@@ -116,7 +116,7 @@ public final class StrategyUnionMoveIterator<Solution_> implements Iterator<Move
 
     @Override
     public Move<Solution_> next() {
-        if (!hasNext()) {
+        if (chosenIndex < 0 && !hasNext()) {
             throw new NoSuchElementException();
         }
         var index = chosenIndex;

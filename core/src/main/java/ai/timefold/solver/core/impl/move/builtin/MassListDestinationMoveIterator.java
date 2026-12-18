@@ -99,7 +99,7 @@ public final class MassListDestinationMoveIterator<Solution_, Entity_, Value_> i
 
     @Override
     public Move<Solution_> next() {
-        if (!hasNext()) {
+        if (nextMove == null && !hasNext()) {
             throw new NoSuchElementException();
         }
         var move = Objects.requireNonNull(nextMove);

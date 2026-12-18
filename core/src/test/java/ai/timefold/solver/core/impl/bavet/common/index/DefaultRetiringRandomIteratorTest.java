@@ -90,6 +90,19 @@ class DefaultRetiringRandomIteratorTest {
     }
 
     @Test
+    void clearingTheSourceBetweenHasNextAndNextFails() {
+        var list = new ElementAwareArrayList<String>();
+        IntStream.range(0, 4).forEach(i -> list.addEntry("e" + i));
+
+        var iterator = new DefaultRetiringRandomIterator<>(list, new Random(0));
+        assertThat(iterator.hasNext()).isTrue();
+        list.clear();
+        assertThatExceptionOfType(IllegalStateException.class)
+                .isThrownBy(iterator::next)
+                .withMessageContaining("changed");
+    }
+
+    @Test
     void singleElementSetPickAndRetire() {
         var list = List.of("A");
         var set = new DefaultRetiringRandomIterator<>(toEntries(list), new Random(0));
