@@ -29,13 +29,26 @@ class WrittenOrderIndexTest {
             (DefaultBiJoiner<Item, Item>) Joiners.containing(Item::tags, (Item item) -> "T" + item.group())
                     .and(Joiners.equal(Item::group)),
             (DefaultBiJoiner<Item, Item>) Joiners.greaterThan(Item::id).and(Joiners.equal(Item::group))
-                    .and(Joiners.lessThanOrEqual(Item::start, Item::end)));
+                    .and(Joiners.lessThanOrEqual(Item::start, Item::end)),
+            (DefaultBiJoiner<Item, Item>) Joiners.equal(Item::group).and(Joiners.equal(Item::id))
+                    .and(Joiners.lessThan(Item::start)));
 
     @Test
     void equalAfterOtherJoinerIsNotTheTopLevel() {
         var factory = new DefaultIndexerFactory<>(JOINERS.getFirst());
         assertThat(factory.buildIndexer(true)).isInstanceOf(ComparisonIndexer.class);
         assertThat(factory.buildIndexer(false)).isInstanceOf(ComparisonIndexer.class);
+    }
+
+    @Test
+    void eachJoinerIsOneLevel() {
+        var factory = new DefaultIndexerFactory<>(JOINERS.getLast());
+        var key = (CompositeKey) factory.<Item> buildUniLeftFactKeysExtractor()
+                .apply(new Item(7, 2, 5, 9, List.of()));
+        assertThat((Object) key.get(0)).isEqualTo(2);
+        assertThat((Object) key.get(1)).isEqualTo(7);
+        assertThat((Object) key.get(2)).isEqualTo(5);
+        assertThat(factory.buildIndexer(true)).isInstanceOf(EqualIndexer.class);
     }
 
     @Test
