@@ -7,6 +7,10 @@
 Before writing any code, it helps to think through your domain model on paper.
 This guide walks you through the process of translating a real-world planning problem into a model that Timefold Solver can work with: identifying which parts of your domain change during planning, which relationships become planning variables, and how to structure entities to keep the search space manageable.
 
+TIP: Before you model, write down what the model must do.
+The https://prd.timefold.ai[PRD Assistant] interviews you about your planning problem and writes a requirements document.
+Use that requirements document as the input for the first step of this guide.
+
 The structure of your model directly affects the size of the search space. Poor choices can make even small problems slow to solve.
 
 [NOTE]
