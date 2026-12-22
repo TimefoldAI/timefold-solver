@@ -16,6 +16,9 @@ This documentation provides guidance on using our open-source solver to build cu
 For common planning problems, we also offer Expert models that you can integrate through our REST API.
 
 Explore our documentation and available models https://docs.timefold.ai/[here]
+
+Need help defining your requirements?
+Start with the https://docs.timefold.ai/prd-assistant/latest/introduction.html[PRD Assistant], which interviews you about your planning problem and writes down what your model needs to do.
 ====
 
 .Timefold Solver's use cases include vehicle routing, employee scheduling, rostering, bin packing, and equipment scheduling.
