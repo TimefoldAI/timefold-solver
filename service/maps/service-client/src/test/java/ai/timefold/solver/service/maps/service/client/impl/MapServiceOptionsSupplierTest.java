@@ -62,6 +62,7 @@ class MapServiceOptionsSupplierTest {
 
         System.setProperty(MapServiceOptionsSupplier.TENANT_ID_PROPERTY, "tenant-1");
         System.setProperty(MapServiceOptionsSupplier.ORGANIZATION_ID_PROPERTY, "organization-1");
+        System.setProperty(MapServiceOptionsSupplier.PLAN_PROPERTY, "pro");
         System.setProperty(MapServiceOptionsSupplier.TRANSPORT_TYPE_PROPERTY, "bicycle");
         System.setProperty(MapServiceOptionsSupplier.USE_TRAFFIC_PROPERTY, "true");
         try {
@@ -69,20 +70,21 @@ class MapServiceOptionsSupplierTest {
         } finally {
             System.clearProperty(MapServiceOptionsSupplier.TENANT_ID_PROPERTY);
             System.clearProperty(MapServiceOptionsSupplier.ORGANIZATION_ID_PROPERTY);
+            System.clearProperty(MapServiceOptionsSupplier.PLAN_PROPERTY);
             System.clearProperty(MapServiceOptionsSupplier.TRANSPORT_TYPE_PROPERTY);
             System.clearProperty(MapServiceOptionsSupplier.USE_TRAFFIC_PROPERTY);
         }
 
         assertThat(supplier.getOptions()).contains("tenantId:tenant-1").contains("organizationId:organization-1")
-                .contains("bicycle");
+                .contains("plan:pro").contains("bicycle");
         assertThat(supplier.isUseTraffic()).isTrue();
     }
 
     @Test
-    void tenantAndOrganizationAreAddedWhenConfigured() {
-        assertThat(supplierFor(Optional.of("a-tenant"), Optional.of("an-organization")).getOptions())
-                .isEqualTo("tenantId:a-tenant,organizationId:an-organization,transportType:car");
-        assertThat(supplierFor(Optional.of("a-tenant"), Optional.empty()).getOptions())
+    void tenantOrganizationAndPlanAreAddedWhenConfigured() {
+        assertThat(supplierFor(Optional.of("a-tenant"), Optional.of("an-organization"), Optional.of("a-plan")).getOptions())
+                .isEqualTo("tenantId:a-tenant,organizationId:an-organization,plan:a-plan,transportType:car");
+        assertThat(supplierFor(Optional.of("a-tenant"), Optional.empty(), Optional.empty()).getOptions())
                 .isEqualTo("tenantId:a-tenant,transportType:car");
     }
 
@@ -92,9 +94,10 @@ class MapServiceOptionsSupplierTest {
                 Optional.ofNullable(allowedTransportTypes));
     }
 
-    private static MapServiceOptionsSupplier supplierFor(Optional<String> tenantId, Optional<String> organizationId) {
+    private static MapServiceOptionsSupplier supplierFor(Optional<String> tenantId, Optional<String> organizationId,
+            Optional<String> plan) {
         return new MapServiceOptionsSupplier(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), tenantId, organizationId, Optional.empty(), Optional.empty(),
-                Optional.empty());
+                Optional.empty(), Optional.empty(), tenantId, organizationId, plan, Optional.empty(),
+                Optional.empty(), Optional.empty());
     }
 }
