@@ -204,7 +204,7 @@ public class MapServiceClientImpl implements MapService {
     @Override
     public TravelTimesByTimeframeWithMetadata getTravelTimeAndDistanceByTimeframe(List<Location> locations,
             String options) {
-        RequestKey cacheKey = RequestKey.of(locations, options);
+        var cacheKey = RequestKey.of(locations, options);
         if (timeframedMatricesCache.isInCache(cacheKey)) {
             LOGGER.info("Timeframed matrices in cache, returning from cache");
             return timeframedMatricesCache.get();
@@ -349,7 +349,7 @@ public class MapServiceClientImpl implements MapService {
     }
 
     private TravelTimeAndDistanceWithMetadata getFromCacheOrRequest(List<Location> locations, String options) {
-        RequestKey cacheKey = RequestKey.of(locations, options);
+        var cacheKey = RequestKey.of(locations, options);
 
         if (travelTimeAndDistanceSingleItemCache.isInCache(cacheKey)) {
             CacheItem cacheItem = travelTimeAndDistanceSingleItemCache.get();
