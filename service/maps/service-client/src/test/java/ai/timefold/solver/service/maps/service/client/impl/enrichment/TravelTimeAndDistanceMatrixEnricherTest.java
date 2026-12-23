@@ -12,6 +12,7 @@ import ai.timefold.solver.service.maps.definition.api.model.Location;
 import ai.timefold.solver.service.maps.definition.api.model.LocationsAwareSolverModel;
 import ai.timefold.solver.service.maps.definition.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.definition.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.util.RemoteMapServiceConfigurationProfile;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
 import ai.timefold.solver.service.maps.service.test.impl.DistanceGetUpdateResponseTransformer;
@@ -35,6 +36,9 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Inject
     MapEnrichmentContext mapEnrichmentContext;
+
+    @Inject
+    MapService mapService;
 
     @Test
     void testRemoteConnectionWithMapServer() {
@@ -176,6 +180,36 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
         Assertions.assertThat(enrich.getLocationsNotInMap()).containsExactly(notInMap);
         Assertions.assertThat(enrichReordered.getLocationsNotInMap()).containsExactly(notInMap);
+    }
+
+    @Test
+    void differentLocationsWithTheSameHashGetTheirOwnMatrix() {
+        Location origin = Location.of(0, 0);
+        Location l1 = Location.of(1, 1);
+        Location l2 = Location.of(-1, -1);
+        List<Location> locations = List.of(origin, l1);
+        List<Location> locationsWithSameHash = List.of(origin, l2);
+        Assertions.assertThat(locations).hasSameHashCodeAs(locationsWithSameHash);
+
+        enricher.enrich(new SampleModel(locations));
+        enricher.enrich(new SampleModel(locationsWithSameHash));
+
+        Assertions.assertThat(l2.getTravelTimeTo(origin)).isEqualTo(TravelTime.of(11322L));
+        Assertions.assertThat(l2.getDistanceTo(origin)).isEqualTo(TravelDistance.of(157249L));
+    }
+
+    @Test
+    void differentLocationsWithTheSameHashGetTheirOwnTimeframedMatrices() {
+        Location origin = Location.of(0, 0);
+        Location l1 = Location.of(1, 1);
+        Location l2 = Location.of(-1, -1);
+        Assertions.assertThat(l1).hasSameHashCodeAs(l2);
+
+        mapService.getTravelTimeAndDistanceByTimeframe(List.of(origin, l1), "");
+        var matrices = mapService.getTravelTimeAndDistanceByTimeframe(List.of(origin, l2), "");
+
+        Assertions.assertThat(matrices.travelTimesByTimeframe()[0].get(l2, origin)).isEqualTo(11322L);
+        Assertions.assertThat(matrices.distancesByTimeframe()[0].get(l2, origin)).isEqualTo(157249L);
     }
 
     @Test
