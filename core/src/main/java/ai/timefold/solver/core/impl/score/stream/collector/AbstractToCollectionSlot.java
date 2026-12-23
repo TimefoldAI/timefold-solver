@@ -20,6 +20,7 @@ public abstract class AbstractToCollectionSlot<Mapped_, Result_ extends Collecti
                 // Avoid exception if out is an immutable collection
                 return out;
             }
+            list.compactIfGappy(); // Keeps the copy cheap.
             out.addAll(list);
             return out;
         }

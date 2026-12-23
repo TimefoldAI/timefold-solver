@@ -184,8 +184,8 @@ class ElementAwareArrayListTest {
         }
 
         @Test
-        @DisplayName("forEach compacts the list when gaps exist")
-        void forEachCompactsWithGaps() {
+        @DisplayName("forEach does not compact the list when gaps exist")
+        void forEachDoesNotCompactWithGaps() {
             var list = new ElementAwareArrayList<String>();
             var entry1 = list.addEntry("first");
             var entry2 = list.addEntry("second");
@@ -194,13 +194,15 @@ class ElementAwareArrayListTest {
 
             entry2.remove();
             entry3.remove();
+            var modCount = list.modCount();
 
             list.forEach(s -> {
             });
 
             assertThat(list).hasSize(2);
             assertThat(entry1.toString()).contains("@0");
-            assertThat(entry4.toString()).contains("@1");
+            assertThat(entry4.toString()).contains("@3");
+            assertThat(list.modCount()).isEqualTo(modCount);
         }
 
         @Test
@@ -430,8 +432,8 @@ class ElementAwareArrayListTest {
         }
 
         @Test
-        @DisplayName("forEach fully compacts a gappy list after a read")
-        void getThenForEach_fullCompactCorrect() {
+        @DisplayName("forEach after a read keeps a gappy list in place")
+        void getThenForEach_noCompaction() {
             var list = new ElementAwareArrayList<String>();
             var e1 = list.addEntry("a");
             var e2 = list.addEntry("b");
@@ -446,10 +448,9 @@ class ElementAwareArrayListTest {
             list.get(1); // Reads around the gaps; moves nothing.
 
             assertThat(copyUsingForEach(list)).containsExactly("a", "c", "e");
-            // After forEach: fully compacted
             assertThat(e1.toString()).contains("@0");
-            assertThat(e3.toString()).contains("@1");
-            assertThat(e5.toString()).contains("@2");
+            assertThat(e3.toString()).contains("@2");
+            assertThat(e5.toString()).contains("@4");
             assertThat(list).hasSize(3);
         }
 
@@ -768,8 +769,7 @@ class ElementAwareArrayListTest {
 
             e2.remove();
 
-            list.forEach(s -> {
-            });
+            list.compact();
 
             // After compaction, positions should be adjusted
             assertThat(e1.toString()).contains("@0");

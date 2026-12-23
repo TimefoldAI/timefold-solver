@@ -13,7 +13,7 @@ you define the planning model and its API, and Timefold Solver takes care of the
 
 [TIP]
 ====
-https://docs.timefold.ai/field-service-routing/latest/introduction[Check out our off-the-shelf model for Field Service Routing] (REST API).
+https://docs.timefold.ai/field-service-routing/latest/introduction[Check out our Expert model for Field Service Routing] (REST API).
 It goes beyond basic vehicle routing and supports additional constraints such as priorities, skills, fairness and more.
 ====
 

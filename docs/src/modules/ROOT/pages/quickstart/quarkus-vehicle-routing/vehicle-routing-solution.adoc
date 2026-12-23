@@ -124,7 +124,7 @@ However, this class is also the output of the solution:
 * The `vehicles` field for which each `Vehicle` instance has its `visits` filled in after solving.
 * The `score` field that represents the quality of the output solution, for example, `0hard/0medium/-5soft`.
 
-`getConstraintWeightOverrides()` is required by the `SolverModel` interface.
+`getConstraintWeightOverrides()` overrides the `SolverModel` default, which returns `ConstraintWeightOverrides.none()`.
 The xref:#vrpQuarkusQuickStartModelConvertor[model convertor] fills it in
 when a request overrides a constraint weight.
 

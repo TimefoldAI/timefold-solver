@@ -11,7 +11,7 @@ These features are essential to scale out to large datasets and build trust with
 Unlike _Timefold Solver Community Edition_, this commercial edition is not open-source.
 
 TIP: Looking for quicker time-to-value?
-Timefold offers https://docs.timefold.ai/[pre-built, fully tuned optimization models], no constraint building required.
+The Timefold team offers https://docs.timefold.ai/[fully tuned Expert models], no constraint building required.
 Just plug into our API and start optimizing immediately.
 
 [#_free_trials_and_licenses]
