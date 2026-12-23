@@ -183,6 +183,20 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
     }
 
     @Test
+    void sameLocationsInAnotherOrderReuseTheMatrix() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location notInMap = Location.of(-90, -90);
+
+        var result = mapService.getTravelTimeAndDistance(List.of(l1, l2, notInMap), "");
+        var reorderedResult = mapService.getTravelTimeAndDistance(List.of(notInMap, l1, l2), "");
+
+        Assertions.assertThat(reorderedResult.travelTimeAndDistance()).isSameAs(result.travelTimeAndDistance());
+        Assertions.assertThat(result.locationsNotInMapIdx()).containsExactly(2);
+        Assertions.assertThat(reorderedResult.locationsNotInMapIdx()).containsExactly(0);
+    }
+
+    @Test
     void differentLocationsWithTheSameHashGetTheirOwnMatrix() {
         Location origin = Location.of(0, 0);
         Location l1 = Location.of(1, 1);
