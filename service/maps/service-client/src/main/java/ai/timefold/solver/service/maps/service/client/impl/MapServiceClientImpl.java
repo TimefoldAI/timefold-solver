@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -580,10 +581,9 @@ public class MapServiceClientImpl implements MapService {
     }
 
     private static Set<Location> copiesAt(List<Integer> indexes, List<Location> locations) {
-        return indexes.stream()
+        return copiesOf(indexes.stream()
                 .filter(index -> index >= 0 && index < locations.size())
-                .map(index -> copyOf(locations.get(index)))
-                .collect(Collectors.toUnmodifiableSet());
+                .map(locations::get));
     }
 
     private static List<Integer> indexesOf(Set<Location> locationSet, List<Location> locations) {
@@ -595,9 +595,14 @@ public class MapServiceClientImpl implements MapService {
 
     /**
      * The cache contains copies of the locations, because the original instances keep a reference to their matrices.
+     * The set is a {@link HashSet}, because {@link Collectors#toUnmodifiableSet()} can be quadratic
+     * for coordinates with few decimals: their hash codes differ mostly in the high bits.
      */
-    private static Location copyOf(Location location) {
-        return Location.of(location.getLatitude(), location.getLongitude());
+    private static Set<Location> copiesOf(Stream<Location> locations) {
+        Set<Location> locationSet = locations
+                .map(location -> Location.of(location.getLatitude(), location.getLongitude()))
+                .collect(Collectors.toCollection(HashSet::new));
+        return Collections.unmodifiableSet(locationSet);
     }
 
     private void assertLocationsAreInCache(List<Location> locations) {
@@ -630,8 +635,7 @@ public class MapServiceClientImpl implements MapService {
     private record RequestKey(Set<Location> locationSet, String options) {
 
         static RequestKey of(List<Location> locations, String options) {
-            return new RequestKey(locations.stream().map(MapServiceClientImpl::copyOf).collect(Collectors.toUnmodifiableSet()),
-                    options);
+            return new RequestKey(copiesOf(locations.stream()), options);
         }
     }
 
