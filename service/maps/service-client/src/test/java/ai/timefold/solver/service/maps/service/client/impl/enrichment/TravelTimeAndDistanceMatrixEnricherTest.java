@@ -166,6 +166,19 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
     }
 
     @Test
+    void sameLocationsInAnotherOrderReportTheCorrectLocationNotInMap() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location notInMap = Location.of(-90, -90);
+
+        LocationsAwareSolverModel<?> enrich = enricher.enrich(new SampleModel(List.of(l1, l2, notInMap)));
+        LocationsAwareSolverModel<?> enrichReordered = enricher.enrich(new SampleModel(List.of(notInMap, l1, l2)));
+
+        Assertions.assertThat(enrich.getLocationsNotInMap()).containsExactly(notInMap);
+        Assertions.assertThat(enrichReordered.getLocationsNotInMap()).containsExactly(notInMap);
+    }
+
+    @Test
     void updatePathFallsBackToCachedMapLocationWhenHeaderIsMissing() {
         // First enrich populates the cache for "with-updates" via the POST full-matrix path,
         // which emits X_MAPS_LOCATION_HEADER and cache stores resolvedMapLocation="us-georgia".

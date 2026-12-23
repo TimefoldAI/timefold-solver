@@ -347,7 +347,8 @@ public class MapServiceClientImpl implements MapService {
     }
 
     private TravelTimeAndDistanceWithMetadata getFromCacheOrRequest(List<Location> locations, String options) {
-        String id = String.valueOf(Objects.hash(new HashSet<>(locations), options));
+        // The cached indexes of the locations out of map depend on the order of the locations, so the id does too.
+        String id = String.valueOf(Objects.hash(locations, options));
 
         if (travelTimeAndDistanceSingleItemCache.isInCache(id)) {
             CacheItem cacheItem = travelTimeAndDistanceSingleItemCache.get();
