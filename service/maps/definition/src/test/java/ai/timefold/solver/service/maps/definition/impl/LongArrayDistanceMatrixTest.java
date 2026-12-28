@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.entry;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.function.DoubleFunction;
@@ -380,6 +381,114 @@ public class LongArrayDistanceMatrixTest {
 
         assertThat(distanceMatrix.get(a, a)).isEqualTo(5L);
         assertThat(distanceMatrix.get(a, b)).isEqualTo(7L);
+    }
+
+    @Test
+    void bulkWriterKeepsThePositionsOfDuplicateLocations() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(2);
+        Location a = Location.of(0.0, 1.0);
+        Location b = Location.of(1.0, 0.0);
+
+        LongArrayDistanceMatrix.BulkWriter writer =
+                distanceMatrix.bulkWriter(List.of(a, Location.of(0.0, 1.0), b), List.of(a, b));
+        writer.put(1, 1, 3L);
+        writer.put(2, 0, 4L);
+
+        assertThat(distanceMatrix.get(a, b)).isEqualTo(3L);
+        assertThat(distanceMatrix.get(b, a)).isEqualTo(4L);
+    }
+
+    @Test
+    void bulkWriterCountsDuplicateLocationsOnceForTheMaximum() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        Location a = Location.of(0.0, 1.0);
+        List<Location> origins = Collections.nCopies(LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT + 1, a);
+
+        distanceMatrix.bulkWriter(origins, List.of(a)).put(LongArrayDistanceMatrix.MAXIMUM_LOCATION_COUNT, 0, 7L);
+
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(7L);
+    }
+
+    @Test
+    void bulkWriterDoesNotResizeWhenThereIsNoPairToWrite() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        List<Location> locations = List.of(Location.of(0.0, 1.0), Location.of(1.0, 0.0), Location.of(0.25, 0.75));
+
+        distanceMatrix.bulkWriter(locations, List.of());
+        distanceMatrix.bulkWriter(List.of(), locations);
+
+        assertThat(distanceMatrix.getDistanceBuckets()).hasSize(4);
+        assertThat(distanceMatrix.getNumberOfOriginLocations()).isEqualTo(3);
+        assertThat(distanceMatrix.getNumberOfDestinationLocations()).isEqualTo(3);
+    }
+
+    @Test
+    void bulkWriterDoesNotResizeForLocationsThatItCannotWrite() {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(1);
+        Location a = Location.of(0.0, 1.0);
+        distanceMatrix.put(a, a, 5L);
+        // These locations get an id, but the matrix has no space for their distances.
+        for (int i = 1; i <= 10; i++) {
+            ((DefaultLocation) Location.of(i, 0.0)).setDistanceMatrix(distanceMatrix);
+        }
+
+        distanceMatrix.bulkWriter(List.of(a), List.of(a)).put(0, 0, 7L);
+
+        assertThat(distanceMatrix.getLocationToId()).hasSize(11);
+        assertThat(distanceMatrix.getDistanceBuckets()).hasSize(4);
+        assertThat(distanceMatrix.get(a, a)).isEqualTo(7L);
+    }
+
+    @Test
+    void bulkWriterResizesForEachBlockOfRegisteredLocations() {
+        int locationCount = 6;
+        List<Location> locations = new ArrayList<>(locationCount);
+        for (int i = 0; i < locationCount; i++) {
+            locations.add(Location.of(i, 0.0));
+        }
+        for (int originStart = 0; originStart < locationCount; originStart++) {
+            for (int originEnd = originStart + 1; originEnd <= locationCount; originEnd++) {
+                for (int destinationStart = 0; destinationStart < locationCount; destinationStart++) {
+                    for (int destinationEnd = destinationStart + 1; destinationEnd <= locationCount; destinationEnd++) {
+                        assertBulkWriterWritesBlock(locations, locations.subList(originStart, originEnd),
+                                locations.subList(destinationStart, destinationEnd));
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertBulkWriterWritesBlock(List<Location> locations, List<Location> origins,
+            List<Location> destinations) {
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix(0);
+        locations.forEach(location -> ((DefaultLocation) location).setDistanceMatrix(distanceMatrix));
+
+        LongArrayDistanceMatrix.BulkWriter writer = distanceMatrix.bulkWriter(origins, destinations);
+        for (int from = 0; from < origins.size(); from++) {
+            for (int to = 0; to < destinations.size(); to++) {
+                writer.put(from, to, 10L * from + to + 1);
+            }
+        }
+
+        for (int from = 0; from < origins.size(); from++) {
+            for (int to = 0; to < destinations.size(); to++) {
+                assertThat(distanceMatrix.get(origins.get(from), destinations.get(to)))
+                        .isEqualTo(10L * from + to + 1);
+            }
+        }
+    }
+
+    @Test
+    void bulkWriterDoesNotAddOriginsAndDestinationsWhenTheResizeFails() {
+        // Without an array, the resize fails at the same point as when there is not enough memory.
+        LongArrayDistanceMatrix distanceMatrix = new LongArrayDistanceMatrix();
+        List<Location> locations = List.of(Location.of(0.0, 1.0), Location.of(1.0, 0.0));
+
+        assertThatCode(() -> distanceMatrix.bulkWriter(locations, locations))
+                .isInstanceOf(NullPointerException.class);
+
+        assertThat(distanceMatrix.getNumberOfOriginLocations()).isZero();
+        assertThat(distanceMatrix.getNumberOfDestinationLocations()).isZero();
     }
 
     @Test

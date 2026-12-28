@@ -228,16 +228,19 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         Objects.requireNonNull(origins, "origins");
         Objects.requireNonNull(destinations, "destinations");
         assertValidSize(locationToId.size() + countNewLocations(origins, destinations));
-        var originIds = registerLocations(origins, originLocationsID);
-        var destinationIds = registerLocations(destinations, destLocationsID);
-        var locationCount = locationToId.size();
-        int arraySize = locationCount + 1;
-        if (arraySize * arraySize > distanceBuckets.length) {
-            resize(locationCount);
-        }
+        var originIds = getLocationIds(origins);
+        var destinationIds = getLocationIds(destinations);
+        // If the resize fails, the locations do not become origins and destinations, as in put().
+        resizeForPairs(originIds, destinationIds);
+        addLocationIds(originLocationsID, originIds);
+        addLocationIds(destLocationsID, destinationIds);
         return new BulkWriter(originIds, destinationIds);
     }
 
+    /**
+     * Counts the distinct locations that do not have an id in this matrix yet.
+     * This is only for the size check; it does not remove duplicates from the lists.
+     */
     private int countNewLocations(List<Location> origins, List<Location> destinations) {
         var newLocations = new HashSet<Location>();
         for (var locations : List.of(origins, destinations)) {
@@ -250,16 +253,41 @@ public final class LongArrayDistanceMatrix implements IndexableDistanceMatrix {
         return newLocations.size();
     }
 
-    private int[] registerLocations(List<Location> locations, Set<Short> registeredIds) {
+    /**
+     * Returns one id for each position in the list. Equal locations have the same id.
+     */
+    private int[] getLocationIds(List<Location> locations) {
         var ids = new int[locations.size()];
         var i = 0;
         for (var location : locations) {
-            var id = getShortId(location);
-            registeredIds.add(id);
-            ids[i] = Short.toUnsignedInt(id);
+            ids[i] = Short.toUnsignedInt(getShortId(location));
             i++;
         }
         return ids;
+    }
+
+    /**
+     * Resizes the distance matrix only if it has no space for a pair of the given origins and destinations.
+     */
+    private void resizeForPairs(int[] originIds, int[] destinationIds) {
+        if (originIds.length == 0 || destinationIds.length == 0) {
+            return;
+        }
+        var originStatistics = Arrays.stream(originIds).summaryStatistics();
+        var destinationStatistics = Arrays.stream(destinationIds).summaryStatistics();
+        // The bucket index of a pair increases with its higher id and decreases with its lower id.
+        var highestIndex = Math.max(
+                getBucketIndex(originStatistics.getMax(), destinationStatistics.getMin()),
+                getBucketIndex(originStatistics.getMin(), destinationStatistics.getMax()));
+        if (highestIndex >= distanceBuckets.length) {
+            resize(Math.max(originStatistics.getMax(), destinationStatistics.getMax()) + 1);
+        }
+    }
+
+    private static void addLocationIds(Set<Short> locationIdSet, int[] ids) {
+        for (var id : ids) {
+            locationIdSet.add((short) id);
+        }
     }
 
     @Override
