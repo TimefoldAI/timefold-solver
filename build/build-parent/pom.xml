@@ -56,7 +56,7 @@
     <!-- Plugins -->
     <!-- ************************************************************************ -->
     <version.antrun.plugin>3.2.0</version.antrun.plugin>
-    <version.asciidoctor.plugin>3.2.0</version.asciidoctor.plugin>
+    <version.asciidoctor.plugin>3.3.0</version.asciidoctor.plugin>
     <version.asciidoctor.plugin.pdf>2.3.28</version.asciidoctor.plugin.pdf>
     <version.assembly.plugin>3.8.0</version.assembly.plugin>
     <version.clean.plugin>3.5.0</version.clean.plugin>
@@ -64,7 +64,7 @@
     <version.dependency.plugin>3.11.0</version.dependency.plugin>
     <version.deploy.plugin>3.2.0</version.deploy.plugin>
     <version.exec.plugin>3.8.0</version.exec.plugin>
-    <version.enforcer.plugin>3.7.0</version.enforcer.plugin>
+    <version.enforcer.plugin>3.8.0</version.enforcer.plugin>
     <version.install.plugin>3.2.0</version.install.plugin>
     <version.jacoco.plugin>0.8.16</version.jacoco.plugin>
     <version.jandex.plugin>3.6.1</version.jandex.plugin>
@@ -79,11 +79,11 @@
     <version.rewrite.plugin>6.46.1</version.rewrite.plugin>
     <version.site.plugin>3.22.0</version.site.plugin> <!-- We don't use site, but maven automatically configure it -->
     <version.sonar.plugin>5.9.0.7382</version.sonar.plugin>
-    <version.source.plugin>3.4.0</version.source.plugin>
+    <version.source.plugin>3.5.0</version.source.plugin>
     <version.spotless.plugin>3.12.0</version.spotless.plugin>
     <version.surefire.plugin>3.7.0</version.surefire.plugin>
-    <version.versions.plugin>2.25.3</version.versions.plugin>
-    <version.git-commit-id.plugin>10.0.2</version.git-commit-id.plugin>
+    <version.versions.plugin>2.26.0</version.versions.plugin>
+    <version.git-commit-id.plugin>10.1.1</version.git-commit-id.plugin>
 
     <!-- Plugin configuration properties -->
     <maven.min.version>3.9.16</maven.min.version> <!-- The same as the version in .mvn/maven-wrapper.properties -->
@@ -314,7 +314,7 @@
             <dependency>
               <groupId>org.codehaus.mojo</groupId>
               <artifactId>extra-enforcer-rules</artifactId>
-              <version>1.13.0</version>
+              <version>1.14.0</version>
             </dependency>
           </dependencies>
           <executions>
