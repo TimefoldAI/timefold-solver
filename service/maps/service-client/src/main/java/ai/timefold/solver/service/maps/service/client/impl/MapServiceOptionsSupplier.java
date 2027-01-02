@@ -12,6 +12,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.Reception;
 import jakarta.inject.Inject;
 
+import ai.timefold.solver.service.definition.internal.platform.EnvironmentVars;
 import ai.timefold.solver.service.definition.internal.platform.PlatformEnvironment;
 import ai.timefold.solver.service.definition.internal.platform.PodPoolClaimed;
 import ai.timefold.solver.service.maps.definition.api.model.TransportType;
@@ -35,6 +36,7 @@ public class MapServiceOptionsSupplier {
     static final String MODEL_RESOURCE_PROPERTY = "timefold.model.rest-resource";
     static final String TENANT_ID_PROPERTY = "timefold.platform.tenant-id";
     static final String ORGANIZATION_ID_PROPERTY = "timefold.platform.organization-id";
+    static final String PLAN_PROPERTY = EnvironmentVars.ENV_TIMEFOLD_PLAN_NAME;
     static final String TRANSPORT_TYPE_PROPERTY = "timefold.platform.map-service.transport-type";
     static final String ALLOWED_TRANSPORT_TYPES_PROPERTY = "timefold.platform.map-service.allowed-transport-types";
     public static final String USE_TRAFFIC_PROPERTY = "timefold.platform.map-service.use-traffic";
@@ -52,6 +54,8 @@ public class MapServiceOptionsSupplier {
     private Optional<String> tenantId;
 
     private Optional<String> organizationId;
+
+    private Optional<String> plan;
 
     private Optional<Double> maxDistanceFromRoad;
 
@@ -71,11 +75,12 @@ public class MapServiceOptionsSupplier {
             @ConfigProperty(name = MODEL_RESOURCE_PROPERTY) Optional<String> modelResource,
             @ConfigProperty(name = TENANT_ID_PROPERTY) Optional<String> tenantId,
             @ConfigProperty(name = ORGANIZATION_ID_PROPERTY) Optional<String> organizationId,
+            @ConfigProperty(name = PLAN_PROPERTY) Optional<String> plan,
             @ConfigProperty(name = TRANSPORT_TYPE_PROPERTY) Optional<String> transportType,
             @ConfigProperty(name = ALLOWED_TRANSPORT_TYPES_PROPERTY) Optional<String> allowedTransportTypes,
             @ConfigProperty(name = USE_TRAFFIC_PROPERTY) Optional<Boolean> useTraffic) {
         apply(provider, location, maxDistanceFromRoad, model, modelVersion, modelResource, tenantId, organizationId,
-                transportType, allowedTransportTypes, useTraffic);
+                plan, transportType, allowedTransportTypes, useTraffic);
     }
 
     public MapServiceOptionsSupplier(
@@ -84,7 +89,7 @@ public class MapServiceOptionsSupplier {
             Optional<String> tenantId, Optional<String> transportType, Optional<String> allowedTransportTypes,
             Optional<Boolean> useTraffic) {
         this(provider, location, maxDistanceFromRoad, model, modelVersion, modelResource, tenantId, Optional.empty(),
-                transportType, allowedTransportTypes, useTraffic);
+                Optional.empty(), transportType, allowedTransportTypes, useTraffic);
     }
 
     public MapServiceOptionsSupplier(
@@ -105,6 +110,7 @@ public class MapServiceOptionsSupplier {
                 PlatformEnvironment.get(MODEL_RESOURCE_PROPERTY),
                 PlatformEnvironment.get(TENANT_ID_PROPERTY),
                 PlatformEnvironment.get(ORGANIZATION_ID_PROPERTY),
+                PlatformEnvironment.get(PLAN_PROPERTY),
                 PlatformEnvironment.get(TRANSPORT_TYPE_PROPERTY),
                 PlatformEnvironment.get(ALLOWED_TRANSPORT_TYPES_PROPERTY),
                 PlatformEnvironment.get(USE_TRAFFIC_PROPERTY, Boolean.class));
@@ -113,7 +119,8 @@ public class MapServiceOptionsSupplier {
     private synchronized void apply(Optional<String> provider, Optional<String> location,
             Optional<Double> maxDistanceFromRoad, Optional<String> model, Optional<String> modelVersion,
             Optional<String> modelResource, Optional<String> tenantId, Optional<String> organizationId,
-            Optional<String> transportType, Optional<String> allowedTransportTypes, Optional<Boolean> useTraffic) {
+            Optional<String> plan, Optional<String> transportType, Optional<String> allowedTransportTypes,
+            Optional<Boolean> useTraffic) {
         this.provider = provider;
         this.location = location;
         this.model = model;
@@ -121,6 +128,7 @@ public class MapServiceOptionsSupplier {
         this.modelResource = modelResource;
         this.tenantId = tenantId;
         this.organizationId = organizationId;
+        this.plan = plan;
         this.maxDistanceFromRoad = maxDistanceFromRoad;
         this.transportType = resolveTransportType(transportType);
         this.allowedTransportTypes = resolveAllowedTransportTypes(allowedTransportTypes);
@@ -220,6 +228,7 @@ public class MapServiceOptionsSupplier {
             String modelResourceOption = modelResource.map(MapServiceOptions::getModelResourceOption).orElse("");
             String tenantIdOption = tenantId.map(MapServiceOptions::getTenantIdOption).orElse("");
             String organizationIdOption = organizationId.map(MapServiceOptions::getOrganizationIdOption).orElse("");
+            String planOption = plan.map(MapServiceOptions::getPlanOption).orElse("");
             String locationSetNameOption =
                     locationSetName == null ? "" : MapServiceOptions.getLocationSetNameOption(locationSetName);
             String maxDistanceFromRoadOption =
@@ -229,8 +238,8 @@ public class MapServiceOptionsSupplier {
                     : MapServiceOptions.getTransportTypeOption(transportType.value());
             return Stream
                     .of(providerOption, locationOption, modelOption, modelVersionOption, modelResourceOption,
-                            tenantIdOption, organizationIdOption, locationSetNameOption, maxDistanceFromRoadOption,
-                            transportTypeOption)
+                            tenantIdOption, organizationIdOption, planOption, locationSetNameOption,
+                            maxDistanceFromRoadOption, transportTypeOption)
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.joining(","));
         }
