@@ -19,7 +19,8 @@ The metrics should be contained in a class or record which implements the `Model
 [NOTE]
 ====
 The input metrics will be exposed through the xref:./rest-api.adoc[REST API], for which an OpenAPI spec will be generated.
-It is therefore necessary to add xref:./rest-api.adoc#openAPISpecification[OpenAPI Specification] annotations to the fields.
+Annotate each metric field or record component with `@Metric` (or with xref:./rest-api.adoc#openAPISpecification[OpenAPI Specification] `@Schema` annotations for custom OpenAPI settings).
+At build time, `@Metric` expands to `title`, `description`, `format` (default `number`), `readOnly = true`, `minimum` (default `"0"`, or `""` to omit), `example`, `x-tf-example`, and `x-tf-priority` (1-based declaration order unless `priority` is set).
 ====
 
 .Example for School Timetabling
@@ -31,12 +32,10 @@ Java::
 [source,java,options="nowrap"]
 ----
 public record TimetableInputMetrics(
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "lessons", title = "Lessons",
-            format = DataFormat.Values.NUMBER, description = "The number of lessons submitted in the input dataset.",
-            type = SchemaType.NUMBER, example = "10", readOnly = true) int lessons,
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "timeslots", title = "Timeslots",
-            format = DataFormat.Values.NUMBER, description = "The number of timeslots submitted in the input dataset.",
-            type = SchemaType.NUMBER, example = "30", readOnly = true) int timeslots
+    @Metric(title = "Lessons", example = "10",
+            description = "The number of lessons submitted in the input dataset.") int lessons,
+    @Metric(title = "Timeslots", example = "30",
+            description = "The number of timeslots submitted in the input dataset.") int timeslots
    ) implements ModelInputMetrics {}
 ----
 --
@@ -47,12 +46,10 @@ Kotlin::
 [source,kotlin,options="nowrap"]
 ----
 data class TimetableInputMetrics(
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "lessons", title = "Lessons",
-            format = DataFormat.Values.NUMBER, description = "The number of lessons submitted in the input dataset.",
-            type = SchemaType.NUMBER, example = "10", readOnly = true) val lessons: Int,
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "timeslots", title = "Timeslots",
-            format = DataFormat.Values.NUMBER, description = "The number of timeslots submitted in the input dataset.",
-            type = SchemaType.NUMBER, example = "30", readOnly = true) val timeslots: Int
+    @Metric(title = "Lessons", example = "10",
+            description = "The number of lessons submitted in the input dataset.") val lessons: Int,
+    @Metric(title = "Timeslots", example = "30",
+            description = "The number of timeslots submitted in the input dataset.") val timeslots: Int
 ) : ModelInputMetrics
 ----
 --
@@ -138,7 +135,7 @@ They should be derived from the solved `SolverModel`, not from the input.
 [NOTE]
 ====
 Like input metrics, they are exposed through the xref:./rest-api.adoc[REST API] under the `kpis` field of the response.
-It is therefore necessary to add xref:./rest-api.adoc#openAPISpecification[OpenAPI Specification] annotations to the fields.
+Annotate each metric field or record component with `@Metric` (or with xref:./rest-api.adoc#openAPISpecification[OpenAPI Specification] `@Schema` annotations).
 ====
 
 [WARNING]
@@ -156,12 +153,10 @@ Java::
 [source,java,options="nowrap"]
 ----
 public record TimetableOutputMetrics(
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "unassignedLessons", title = "Unassigned lessons",
-            format = DataFormat.Values.NUMBER, description = "The number of lessons that could not be assigned a timeslot or room.",
-            type = SchemaType.NUMBER, example = "0", readOnly = true) int unassignedLessons,
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "maxConsecutiveLessons", title = "Max consecutive lessons",
-            format = DataFormat.Values.NUMBER, description = "The maximum number of consecutive lessons assigned to any single teacher.",
-            type = SchemaType.NUMBER, example = "3", readOnly = true) int maxConsecutiveLessons
+    @Metric(title = "Unassigned lessons", example = "0",
+            description = "The number of lessons that could not be assigned a timeslot or room.") int unassignedLessons,
+    @Metric(title = "Max consecutive lessons", example = "3",
+            description = "The maximum number of consecutive lessons assigned to any single teacher.") int maxConsecutiveLessons
    ) implements ModelOutputMetrics {}
 ----
 --
@@ -172,12 +167,10 @@ Kotlin::
 [source,kotlin,options="nowrap"]
 ----
 data class TimetableOutputMetrics(
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "unassignedLessons", title = "Unassigned lessons",
-            format = DataFormat.Values.NUMBER, description = "The number of lessons that could not be assigned a timeslot or room.",
-            type = SchemaType.NUMBER, example = "0", readOnly = true) val unassignedLessons: Int,
-    @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT) @Schema(name = "maxConsecutiveLessons", title = "Max consecutive lessons",
-            format = DataFormat.Values.NUMBER, description = "The maximum number of consecutive lessons assigned to any single teacher.",
-            type = SchemaType.NUMBER, example = "3", readOnly = true) val maxConsecutiveLessons: Int
+    @Metric(title = "Unassigned lessons", example = "0",
+            description = "The number of lessons that could not be assigned a timeslot or room.") val unassignedLessons: Int,
+    @Metric(title = "Max consecutive lessons", example = "3",
+            description = "The maximum number of consecutive lessons assigned to any single teacher.") val maxConsecutiveLessons: Int
 ) : ModelOutputMetrics
 ----
 --

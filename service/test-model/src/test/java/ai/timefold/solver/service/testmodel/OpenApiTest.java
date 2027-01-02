@@ -6,18 +6,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import ai.timefold.solver.service.definition.api.metrics.DataFormat;
 import ai.timefold.solver.service.definition.api.rest.OperationId;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.openapi.models.OpenAPI;
 import org.eclipse.microprofile.openapi.models.Operation;
 import org.eclipse.microprofile.openapi.models.PathItem;
+import org.eclipse.microprofile.openapi.models.media.Schema;
 import org.eclipse.microprofile.openapi.models.parameters.Parameter;
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +53,31 @@ public class OpenApiTest {
 
         // verify that paths start with api version configured
         openAPI.getPaths().getPathItems().forEach((k, v) -> assertThat(k).startsWith("/" + applicationVersion));
+
+        Map<String, Schema> schemas = openAPI.getComponents().getSchemas();
+        Schema shiftCount = schemas.get(EmployeeScheduleInputMetrics.class.getSimpleName()).getProperties().get("shiftCount");
+        assertThat(shiftCount.getTitle()).isEqualTo("Shifts");
+        assertThat(shiftCount.getFormat()).isEqualTo(DataFormat.Values.NUMBER);
+        assertThat(shiftCount.getReadOnly()).isTrue();
+        assertThat(shiftCount.getMinimum()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(shiftCount.getExtensions())
+                .containsEntry("x-tf-priority", "1")
+                .containsEntry("x-tf-example", "100");
+
+        Schema employeeCount =
+                schemas.get(EmployeeScheduleInputMetrics.class.getSimpleName()).getProperties().get("employeeCount");
+        assertThat(employeeCount.getExtensions())
+                .containsEntry("x-tf-priority", "2")
+                .containsEntry("x-tf-example", "10");
+
+        Schema assignedShifts =
+                schemas.get(EmployeeScheduleOutputMetrics.class.getSimpleName()).getProperties().get("assignedShifts");
+        assertThat(assignedShifts.getTitle()).isEqualTo("Assigned Shifts");
+        assertThat(assignedShifts.getReadOnly()).isTrue();
+        assertThat(assignedShifts.getMinimum()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(assignedShifts.getExtensions())
+                .containsEntry("x-tf-priority", "1")
+                .containsEntry("x-tf-example", "100");
     }
 
     private void assertOperation(OpenAPI openAPI, String operationId) {
