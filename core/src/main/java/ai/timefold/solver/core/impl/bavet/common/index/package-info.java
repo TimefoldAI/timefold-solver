@@ -6,7 +6,7 @@
  * For {@code join(...)} and {@code ifExists(...)}, joiners move through this pipeline:
  * <ol>
  * <li><b>Comber</b> ({@code Bi/Tri/Quad/PentaJoinerComber}, {@code BiNeighborhoodsJoinerComber}):
- * separates indexing and filtering joiners, enforces indexing-before-filtering, and keeps indexing joiners equal-first.</li>
+ * separates indexing and filtering joiners and enforces indexing-before-filtering.</li>
  * <li><b>{@link AbstractIndexerFactory}</b>:
  * creates key extractors and the {@link JoinIndex}
  * used by both sides of the node.</li>

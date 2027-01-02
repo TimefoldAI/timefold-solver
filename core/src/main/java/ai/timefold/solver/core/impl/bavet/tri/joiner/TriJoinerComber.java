@@ -77,13 +77,8 @@ public final class TriJoinerComber<A, B, C> {
         this.mergedFiltering = mergedFiltering;
     }
 
-    /**
-     * Returns the merged indexing joiner,
-     * reordered equal-first so the indexer chain always has its (merged) equal level at the top.
-     * Computed on read to also cover {@link #addJoiner} appends.
-     */
     public DefaultTriJoiner<A, B, C> getMergedJoiner() {
-        return mergedJoiner.reorderedEqualsFirst();
+        return mergedJoiner;
     }
 
     public @Nullable TriPredicate<A, B, C> getMergedFiltering() {

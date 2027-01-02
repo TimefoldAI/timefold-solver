@@ -78,13 +78,8 @@ public final class QuadJoinerComber<A, B, C, D> {
         this.mergedFiltering = mergedFiltering;
     }
 
-    /**
-     * Returns the merged indexing joiner,
-     * reordered equal-first so the indexer chain always has its (merged) equal level at the top.
-     * Computed on read to also cover {@link #addJoiner} appends.
-     */
     public DefaultQuadJoiner<A, B, C, D> getMergedJoiner() {
-        return mergedJoiner.reorderedEqualsFirst();
+        return mergedJoiner;
     }
 
     public @Nullable QuadPredicate<A, B, C, D> getMergedFiltering() {

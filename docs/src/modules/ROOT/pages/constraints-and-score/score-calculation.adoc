@@ -644,12 +644,6 @@ and they may change between Timefold Solver versions as we constantly improve ou
 - Use xref:constraints-and-score/performance.adoc#constraintProfiling[constraint profiling] to find the most expensive constraint,
 and optimize it first. Then repeat until you reach satisfactory performance.
 
-NOTE: In order to maximize performance,
-the order of evaluation of indexes will not be the same
-as the order of joiners in the code.
-Typically, all `equal()` joiners are combined into one key and evaluated first, followed by the rest of the indexing joiners
-and finally the filtering joiners.
-
 [#constraintStreamsGroupingAndCollectors]
 === Grouping and collectors
 

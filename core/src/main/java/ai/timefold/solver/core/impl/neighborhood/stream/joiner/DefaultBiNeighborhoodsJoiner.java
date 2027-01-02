@@ -26,7 +26,7 @@ public final class DefaultBiNeighborhoodsJoiner<A, B> extends AbstractJoiner<B> 
         this.leftMappings = new Function[] { leftMapping };
     }
 
-    private <Property_> DefaultBiNeighborhoodsJoiner(Function<A, Property_>[] leftMappings, JoinerType[] joinerTypes,
+    public <Property_> DefaultBiNeighborhoodsJoiner(Function<A, Property_>[] leftMappings, JoinerType[] joinerTypes,
             Function<B, Property_>[] rightMappings) {
         super(rightMappings, joinerTypes);
         this.leftMappings = (Function<A, Object>[]) leftMappings;
@@ -57,29 +57,6 @@ public final class DefaultBiNeighborhoodsJoiner<A, B> extends AbstractJoiner<B> 
             newJoinerTypes[newJoinerIndex] = castJoiner.getJoinerType(i);
             newLeftMappings[newJoinerIndex] = castJoiner.getLeftMapping(i);
             newRightMappings[newJoinerIndex] = castJoiner.getRightMapping(i);
-        }
-        return new DefaultBiNeighborhoodsJoiner<>(newLeftMappings, newJoinerTypes, newRightMappings);
-    }
-
-    /**
-     * @return this if already equal-first (or single joiner);
-     *         otherwise a copy with all {@link JoinerType#EQUAL} joiners moved to the front
-     *         (stable, see {@link AbstractJoiner#equalsFirstSortedPositions}).
-     */
-    public DefaultBiNeighborhoodsJoiner<A, B> reorderedEqualsFirst() {
-        var order = equalsFirstSortedPositions(joinerTypes);
-        if (order == null) {
-            return this;
-        }
-        var count = order.length;
-        var newLeftMappings = new Function[count];
-        var newJoinerTypes = new JoinerType[count];
-        var newRightMappings = new Function[count];
-        for (var i = 0; i < count; i++) {
-            var from = order[i];
-            newLeftMappings[i] = leftMappings[from];
-            newJoinerTypes[i] = joinerTypes[from];
-            newRightMappings[i] = rightMappings[from];
         }
         return new DefaultBiNeighborhoodsJoiner<>(newLeftMappings, newJoinerTypes, newRightMappings);
     }
