@@ -248,7 +248,7 @@ final class ContainedInIndexer<T, Key_, KeyCollection_ extends SequencedCollecti
 
         @Override
         public T next() {
-            if (!hasNext()) {
+            if (next == null && !hasNext()) {
                 throw new NoSuchElementException();
             }
             var result = next;

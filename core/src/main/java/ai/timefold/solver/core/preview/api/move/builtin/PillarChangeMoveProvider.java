@@ -166,7 +166,7 @@ public final class PillarChangeMoveProvider<Solution_, Entity_, Value_>
 
         @Override
         public Move<Solution_> next() {
-            if (!hasNext()) {
+            if (nextMove == null && !hasNext()) {
                 throw new NoSuchElementException();
             }
             var move = Objects.requireNonNull(nextMove);

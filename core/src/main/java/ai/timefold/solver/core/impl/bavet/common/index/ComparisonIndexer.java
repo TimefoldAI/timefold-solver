@@ -510,7 +510,7 @@ final class ComparisonIndexer<T, Key_ extends Comparable<Key_>> implements Index
 
         @Override
         public T next() {
-            if (!hasNext()) {
+            if (next == null && !hasNext()) {
                 throw new NoSuchElementException();
             }
             var result = next;

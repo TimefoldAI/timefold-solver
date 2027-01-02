@@ -1,7 +1,6 @@
 package ai.timefold.solver.core.impl.neighborhood.stream.dataset;
 
 import java.util.Iterator;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
@@ -107,9 +106,6 @@ public final class CachedBiDatasetInstance<Solution_, A, B> implements BiDataset
 
         @Override
         public @Nullable B next() {
-            if (!hasNext()) {
-                throw new NoSuchElementException();
-            }
             return tupleIterator.next().getB();
         }
 

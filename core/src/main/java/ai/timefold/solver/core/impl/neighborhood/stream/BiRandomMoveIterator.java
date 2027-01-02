@@ -144,7 +144,7 @@ final class BiRandomMoveIterator<Solution_, A, B>
 
     @Override
     public Move<Solution_> next() {
-        if (!hasNext()) {
+        if (nextMove == null && !hasNext()) {
             throw new NoSuchElementException();
         }
         var result = Objects.requireNonNull(nextMove);

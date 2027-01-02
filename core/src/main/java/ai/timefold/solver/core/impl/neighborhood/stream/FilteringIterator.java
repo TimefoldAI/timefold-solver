@@ -78,7 +78,7 @@ public final class FilteringIterator<T extends @Nullable Object>
 
     @Override
     public T next() {
-        if (!hasNext()) {
+        if (!hasNext && !hasNext()) {
             throw new NoSuchElementException();
         }
         var result = next;

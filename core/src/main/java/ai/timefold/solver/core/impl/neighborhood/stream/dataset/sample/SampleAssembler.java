@@ -145,7 +145,7 @@ public final class SampleAssembler {
 
             @Override
             public Sample<A> next() {
-                if (!hasNext()) {
+                if (pendingSample == null && !hasNext()) {
                     throw new NoSuchElementException();
                 }
                 var sample = pendingSample;

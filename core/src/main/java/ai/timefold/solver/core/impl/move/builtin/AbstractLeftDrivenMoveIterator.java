@@ -98,7 +98,7 @@ public abstract sealed class AbstractLeftDrivenMoveIterator<Solution_, Left_> im
 
     @Override
     public final Move<Solution_> next() {
-        if (!hasNext()) {
+        if (nextMove == null && !hasNext()) {
             throw new NoSuchElementException();
         }
         var move = nextMove;

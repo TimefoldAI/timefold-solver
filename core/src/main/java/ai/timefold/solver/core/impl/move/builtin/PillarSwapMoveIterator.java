@@ -2,7 +2,6 @@ package ai.timefold.solver.core.impl.move.builtin;
 
 import java.util.Iterator;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.random.RandomGenerator;
 
@@ -119,9 +118,6 @@ public final class PillarSwapMoveIterator<Solution_, Entity_>
 
         @Override
         public @Nullable PillarWithRanges<Entity_> next() {
-            if (!hasNext()) {
-                throw new NoSuchElementException();
-            }
             biIterator.next();
             return biIterator.b();
         }
