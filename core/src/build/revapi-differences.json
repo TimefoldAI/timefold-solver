@@ -222,6 +222,34 @@
           "code": "java.method.addedToInterface",
           "new": "method ai.timefold.solver.core.api.solver.evaluator.MoveEvaluator<Solution_, Score_> ai.timefold.solver.core.api.solver.SolutionManager<Solution_, Score_ extends ai.timefold.solver.core.api.score.Score<Score_>>::moveEvaluator(Solution_, ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy)",
           "justification": "Added a public API for move evaluation"
+        },
+        {
+          "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion::withoutSolutionValidation()",
+          "justification": "Opt-out of solution validation in ConstraintVerifier; the interface is implemented by the solver, not by user code."
+        },
+        {
+          "ignore": true,
+          "code": "java.annotation.added",
+          "old": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion",
+          "new": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareSingleConstraintAssertion",
+          "annotation": "@org.jspecify.annotations.NullMarked",
+          "justification": "Nullability annotation only; no behavior change."
+        },
+        {
+          "ignore": true,
+          "code": "java.method.addedToInterface",
+          "new": "method ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion::withoutSolutionValidation()",
+          "justification": "Opt-out of solution validation in ConstraintVerifier; the interface is implemented by the solver, not by user code."
+        },
+        {
+          "ignore": true,
+          "code": "java.annotation.added",
+          "old": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion",
+          "new": "interface ai.timefold.solver.core.api.score.stream.test.ShadowVariableAwareMultiConstraintAssertion",
+          "annotation": "@org.jspecify.annotations.NullMarked",
+          "justification": "Nullability annotation only; no behavior change."
         }
       ]
     }

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +32,9 @@ import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListEntityW
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListSolutionWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListValueWithShadowHistory;
 import ai.timefold.solver.core.testdomain.list.shadowhistory.TestdataListWithShadowHistoryConstraintProvider;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingEntity;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingStoredValuesSolution;
+import ai.timefold.solver.core.testdomain.list.valuerange.TestdataListEntityProvidingValue;
 import ai.timefold.solver.core.testdomain.list.valuerangeonly.TestdataListValueRangeOnlySolution;
 import ai.timefold.solver.core.testdomain.shadow.TestdataShadowedConstraintProviderClass;
 import ai.timefold.solver.core.testdomain.shadow.TestdataShadowedEntity;
@@ -318,8 +322,62 @@ public class SolutionManagerTest {
 
     @ParameterizedTest
     @EnumSource(SolutionManagerSource.class)
-    void updateClearsStaleShadowsOfUnassignedListValueOnlyInTheValueRange(SolutionManagerSource solutionManagerSource) {
-        // No entity collection holds the values: only the value range reaches the unassigned one.
+    void updateClearsStaleShadowsOfListValueInNoValueRange(SolutionManagerSource solutionManagerSource) {
+        var solverFactory = SolverFactory.<TestdataListEntityProvidingStoredValuesSolution> create(new SolverConfig()
+                .withSolutionClass(TestdataListEntityProvidingStoredValuesSolution.class)
+                .withEntityClasses(TestdataListEntityProvidingEntity.class, TestdataListEntityProvidingValue.class)
+                .withConstraintProviderClass(TestdataListEntityProvidingPenalizingConstraintProvider.class));
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        for (var solutionUpdatePolicy : List.of(SolutionUpdatePolicy.UPDATE_SHADOW_VARIABLES_ONLY,
+                SolutionUpdatePolicy.UPDATE_ALL)) {
+            var x = new TestdataListEntityProvidingValue("x");
+            var m = new TestdataListEntityProvidingValue("m");
+            var e1 = new TestdataListEntityProvidingEntity("e1", new ArrayList<>(List.of(x, m)),
+                    new ArrayList<>(List.of(x, m)));
+            var solution = new TestdataListEntityProvidingStoredValuesSolution();
+            solution.setEntityList(List.of(e1));
+            solution.setValueList(List.of(x, m));
+            solutionManager.update(solution, solutionUpdatePolicy);
+
+            // x leaves the list and every value range, but stays in the entity collection.
+            e1.getValueList().remove(x);
+            e1.getValueRange().remove(x);
+            solutionManager.update(solution, solutionUpdatePolicy);
+
+            assertSoftly(softly -> {
+                softly.assertThat(x.getEntity()).as(solutionUpdatePolicy.name()).isNull();
+                softly.assertThat(x.getIndex()).as(solutionUpdatePolicy.name()).isNull();
+                softly.assertThat(m.getEntity()).as(solutionUpdatePolicy.name()).isEqualTo(e1);
+                softly.assertThat(m.getIndex()).as(solutionUpdatePolicy.name()).isZero();
+            });
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateFailsOnUnassignedListValueOnlyInTheValueRange(SolutionManagerSource solutionManagerSource) {
+        var solverFactory = SolverFactory.<TestdataListEntityProvidingStoredValuesSolution> create(new SolverConfig()
+                .withSolutionClass(TestdataListEntityProvidingStoredValuesSolution.class)
+                .withEntityClasses(TestdataListEntityProvidingEntity.class, TestdataListEntityProvidingValue.class)
+                .withConstraintProviderClass(TestdataListEntityProvidingPenalizingConstraintProvider.class));
+        var solutionManager = solutionManagerSource.createSolutionManager(solverFactory);
+
+        var x = new TestdataListEntityProvidingValue("x");
+        var solution = new TestdataListEntityProvidingStoredValuesSolution();
+        solution.setEntityList(List.of(new TestdataListEntityProvidingEntity("e1", new ArrayList<>(List.of(x)))));
+        solution.setValueList(List.of()); // The value range of e1 holds x, but no entity collection does.
+
+        assertThatThrownBy(() -> solutionManager.update(solution))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("The value (x) in the value range of the planning variable (valueList)")
+                .hasMessageContaining("is a planning entity, but it is not in the solution's entity collections");
+    }
+
+    @ParameterizedTest
+    @EnumSource(SolutionManagerSource.class)
+    void updateFailsOnListValueOnlyInTheValueRange(SolutionManagerSource solutionManagerSource) {
+        // No entity collection holds the values, so nothing would update their shadow variables.
         var solverFactory = SolverFactory.<TestdataListValueRangeOnlySolution> create(new SolverConfig()
                 .withSolutionClass(TestdataListValueRangeOnlySolution.class)
                 .withEntityClasses(TestdataListEntity.class, TestdataListValue.class)
@@ -330,22 +388,15 @@ public class SolutionManagerTest {
                 SolutionUpdatePolicy.UPDATE_ALL)) {
             var v1 = new TestdataListValue("v1");
             var v2 = new TestdataListValue("v2");
-            var e1 = new TestdataListEntity("e1", v1);
-            var e2 = new TestdataListEntity("e2");
-            v2.setEntity(e2); // Stale, v2 is in no list.
-            v2.setIndex(0);
             var solution = new TestdataListValueRangeOnlySolution();
-            solution.setEntityList(List.of(e1, e2));
+            solution.setEntityList(List.of(new TestdataListEntity("e1", v1), new TestdataListEntity("e2")));
             solution.setValueList(List.of(v1, v2));
 
-            solutionManager.update(solution, solutionUpdatePolicy);
-
-            assertSoftly(softly -> {
-                softly.assertThat(v1.getEntity()).as(solutionUpdatePolicy.name()).isEqualTo(e1);
-                softly.assertThat(v1.getIndex()).as(solutionUpdatePolicy.name()).isZero();
-                softly.assertThat(v2.getEntity()).as(solutionUpdatePolicy.name()).isNull();
-                softly.assertThat(v2.getIndex()).as(solutionUpdatePolicy.name()).isNull();
-            });
+            assertThatThrownBy(() -> solutionManager.update(solution, solutionUpdatePolicy))
+                    .as(solutionUpdatePolicy.name())
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (v1) of the planning variable (valueList) of the entity (e1)")
+                    .hasMessageContaining("is a planning entity, but it is not in the solution's entity collections");
         }
     }
 
@@ -655,6 +706,19 @@ public class SolutionManagerTest {
         public Constraint[] defineConstraints(ConstraintFactory constraintFactory) {
             return new Constraint[] {
                     constraintFactory.forEach(TestdataListEntity.class)
+                            .penalize(SimpleScore.ONE)
+                            .asConstraint("Penalize every entity")
+            };
+        }
+
+    }
+
+    public static final class TestdataListEntityProvidingPenalizingConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint[] defineConstraints(ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    constraintFactory.forEach(TestdataListEntityProvidingEntity.class)
                             .penalize(SimpleScore.ONE)
                             .asConstraint("Penalize every entity")
             };

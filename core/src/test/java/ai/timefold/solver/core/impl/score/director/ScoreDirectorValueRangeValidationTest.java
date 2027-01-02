@@ -37,6 +37,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ScoreDirectorValueRangeValidationTest {
 
     private static final String OUTSIDE_OF_VALUE_RANGE_MESSAGE = "outside of the related value range";
+    private static final String ENTITY_IN_PROBLEM_FACTS_MESSAGE =
+            "has a problem fact member (problemFacts) that holds a planning entity";
+    private static final String ENTITY_NOT_IN_SOLUTION_MESSAGE =
+            "is a planning entity, but it is not in the solution's entity collections";
 
     // ************************************************************************
     // Helper methods
@@ -186,14 +190,37 @@ class ScoreDirectorValueRangeValidationTest {
 
     @Test
     void setWorkingSolutionDoesNotValidateWhenDisabled() {
+        // The value x is an entity that is in no entity collection, which fails even without value range validation.
         var solution = generateListSolutionWithValueOutsideOfValueRange();
         try (var scoreDirector = buildScoreDirector(TestdataListSolution.buildSolutionDescriptor(), false, false)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(ENTITY_NOT_IN_SOLUTION_MESSAGE);
+        }
+    }
+
+    @Test
+    void setWorkingSolutionDoesNotValidateFactValuesWhenDisabled() {
+        var solution = generateListSortableSolution(List.of("v1", "v2", "v3"), "v1", "x");
+        try (var scoreDirector = buildScoreDirector(buildListSortableSolutionDescriptor(), false, false)) {
             scoreDirector.setWorkingSolution(solution);
             var listVariableState =
                     scoreDirector.getListVariableState(scoreDirector.getSolutionDescriptor().getListVariableDescriptor());
             // The counts are wrong without any error: v2 and v3 are unassigned.
             assertThat(scoreDirector.getWorkingInitScore()).isEqualTo(-1);
             assertThat(listVariableState.getUnassignedCount()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void setWorkingSolutionFailsOnBasicEntityValueNotInSolution() {
+        var entity = new TestdataBasicVarEntity("e1", new TestdataBasicVarValue("outside", Duration.ofDays(1)));
+        var solution = new TestdataBasicVarSolution(new ArrayList<>(List.of(entity)), new ArrayList<>(), new ArrayList<>());
+        try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, false)) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (outside")
+                    .hasMessageContaining(ENTITY_NOT_IN_SOLUTION_MESSAGE);
         }
     }
 
@@ -347,6 +374,115 @@ class ScoreDirectorValueRangeValidationTest {
     }
 
     // ************************************************************************
+    // Solution validation disabled
+    // ************************************************************************
+
+    private static <Solution_> AbstractScoreDirector<Solution_, SimpleScore, ?>
+            buildScoreDirectorWithoutSolutionValidation(SolutionDescriptor<Solution_> solutionDescriptor) {
+        return new EasyScoreDirectorFactory<>(solutionDescriptor, solution -> SimpleScore.ZERO, EnvironmentMode.FULL_ASSERT)
+                .createScoreDirectorBuilder()
+                .withSolutionValidation(false)
+                .build();
+    }
+
+    /**
+     * The values are problem facts; an assigned code that is not in the value range gets a new value.
+     */
+    private static TestdataListSortableSolution generateListSortableSolution(List<String> valueRangeCodes,
+            String... assignedCodes) {
+        var valueList = new ArrayList<TestdataSortableValue>();
+        for (var code : valueRangeCodes) {
+            valueList.add(new TestdataSortableValue(code, 0));
+        }
+        var assignedList = new ArrayList<TestdataSortableValue>();
+        for (var code : assignedCodes) {
+            assignedList.add(valueList.stream()
+                    .filter(value -> value.getCode().equals(code))
+                    .findFirst()
+                    .orElseGet(() -> new TestdataSortableValue(code, 0)));
+        }
+        var entity = new TestdataListSortableEntity("a", 0);
+        entity.setValueList(assignedList);
+        var solution = new TestdataListSortableSolution();
+        solution.setValueList(valueList);
+        solution.setEntityList(new ArrayList<>(List.of(entity)));
+        return solution;
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "'v1,v2', 'v1,v2,x', 0",
+            "'v1', 'x', -1",
+            "'v1,v2', 'x', -2",
+    })
+    void setWorkingSolutionWithoutSolutionValidationCountsUnassignedValues(String valueRangeCodes, String assignedCodes,
+            int expectedInitScore) {
+        var solution = generateListSortableSolution(List.of(valueRangeCodes.split(",")), assignedCodes.split(","));
+        try (var scoreDirector = buildScoreDirectorWithoutSolutionValidation(buildListSortableSolutionDescriptor())) {
+            scoreDirector.setWorkingSolution(solution);
+            assertThat(scoreDirector.getWorkingInitScore()).isEqualTo(expectedInitScore);
+        }
+    }
+
+    @Test
+    void basicVariableChangeWithoutSolutionValidationDoesNotValidateValueRange() {
+        var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirectorWithoutSolutionValidation(solutionDescriptor)) {
+            var solution = TestdataSolution.generateSolution(2, 1);
+            scoreDirector.setWorkingSolution(solution);
+            var entity = solution.getEntityList().get(0);
+            var variableDescriptor = solutionDescriptor.getGenuineEntityDescriptors().iterator().next()
+                    .getBasicVariableDescriptorList().get(0);
+            scoreDirector.beforeVariableChanged(variableDescriptor, entity);
+            entity.setValue(new TestdataValue("x"));
+            assertThatCode(() -> scoreDirector.afterVariableChanged(variableDescriptor, entity))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    @Test
+    void moveThreadScoreDirectorDoesNotValidateEntityTracking() {
+        // A move thread only gets clones of a checked solution, so it does not check them again.
+        var solutionDescriptor = TestdataListSolution.buildSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, false, true)) {
+            scoreDirector.setWorkingSolution(TestdataListSolution.generateUninitializedSolution(2, 2));
+            try (var childScoreDirector = scoreDirector.createChildThreadScoreDirector(ChildThreadType.MOVE_THREAD)) {
+                assertThatCode(() -> childScoreDirector.setWorkingSolution(generateListSolutionWithValueOutsideOfValueRange()))
+                        .doesNotThrowAnyException();
+            }
+        }
+    }
+
+    @Test
+    void setWorkingSolutionWithoutSolutionValidationFailsOnEntityValueNotInSolution() {
+        var solution = generateListSolutionWithValueOutsideOfValueRange();
+        try (var scoreDirector = buildScoreDirectorWithoutSolutionValidation(TestdataListSolution.buildSolutionDescriptor())) {
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (x) of the planning variable (valueList) of the entity (a)")
+                    .hasMessageContaining(ENTITY_NOT_IN_SOLUTION_MESSAGE);
+        }
+    }
+
+    @Test
+    void afterBasicVariableChangedValidatesInStepAssertAndAbove() {
+        var solutionDescriptor = TestdataSolution.buildSolutionDescriptor();
+        try (var scoreDirector = buildScoreDirector(solutionDescriptor, EnvironmentMode.FULL_ASSERT, false, false)) {
+            var solution = TestdataSolution.generateSolution(2, 1);
+            scoreDirector.setWorkingSolution(solution);
+            var entity = solution.getEntityList().get(0);
+            var variableDescriptor = solutionDescriptor.getGenuineEntityDescriptors().iterator().next()
+                    .getBasicVariableDescriptorList().get(0);
+            scoreDirector.beforeVariableChanged(variableDescriptor, entity);
+            entity.setValue(new TestdataValue("x"));
+            assertThatThrownBy(() -> scoreDirector.afterVariableChanged(variableDescriptor, entity))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("The value (x)")
+                    .hasMessageContaining(OUTSIDE_OF_VALUE_RANGE_MESSAGE);
+        }
+    }
+
+    // ************************************************************************
     // Problem fact changes
     // ************************************************************************
 
@@ -431,24 +567,27 @@ class ScoreDirectorValueRangeValidationTest {
     }
 
     @Test
-    void setWorkingSolutionAcceptsEntityInProblemFactCollectionOnFirstSolution() {
-        // A fresh score director does not know any solution yet when it walks the problem facts.
+    void setWorkingSolutionFailsOnEntityInProblemFactCollectionOnFirstSolution() {
+        // The problem fact collection is a List<Object>, so only its content shows the entity.
         try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, true)) {
             var solution = generateSolutionWithEntityInProblemFacts();
-            assertThatCode(() -> scoreDirector.setWorkingSolution(solution)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(solution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(ENTITY_IN_PROBLEM_FACTS_MESSAGE);
         }
     }
 
     @Test
-    void setWorkingSolutionAcceptsEntityInProblemFactCollectionOnNextSolution() {
-        // The second solution has its own v1; while walking its problem facts, the score director still knows the first.
+    void setWorkingSolutionFailsOnEntityInProblemFactCollectionOnNextSolution() {
         try (var scoreDirector = buildScoreDirector(TestdataBasicVarSolution.buildSolutionDescriptor(), false, true)) {
             var firstSolution = generateSolutionWithEntityInProblemFacts();
             firstSolution.setProblemFacts(new ArrayList<>());
             scoreDirector.setWorkingSolution(firstSolution);
 
             var secondSolution = generateSolutionWithEntityInProblemFacts();
-            assertThatCode(() -> scoreDirector.setWorkingSolution(secondSolution)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> scoreDirector.setWorkingSolution(secondSolution))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(ENTITY_IN_PROBLEM_FACTS_MESSAGE);
         }
     }
 

@@ -2020,6 +2020,26 @@ Java::
 ----
 ====
 
+By default, `givenSolution(...)` validates the solution.
+If your test builds only the part of the solution that the constraint reads, call `withoutSolutionValidation()`.
+The following example uses school timetabling:
+
+[tabs]
+====
+Java::
++
+[source,java,options="nowrap"]
+----
+        constraintVerifier.verifyThat(TimetableConstraintProvider::roomConflict)
+                .givenSolution(timetable)
+                .withoutSolutionValidation()
+                .penalizesBy(1);
+----
+====
+
+`withoutSolutionValidation()` only skips the checks that are unlikely to cause a wrong score.
+The checks that protect the score still run.
+
 [NOTE]
 ====
 You can also use methods `justifiesWith(...)` and `justifiesWithExactly(...)`

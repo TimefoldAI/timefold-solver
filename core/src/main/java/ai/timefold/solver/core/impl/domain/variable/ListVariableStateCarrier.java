@@ -85,19 +85,28 @@ final class ListVariableStateCarrier<Solution_> {
         var unassignedValueSet = CollectionUtils.newIdentityHashSet(initialUnassignedCount);
 
         if (shouldUnassignElements) {
-            for (var unassignedValue : (Iterable<Object>) scoreDirector.getValueRangeManager().getFromSolution(
-                    sourceVariableDescriptor.getValueRangeDescriptor(),
-                    scoreDirector.getWorkingSolution())::createOriginalIterator) {
-                unassignedValueSet.add(unassignedValue);
-            }
+            // Every element with shadow variables is an entity, and every entity is in an entity collection.
+            scoreDirector.getSolutionDescriptor().visitEntitiesByEntityClass(scoreDirector.getWorkingSolution(),
+                    sourceVariableDescriptor.getElementType(), element -> {
+                        unassignedValueSet.add(element);
+                        return false; // Visit all of them.
+                    });
         }
 
+        // Without the position map, nothing else detects an element assigned more than once.
+        var assignedElementSet = requiresPositionMap ? null : CollectionUtils.newIdentityHashSet(initialUnassignedCount);
         // elements must be added even if we are not updating shadows
         sourceVariableDescriptor.getEntityDescriptor().visitAllEntities(
                 scoreDirector.getWorkingSolution(), entity -> {
                     var index = 0;
                     var assignedElements = sourceVariableDescriptor.getValue(entity);
                     for (var element : assignedElements) {
+                        if (assignedElementSet != null && !assignedElementSet.add(element)) {
+                            throw new IllegalStateException("""
+                                    The element (%s) at index (%d) in the entity (%s) is assigned more than once.
+                                    Maybe a value is in more than one list, or twice in one list?"""
+                                    .formatted(element, index, entity));
+                        }
                         addElement(entity, assignedElements, element, index);
                         unassignedValueSet.remove(element);
                         index++;

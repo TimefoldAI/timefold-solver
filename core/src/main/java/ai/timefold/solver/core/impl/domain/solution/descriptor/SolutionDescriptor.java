@@ -232,6 +232,9 @@ public final class SolutionDescriptor<Solution_> {
 
     private final SequencedMap<String, MemberAccessor> problemFactMemberAccessorMap = new LinkedHashMap<>();
     private final SequencedMap<String, MemberAccessor> problemFactCollectionMemberAccessorMap = new LinkedHashMap<>();
+    private final SequencedMap<MemberAccessor, Class<?>> problemFactTypeMap = new LinkedHashMap<>();
+    // The problem fact members whose declared type does not rule out a planning entity.
+    private List<MemberAccessor> entityCompatibleProblemFactMemberAccessorList = List.of();
     private final SequencedMap<String, MemberAccessor> entityMemberAccessorMap = new LinkedHashMap<>();
     private final SequencedMap<String, MemberAccessor> entityCollectionMemberAccessorMap = new LinkedHashMap<>();
 
@@ -463,14 +466,8 @@ public final class SolutionDescriptor<Solution_> {
         } else {
             throw new IllegalStateException("Impossible situation with annotationClass (" + annotationClass + ").");
         }
-        if (problemFactType.isAnnotationPresent(PlanningEntity.class)) {
-            throw new IllegalStateException("""
-                    The solutionClass (%s) has a @%s-annotated member (%s) that returns a @%s.
-                    Maybe use @%s instead?""".formatted(solutionClass, annotationClass.getSimpleName(),
-                    memberAccessor.getName(), PlanningEntity.class.getSimpleName(),
-                    ((annotationClass == ProblemFactProperty.class) ? PlanningEntityProperty.class.getSimpleName()
-                            : PlanningEntityCollectionProperty.class.getSimpleName())));
-        }
+        // Checked after all entity classes are known, as an unannotated subclass of an entity class is an entity too.
+        problemFactTypeMap.put(memberAccessor, problemFactType);
     }
 
     private void processPlanningEntityPropertyAnnotation(DescriptorPolicy descriptorPolicy, Member member,
@@ -532,6 +529,11 @@ public final class SolutionDescriptor<Solution_> {
         }
         problemFactOrEntityClassSet = collectEntityAndProblemFactClasses();
         listVariableDescriptor = findListVariableDescriptor();
+        assertNoProblemFactMemberReturnsEntity();
+        entityCompatibleProblemFactMemberAccessorList = problemFactTypeMap.entrySet().stream()
+                .filter(entry -> canHoldEntity(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .toList();
 
         // And finally log the successful completion of processing.
         if (LOGGER.isTraceEnabled()) {
@@ -935,6 +937,59 @@ public final class SolutionDescriptor<Solution_> {
                 }
 
             }
+        }
+    }
+
+    /**
+     * Whether a member of the declared type can hold a planning entity of this solution.
+     * An interface qualifies, as a subclass of an entity class can implement any interface.
+     */
+    public boolean canHoldEntity(Class<?> type) {
+        return type.isInterface() || findEntityDescriptor(type) != null
+                || entityDescriptorMap.keySet().stream().anyMatch(type::isAssignableFrom);
+    }
+
+    private void assertNoProblemFactMemberReturnsEntity() {
+        for (var entry : problemFactTypeMap.entrySet()) {
+            var type = entry.getValue();
+            if (!type.isAnnotationPresent(PlanningEntity.class) && findEntityDescriptor(type) == null) {
+                continue;
+            }
+            var memberAccessor = entry.getKey();
+            var isProperty = problemFactMemberAccessorMap.containsValue(memberAccessor);
+            throw new IllegalStateException("""
+                    The solutionClass (%s) has a @%s-annotated member (%s) that returns a @%s.
+                    Maybe use @%s instead?""".formatted(solutionClass,
+                    (isProperty ? ProblemFactProperty.class : ProblemFactCollectionProperty.class).getSimpleName(),
+                    memberAccessor.getName(), PlanningEntity.class.getSimpleName(),
+                    (isProperty ? PlanningEntityProperty.class : PlanningEntityCollectionProperty.class).getSimpleName()));
+        }
+    }
+
+    /**
+     * Fails if a problem fact member holds a planning entity, which its declared type alone does not rule out.
+     * Only reads the members whose declared type a planning entity can have.
+     */
+    public void assertNoEntityInProblemFacts(Solution_ solution) {
+        for (var memberAccessor : entityCompatibleProblemFactMemberAccessorList) {
+            if (problemFactMemberAccessorMap.containsValue(memberAccessor)) {
+                assertNotEntityInProblemFact(memberAccessor, extractMemberObject(memberAccessor, solution));
+            } else {
+                for (var object : extractMemberCollectionOrArray(memberAccessor, solution, true)) {
+                    assertNotEntityInProblemFact(memberAccessor, object);
+                }
+            }
+        }
+    }
+
+    private void assertNotEntityInProblemFact(MemberAccessor memberAccessor, @Nullable Object object) {
+        if (object != null && findEntityDescriptor(object.getClass()) != null) {
+            throw new IllegalStateException("""
+                    The solutionClass (%s) has a problem fact member (%s) that holds a planning entity (%s).
+                    Maybe put the entity only in a @%s or a @%s?"""
+                    .formatted(solutionClass, memberAccessor.getName(), object,
+                            PlanningEntityCollectionProperty.class.getSimpleName(),
+                            PlanningEntityProperty.class.getSimpleName()));
         }
     }
 

@@ -130,7 +130,9 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
                 ? new SolutionTracker<>(getSolutionDescriptor(), variableSupport)
                 : null;
         this.valueRangeManager = new ValueRangeManager<>(solutionDescriptor);
-        this.solutionValidator = new SolutionValidator<>(this, builder.assertValueRange, environmentMode);
+        this.solutionValidator =
+                new SolutionValidator<>(this, builder.assertValueRange, builder.validateSolution,
+                        builder.validateEntityTracking, environmentMode);
         setAllChangesWillBeUndoneBeforeStepEnds(false); // Make sure the notifier is correctly initialized.
     }
 
@@ -309,7 +311,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         // This visits all the entities.
         var initializationStatistics = valueRangeManager.getInitializationStatistics(entityAndFactVisitor);
         solutionValidator.validateInitializationStatistics(initializationStatistics);
-        workingInitScore = SolutionValidator.computeInitScore(initializationStatistics);
+        workingInitScore = solutionValidator.computeInitScore(initializationStatistics);
         workingGenuineEntityCount = initializationStatistics.genuineEntityCount();
 
         variableSupport.resetWorkingSolution();
@@ -464,7 +466,7 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
      */
     private void resetValueRangesAndInitScore() {
         setWorkingEntityListDirty(null);
-        workingInitScore = SolutionValidator.computeInitScore(valueRangeManager.getInitializationStatistics());
+        workingInitScore = solutionValidator.computeInitScore(valueRangeManager.getInitializationStatistics());
     }
 
     @Override
@@ -527,8 +529,9 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
             case MOVE_THREAD -> {
                 var childThreadScoreDirector =
                         scoreDirectorFactory.createScoreDirectorBuilder(environmentMode).withLookUpEnabled(true)
-                                // The working solution is a clone of this one, whose value ranges are already validated.
+                                // The working solution is a clone of this one, which is already validated.
                                 .withAssertValueRange(false)
+                                .withEntityTrackingValidation(false)
                                 .withConstraintMatchPolicy(constraintMatchPolicy)
                                 .withForceAllowInconsistentSolutions(!ignoreInconsistentSolutions)
                                 .buildDerived();
@@ -946,6 +949,8 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         protected ConstraintMatchPolicy constraintMatchPolicy = ConstraintMatchPolicy.DISABLED;
         protected boolean lookUpEnabled = false;
         protected boolean assertValueRange = true;
+        protected boolean validateSolution = true;
+        protected boolean validateEntityTracking = true;
         protected boolean expectShadowVariablesInCorrectState = true;
         protected boolean forceAllowInconsistentSolutions = false;
 
@@ -975,6 +980,27 @@ public abstract class AbstractScoreDirector<Solution_, Score_ extends Score<Scor
         @SuppressWarnings("unchecked")
         public Builder_ withAssertValueRange(boolean assertValueRange) {
             this.assertValueRange = assertValueRange;
+            return (Builder_) this;
+        }
+
+        /**
+         * When false, only the checks of the working solution that protect the score run.
+         * Implies {@link #withAssertValueRange(boolean)} false.
+         * Only for {@code ConstraintVerifier}, whose test data may hold only part of the value ranges.
+         */
+        @SuppressWarnings("unchecked")
+        public Builder_ withSolutionValidation(boolean validateSolution) {
+            this.validateSolution = validateSolution;
+            return (Builder_) this;
+        }
+
+        /**
+         * When false, setting a solution does not check that the solver tracks every planning entity.
+         * Only for a solution cloned from one that was already checked.
+         */
+        @SuppressWarnings("unchecked")
+        public Builder_ withEntityTrackingValidation(boolean validateEntityTracking) {
+            this.validateEntityTracking = validateEntityTracking;
             return (Builder_) this;
         }
 

@@ -2,7 +2,9 @@ package ai.timefold.solver.core.impl.score.stream.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 
@@ -13,6 +15,7 @@ import ai.timefold.solver.core.api.score.stream.ConstraintFactory;
 import ai.timefold.solver.core.api.score.stream.ConstraintProvider;
 import ai.timefold.solver.core.api.score.stream.test.ConstraintVerifier;
 import ai.timefold.solver.core.testdomain.TestdataValue;
+import ai.timefold.solver.core.testdomain.common.TestdataSortableValue;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierConstraintProvider;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierExtendedSolution;
 import ai.timefold.solver.core.testdomain.constraintverifier.TestdataConstraintVerifierFirstEntity;
@@ -23,9 +26,14 @@ import ai.timefold.solver.core.testdomain.list.TestdataListValue;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListEntity;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListSolution;
 import ai.timefold.solver.core.testdomain.list.pinned.noshadows.TestdataPinnedNoShadowsListValue;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableEntity;
+import ai.timefold.solver.core.testdomain.list.sort.comparator.TestdataListSortableSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListEntity;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListSolution;
 import ai.timefold.solver.core.testdomain.list.unassignedvar.TestdataAllowsUnassignedValuesListValue;
+import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarEntity;
+import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarSolution;
+import ai.timefold.solver.core.testdomain.shadow.basic.TestdataBasicVarValue;
 import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMultipleShadowVariableConstraintProvider;
 import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMultipleShadowVariableEntity;
 import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMultipleShadowVariableSolution;
@@ -33,6 +41,8 @@ import ai.timefold.solver.core.testdomain.shadow.multiplelistener.TestdataListMu
 
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class MultiConstraintAssertionTest {
 
@@ -191,6 +201,42 @@ class MultiConstraintAssertionTest {
                 .doesNotThrowAnyException();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void withoutSolutionValidationAcceptsListsLargerThanValueRange(boolean settingAllShadowVariables) {
+        // The list values are problem facts, so values outside of the value range are in no entity collection legally.
+        var constraintVerifier = ConstraintVerifier.build(new TestdataListSizeConstraintProvider(),
+                TestdataListSortableSolution.class,
+                TestdataListSortableEntity.class);
+        // The value range [v1] is smaller than the list [v1, x].
+        var v1 = new TestdataSortableValue("v1", 0);
+        var entity = new TestdataListSortableEntity("e1", 0);
+        entity.setValueList(List.of(v1, new TestdataSortableValue("x", 0)));
+        var solution = new TestdataListSortableSolution();
+        solution.setValueList(List.of(v1));
+        solution.setEntityList(List.of(entity));
+
+        assertThatCode(() -> {
+            var assertion = constraintVerifier.verifyThat()
+                    .givenSolution(solution)
+                    .withoutSolutionValidation();
+            (settingAllShadowVariables ? assertion.settingAllShadowVariables() : assertion)
+                    .scores(HardSoftScore.ofSoft(-2));
+        }).doesNotThrowAnyException();
+    }
+
+    private static final class TestdataListSizeConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint @NonNull [] defineConstraints(@NonNull ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    constraintFactory.forEach(TestdataListSortableEntity.class)
+                            .penalize(HardSoftScore.ONE_SOFT, entity -> entity.getValueList().size())
+                            .asConstraint("Penalize list size")
+            };
+        }
+    }
+
     private static final class TestdataDisallowsUnassignedListConstraintProvider implements ConstraintProvider {
 
         @Override
@@ -261,6 +307,76 @@ class MultiConstraintAssertionTest {
                     .asConstraint("Penalize every value");
         }
 
+    }
+
+    @Test
+    void withoutSolutionValidation() {
+        var constraintVerifier = ConstraintVerifier.build(new TestdataConstraintVerifierConstraintProvider(),
+                TestdataConstraintVerifierExtendedSolution.class,
+                TestdataConstraintVerifierFirstEntity.class,
+                TestdataConstraintVerifierSecondEntity.class);
+
+        var entity = new TestdataConstraintVerifierFirstEntity("e1", new TestdataValue("outside"));
+        var solution = new TestdataConstraintVerifierExtendedSolution("s1");
+        solution.setValueList(Collections.emptyList());
+        solution.setStringValueList(Collections.emptyList());
+        solution.setEntityList(List.of(entity));
+        solution.setSecondEntityList(Collections.emptyList());
+
+        assertThatThrownBy(() -> constraintVerifier.verifyThat()
+                .givenSolution(solution)
+                .scores(HardSoftScore.of(-5, 2)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("outside of the related value range");
+
+        assertThatCode(() -> constraintVerifier.verifyThat()
+                .givenSolution(solution)
+                .withoutSolutionValidation()
+                .scores(HardSoftScore.of(-5, 2)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void withoutSolutionValidationFailsOnEntityValueNotInSolution() {
+        var constraintVerifier = ConstraintVerifier.build(new TestdataBasicVarShadowConstraintProvider(),
+                TestdataBasicVarSolution.class,
+                TestdataBasicVarEntity.class,
+                TestdataBasicVarValue.class);
+
+        var value = new TestdataBasicVarValue("outside", Duration.ofDays(3));
+        var entity = new TestdataBasicVarEntity("e1", value);
+        var solution = new TestdataBasicVarSolution(List.of(entity), Collections.emptyList(), Collections.emptyList());
+
+        assertThatThrownBy(() -> constraintVerifier.verifyThat()
+                .givenSolution(solution)
+                .settingAllShadowVariables()
+                .scores(HardSoftScore.ofHard(-3)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("outside of the related value range");
+
+        assertThatThrownBy(() -> constraintVerifier.verifyThat()
+                .givenSolution(solution)
+                .withoutSolutionValidation()
+                .settingAllShadowVariables()
+                .scores(HardSoftScore.ofHard(-3)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("is a planning entity, but it is not in the solution's entity collections");
+    }
+
+    private static final class TestdataBasicVarShadowConstraintProvider implements ConstraintProvider {
+
+        @Override
+        public Constraint @NonNull [] defineConstraints(@NonNull ConstraintFactory constraintFactory) {
+            return new Constraint[] {
+                    penalizeDurationInDays(constraintFactory)
+            };
+        }
+
+        private Constraint penalizeDurationInDays(ConstraintFactory constraintFactory) {
+            return constraintFactory.forEach(TestdataBasicVarEntity.class)
+                    .penalize(HardSoftScore.ONE_HARD, entity -> (int) entity.getDurationInDays())
+                    .asConstraint("Penalize duration in days");
+        }
     }
 
 }
