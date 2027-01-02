@@ -14,6 +14,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import ai.timefold.solver.service.definition.api.SolverModel;
+import ai.timefold.solver.service.definition.impl.enrichment.MapEnrichmentContext;
 import ai.timefold.solver.service.definition.internal.error.ErrorCodes;
 import ai.timefold.solver.service.definition.internal.error.ItemNotFoundException;
 import ai.timefold.solver.service.definition.internal.error.TimefoldRuntimeException;
@@ -43,6 +44,8 @@ public class WaypointsServiceImpl implements WaypointsService {
 
     private final MapService mapService;
 
+    private final MapEnrichmentContext mapEnrichmentContext;
+
     private final MapServiceOptionsSupplier optionsSupplier;
 
     private final Map<String, Map<String, Waypoints>> runIdsToWaypoints = new ConcurrentHashMap<>();
@@ -50,10 +53,12 @@ public class WaypointsServiceImpl implements WaypointsService {
     @Inject
     public WaypointsServiceImpl(MapService mapService,
             Instance<WaypointsExtractorBase> waypointsExtractor,
-            MapServiceOptionsSupplier optionsSupplier) {
+            MapServiceOptionsSupplier optionsSupplier,
+            MapEnrichmentContext mapEnrichmentContext) {
         this.waypointsExtractor = waypointsExtractor.isResolvable() ? (WaypointsExtractor) waypointsExtractor.get() : null;
         this.mapService = mapService;
         this.optionsSupplier = optionsSupplier;
+        this.mapEnrichmentContext = mapEnrichmentContext;
     }
 
     @Override
@@ -95,7 +100,10 @@ public class WaypointsServiceImpl implements WaypointsService {
         Collection<Location> locations;
 
         try {
-            locations = mapService.getWaypoints(waypoints.waypoints(), optionsSupplier.getOptions());
+            String options = optionsSupplier.options()
+                    .resolvedLocation(mapEnrichmentContext.getResolvedMapLocation())
+                    .build();
+            locations = mapService.getWaypoints(waypoints.waypoints(), options);
         } catch (TimefoldRuntimeException e) {
             throw e;
         } catch (Exception e) {

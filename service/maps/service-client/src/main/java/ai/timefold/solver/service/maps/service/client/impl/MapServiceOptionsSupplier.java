@@ -12,12 +12,14 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.Reception;
 import jakarta.inject.Inject;
 
+import ai.timefold.solver.service.definition.internal.platform.EnvironmentVars;
 import ai.timefold.solver.service.definition.internal.platform.PlatformEnvironment;
 import ai.timefold.solver.service.definition.internal.platform.PodPoolClaimed;
 import ai.timefold.solver.service.maps.definition.api.model.TransportType;
 import ai.timefold.solver.service.maps.definition.internal.MapServiceOptions;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Supplies the map service options from the configuration.
@@ -195,6 +197,8 @@ public class MapServiceOptionsSupplier {
 
     public final class OptionsBuilder {
 
+        private @Nullable String resolvedLocation;
+
         private String locationSetName;
 
         private TransportType transportType = getDefaultTransportType();
@@ -212,9 +216,22 @@ public class MapServiceOptionsSupplier {
             return this;
         }
 
+        /**
+         * Replaces the configured location when it is {@link EnvironmentVars#MAP_SERVICE_LOCATION_AUTO_SELECT}.
+         * An explicit location is never replaced.
+         *
+         * @param resolvedLocation the location the map service resolved, or null if it is not known yet
+         * @return this builder
+         */
+        public OptionsBuilder resolvedLocation(@Nullable String resolvedLocation) {
+            this.resolvedLocation = resolvedLocation;
+            return this;
+        }
+
         public String build() {
             String providerOption = provider.map(MapServiceOptions::getProviderOption).orElse("");
-            String locationOption = location.map(MapServiceOptions::getLocationOption).orElse("");
+            String effectiveLocation = effectiveLocation();
+            String locationOption = effectiveLocation == null ? "" : MapServiceOptions.getLocationOption(effectiveLocation);
             String modelOption = model.map(MapServiceOptions::getModelOption).orElse("");
             String modelVersionOption = modelVersion.map(MapServiceOptions::getModelVersionOption).orElse("");
             String modelResourceOption = modelResource.map(MapServiceOptions::getModelResourceOption).orElse("");
@@ -233,6 +250,15 @@ public class MapServiceOptionsSupplier {
                             transportTypeOption)
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.joining(","));
+        }
+
+        private @Nullable String effectiveLocation() {
+            String configuredLocation = location.orElse(null);
+            if (EnvironmentVars.MAP_SERVICE_LOCATION_AUTO_SELECT.equalsIgnoreCase(configuredLocation)
+                    && resolvedLocation != null && !resolvedLocation.isEmpty()) {
+                return resolvedLocation;
+            }
+            return configuredLocation;
         }
     }
 }

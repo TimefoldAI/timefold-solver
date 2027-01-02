@@ -86,6 +86,43 @@ class MapServiceOptionsSupplierTest {
                 .isEqualTo("tenantId:a-tenant,transportType:car");
     }
 
+    @Test
+    void resolvedLocationReplacesAutoSelectLocation() {
+        assertThat(supplierWithLocation("auto-select").options().resolvedLocation("us-georgia").build())
+                .contains("location:us-georgia")
+                .doesNotContain("auto-select");
+        assertThat(supplierWithLocation("AUTO-SELECT").options().resolvedLocation("us-georgia").build())
+                .contains("location:us-georgia");
+    }
+
+    @Test
+    void resolvedLocationDoesNotReplaceExplicitLocation() {
+        assertThat(supplierWithLocation("belgium").options().resolvedLocation("us-georgia").build())
+                .contains("location:belgium")
+                .doesNotContain("us-georgia");
+    }
+
+    @Test
+    void missingResolvedLocationKeepsAutoSelectLocation() {
+        assertThat(supplierWithLocation("auto-select").options().resolvedLocation(null).build())
+                .contains("location:auto-select");
+        assertThat(supplierWithLocation("auto-select").options().resolvedLocation("").build())
+                .contains("location:auto-select");
+        assertThat(supplierWithLocation("auto-select").options().build())
+                .contains("location:auto-select");
+    }
+
+    @Test
+    void resolvedLocationIsIgnoredWithoutConfiguredLocation() {
+        assertThat(supplier(null, null).options().resolvedLocation("us-georgia").build())
+                .doesNotContain("us-georgia");
+    }
+
+    private static MapServiceOptionsSupplier supplierWithLocation(String location) {
+        return new MapServiceOptionsSupplier(Optional.empty(), Optional.of(location), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
     private static MapServiceOptionsSupplier supplier(String transportType, String allowedTransportTypes) {
         return new MapServiceOptionsSupplier(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.ofNullable(transportType),

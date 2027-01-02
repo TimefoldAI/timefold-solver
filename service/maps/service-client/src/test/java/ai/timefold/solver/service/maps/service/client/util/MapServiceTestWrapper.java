@@ -30,7 +30,7 @@ public class MapServiceTestWrapper implements MapService {
 
     @Override
     public List<Location> getWaypoints(List<Location> locations, String options) {
-        mapServiceInvocationCounter.incrementWaypointsInvocationCounter();
+        mapServiceInvocationCounter.incrementWaypointsInvocationCounter(options);
         return delegate.getWaypoints(locations, options);
     }
 
