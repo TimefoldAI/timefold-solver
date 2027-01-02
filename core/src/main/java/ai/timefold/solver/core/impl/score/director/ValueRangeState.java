@@ -40,6 +40,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
 
     private final AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor;
     private final Solution_ cachedWorkingSolution;
+    private final boolean entityIndependent;
 
     // Solution related fields
     private @Nullable ValueRangeItem<Solution_, Entity_, ValueRange<Value_>, Value_> fromSolutionItem;
@@ -55,6 +56,7 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     ValueRangeState(AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor, Solution_ cachedWorkingSolution) {
         this.valueRangeDescriptor = Objects.requireNonNull(valueRangeDescriptor);
         this.cachedWorkingSolution = Objects.requireNonNull(cachedWorkingSolution);
+        this.entityIndependent = valueRangeDescriptor.canExtractValueRangeFromSolution();
     }
 
     public ValueRange<Value_> getFromSolution(Solution_ solution, @Nullable SelectionSorter<Solution_, Value_> sorter) {
@@ -136,6 +138,9 @@ final class ValueRangeState<Solution_, Entity_, Value_> {
     }
 
     public ValueRange<Value_> getFromEntity(Entity_ entity, @Nullable SelectionSorter<Solution_, Value_> sorter) {
+        if (entityIndependent) { // Every entity shares the solution's value range; nothing to deduplicate.
+            return getFromSolution(cachedWorkingSolution, sorter);
+        }
         if (sorter == null && fromEntityMap != null) { // A likely hot path, kept small and non-recursive.
             var valueRange = findUnsortedValueRange(fromEntityMap, entity);
             if (valueRange != null) {

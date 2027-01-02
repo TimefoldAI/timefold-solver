@@ -10,13 +10,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import ai.timefold.solver.core.api.domain.solution.cloner.SolutionCloner;
-import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
 import ai.timefold.solver.core.api.score.Score;
 import ai.timefold.solver.core.config.solver.EnvironmentMode;
 import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
-import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
-import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.solver.exception.CloningCorruptionException;
 
@@ -342,7 +339,8 @@ final class SolutionValidator<Solution_> {
             if (value == null) {
                 continue;
             }
-            var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
+            var valueRange =
+                    scoreDirector.getValueRangeManager().getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity);
             if (!valueRange.contains(value)) {
                 throw new IllegalStateException(
                         "The value (%s) from the planning variable (%s) has been assigned to the entity (%s), but it is outside of the related value range %s."
@@ -371,7 +369,8 @@ final class SolutionValidator<Solution_> {
         if (valueList.isEmpty()) {
             return;
         }
-        var valueRange = getValueRangeToValidate(variableDescriptor.getValueRangeDescriptor(), entity);
+        var valueRange =
+                scoreDirector.getValueRangeManager().getFromEntity(variableDescriptor.getValueRangeDescriptor(), entity);
         for (var value : valueList) {
             if (value == null) {
                 continue;
@@ -382,18 +381,6 @@ final class SolutionValidator<Solution_> {
                                 .formatted(value, variableDescriptor.getVariableName(), entity, valueRange));
             }
         }
-    }
-
-    /**
-     * A value range from the solution is the same for every entity,
-     * so it is built once instead of once per entity, which would hash and compare it for every entity.
-     */
-    private <Value_> ValueRange<Value_> getValueRangeToValidate(AbstractValueRangeDescriptor<Solution_> valueRangeDescriptor,
-            Object entity) {
-        var valueRangeManager = scoreDirector.getValueRangeManager();
-        return valueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>
-                ? valueRangeManager.getFromSolution(valueRangeDescriptor)
-                : valueRangeManager.getFromEntity(valueRangeDescriptor, entity);
     }
 
 }

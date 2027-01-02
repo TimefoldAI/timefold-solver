@@ -4,11 +4,14 @@ import static ai.timefold.solver.core.testutil.PlannerAssert.assertAllElementsOf
 import static ai.timefold.solver.core.testutil.PlannerAssert.assertElementsOfIterator;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.DayOfWeek;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Random;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import ai.timefold.solver.core.config.heuristic.selector.common.decorator.SelectionSorterOrder;
@@ -72,6 +75,41 @@ class SetValueRangeTest {
         assertElementsOfIterator(createRange("b", "z", "a").createRandomIterator(new TestRandom(2, 0)),
                 "a", "b");
         assertAllElementsOfIterator(new SetValueRange<>(Collections.emptySet()).createRandomIterator(new Random(0)));
+    }
+
+    @Test
+    void sortKeepsValuesWithEqualSortKeys() {
+        Comparator<Integer> absoluteComparator = Comparator.comparingInt(Math::abs);
+        var comparatorSorter = new SelectionSorterAdapter<>(null,
+                new ComparatorSelectionSorter<>(absoluteComparator, SelectionSorterOrder.ASCENDING));
+        var comparatorFactorySorter = new SelectionSorterAdapter<>(null,
+                new ComparatorFactorySelectionSorter<>(solution -> absoluteComparator, SelectionSorterOrder.ASCENDING));
+        assertAllElementsOfIterator(createRange(-1, 1, 0, 2, -2).sort(comparatorSorter).createOriginalIterator(), 0, -1, 1, 2,
+                -2);
+        assertAllElementsOfIterator(createRange(-1, 1, 0, 2, -2).sort(comparatorFactorySorter).createOriginalIterator(), 0, -1,
+                1, 2, -2);
+    }
+
+    @Test
+    void sortedContainsUsesEquals() {
+        // This set finds -1 when it holds 1; a sorted range must not, as it may be shared with equal list ranges.
+        var set = new TreeSet<Integer>(Comparator.comparingInt(Math::abs));
+        set.addAll(Arrays.asList(1, 2));
+        var sorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<>(
+                Comparator.comparingInt(Integer::intValue), SelectionSorterOrder.DESCENDING));
+        var valueRange = new SetValueRange<>(set);
+        assertThat(valueRange.contains(-1)).isTrue();
+        assertThat(valueRange.sort(sorter).contains(-1)).isFalse();
+    }
+
+    @Test
+    void sortedEnumSetContains() {
+        var sorter = new SelectionSorterAdapter<>(null, new ComparatorSelectionSorter<Object, DayOfWeek>(
+                Comparator.naturalOrder(), SelectionSorterOrder.DESCENDING));
+        var sortedValueRange = new SetValueRange<>(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)).sort(sorter);
+        assertAllElementsOfIterator(sortedValueRange.createOriginalIterator(), DayOfWeek.FRIDAY, DayOfWeek.MONDAY);
+        assertThat(sortedValueRange.contains(DayOfWeek.FRIDAY)).isTrue();
+        assertThat(sortedValueRange.contains(DayOfWeek.SUNDAY)).isFalse();
     }
 
     @Test

@@ -176,7 +176,7 @@ counterparts (`SimpleScore`, `HardSoftScore`, `HardMediumSoftScore`, `BendableSc
 ==== ValueRange API cleaned up
 
 * `CountableValueRange` type replaced by `ValueRange`.
-* `CompositeCountableValueRange` renamed to `CompositeValueRange`.
+* `CompositeCountableValueRange` replaced by `ListValueRange.compose(...)`.
 * `NullAllowingCountableValueRange` renamed to `NullAllowingValueRange`.
 * All value range implementation sub-packages under `buildin.*` flattened into `ai.timefold.solver.core.impl.domain.valuerange`.
 

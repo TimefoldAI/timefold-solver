@@ -15,7 +15,6 @@ import ai.timefold.solver.core.impl.domain.entity.descriptor.EntityDescriptor;
 import ai.timefold.solver.core.impl.domain.solution.descriptor.SolutionDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.AbstractValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromEntityPropertyValueRangeDescriptor;
-import ai.timefold.solver.core.impl.domain.valuerange.descriptor.FromSolutionPropertyValueRangeDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.ListVariableDescriptor;
 import ai.timefold.solver.core.impl.heuristic.selector.common.ReachableValues;
@@ -186,6 +185,9 @@ public final class ValueRangeManager<Solution_> {
     }
 
     /**
+     * A value range from the solution is the same for every entity,
+     * so it is the value range of {@link #getFromSolution(AbstractValueRangeDescriptor, Object, SelectionSorter)}.
+     *
      * @throws IllegalStateException if called before {@link #reset(Object)} is called
      */
     public <Entity_, Value_> ValueRange<Value_> getFromEntity(
@@ -217,7 +219,7 @@ public final class ValueRangeManager<Solution_> {
      */
     public <Entity_, Value_> long countOnEntity(AbstractValueRangeDescriptor<Solution_> abstractValueRangeDescriptor,
             Entity_ entity) {
-        if (abstractValueRangeDescriptor instanceof FromSolutionPropertyValueRangeDescriptor<Solution_>) {
+        if (abstractValueRangeDescriptor.canExtractValueRangeFromSolution()) {
             return countOnSolution(abstractValueRangeDescriptor);
         }
         var state = this.<Entity_, Value_> findDescriptorState(abstractValueRangeDescriptor);

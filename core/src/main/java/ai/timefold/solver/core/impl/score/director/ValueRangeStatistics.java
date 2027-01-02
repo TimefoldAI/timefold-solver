@@ -135,7 +135,7 @@ final class ValueRangeStatistics<Solution_> {
         }
 
         var logBase = (maxValueRangeSize.longValue() < 2) ? 10 : maxValueRangeSize.longValue();
-        var problemScaleTracker = new ProblemScaleTracker<>(listVariableDescriptor, valueRangeManager, logBase);
+        var problemScaleTracker = new ProblemScaleTracker(logBase);
 
         solutionDescriptor.visitAllEntities(solution, entity -> {
             var entityDescriptor = solutionDescriptor.findEntityDescriptorOrFail(entity.getClass());
@@ -154,7 +154,7 @@ final class ValueRangeStatistics<Solution_> {
                 if (genuineVariable.canExtractValueRangeFromSolution()) {
                     if (addsProblemScale) {
                         // Counted once before this loop; this reads the cached value range.
-                        problemScaleTracker.addBasicProblemScale(valueRangeManager.countOnSolution(valueRangeDescriptor));
+                        problemScaleTracker.addValueCount(valueRangeManager.countOnSolution(valueRangeDescriptor));
                     }
                 } else {
                     // Counted once per entity, for both the value count and the problem scale.
@@ -166,7 +166,7 @@ final class ValueRangeStatistics<Solution_> {
                     approximateValueCount.add(rangeValueCount);
                     entityValueCountRow[i] += rangeValueCount;
                     if (addsProblemScale) {
-                        problemScaleTracker.addBasicProblemScale(rangeValueCount);
+                        problemScaleTracker.addValueCount(rangeValueCount);
                     }
                 }
             }
@@ -175,6 +175,17 @@ final class ValueRangeStatistics<Solution_> {
         this.solutionValueCountArray = valueCountArray;
         this.entityValueCountMatrix = entityVariableCountMatrix;
         this.cachedApproximateValueCount = approximateValueCount.longValue();
+        if (listVariableDescriptor != null) {
+            if (listVariableDescriptor.canExtractValueRangeFromSolution()) {
+                // A list variable entity class cannot be extended by another entity class, so one descriptor counts them all.
+                var listVariableEntityCount = entityCountArray[listVariableDescriptor.getEntityDescriptor().getOrdinal()];
+                problemScaleTracker.addProblemScaleLog(
+                        computeProblemScaleLogFromSolutionValueRange(listVariableDescriptor, logBase, listVariableEntityCount));
+            } else {
+                problemScaleTracker.addProblemScaleLog(
+                        computeProblemScaleLogFromEntityValueRanges(listVariableDescriptor, logBase));
+            }
+        }
         var problemScaleLogAsLong = problemScaleTracker.getProblemScaleLog();
         var scale = (problemScaleLogAsLong / (double) MathUtils.LOG_PRECISION) / MathUtils.getLogInBase(logBase, 10d);
         if (Double.isNaN(scale) || Double.isInfinite(scale)) {
@@ -182,6 +193,55 @@ final class ValueRangeStatistics<Solution_> {
         } else {
             cachedProblemScale = scale;
         }
+    }
+
+    /**
+     * For a list variable whose value range comes from the solution.
+     *
+     * @param entityCount the number of entities with the list variable, immovable entities included
+     */
+    long computeProblemScaleLogFromSolutionValueRange(ListVariableDescriptor<Solution_> listVariableDescriptor, long logBase,
+            long entityCount) {
+        if (entityCount == 0) {
+            // No entities
+            return 0L;
+        }
+        // Every value can reach every entity, so each value's share of reachable entities is 1 and adds nothing.
+        // Unassigned values are treated as if they are assigned to a virtual entity.
+        var arrangedEntityCount = listVariableDescriptor.allowsUnassignedValues() ? entityCount + 1 : entityCount;
+        var valueCount = valueRangeManager.countOnSolution(listVariableDescriptor.getValueRangeDescriptor());
+        return MathUtils.getPossibleArrangementsScaledApproximateLog(MathUtils.LOG_PRECISION, logBase,
+                Math.toIntExact(valueCount), Math.toIntExact(arrangedEntityCount));
+    }
+
+    /**
+     * For a list variable whose value ranges come from the entities.
+     */
+    long computeProblemScaleLogFromEntityValueRanges(ListVariableDescriptor<Solution_> descriptor, long logBase) {
+        var allowsUnassignedValues = descriptor.allowsUnassignedValues();
+        var reachableValues = valueRangeManager.getReachableValues(descriptor);
+        var entityCount = reachableValues.extractAllEntitiesAsSet().size();
+        if (entityCount == 0) {
+            // No entities
+            return 0L;
+        }
+        if (allowsUnassignedValues) {
+            // Unassigned values are treated as if they are assigned to a virtual entity to simplify calculations
+            entityCount++;
+        }
+
+        var valueSet = reachableValues.extractAllValuesAsSet();
+        var valueCount = valueSet.size();
+        var validPercentageLog = 0L;
+        var additionalCount = allowsUnassignedValues ? 1 : 0;
+
+        for (var value : valueSet) {
+            validPercentageLog += MathUtils.getScaledApproximateLog(MathUtils.LOG_PRECISION, logBase,
+                    ((double) reachableValues.getReachableEntitiesSize(value) + additionalCount) / entityCount);
+        }
+
+        return MathUtils.getPossibleArrangementsScaledApproximateLog(MathUtils.LOG_PRECISION, logBase,
+                valueCount, entityCount) + validPercentageLog;
     }
 
     private void ensureProblemSizeStatisticsInitialized() {

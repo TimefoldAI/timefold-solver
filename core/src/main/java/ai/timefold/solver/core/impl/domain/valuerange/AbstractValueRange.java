@@ -15,7 +15,7 @@ import org.jspecify.annotations.NullMarked;
  */
 @NullMarked
 public abstract sealed class AbstractValueRange<T> implements ValueRange<T>, SortableValueRange<T>
-        permits BigDecimalValueRange, BigIntegerValueRange, BooleanValueRange, CompositeValueRange, EmptyValueRange,
+        permits BigDecimalValueRange, BigIntegerValueRange, BooleanValueRange, EmptyValueRange,
         IntValueRange, ListValueRange, LongValueRange, NullAllowingValueRange, SetValueRange, TemporalValueRange {
 
     @Override

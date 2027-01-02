@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -802,6 +801,27 @@ class ValueRangeManagerTest {
     }
 
     @Test
+    void entitySharesSolutionValueRange() {
+        var solutionDescriptor = TestdataAllowsUnassignedValuesListSolution.buildSolutionDescriptor();
+        var valueRangeDescriptor =
+                TestdataAllowsUnassignedValuesListEntity.buildVariableDescriptorForValueList().getValueRangeDescriptor();
+        var solution = TestdataAllowsUnassignedValuesListSolution.generateUninitializedSolution(3, 3);
+        var valueRangeManager = ValueRangeManager.of(solutionDescriptor, solution);
+        SelectionSorter<TestdataAllowsUnassignedValuesListSolution, TestdataObject> sorter =
+                new ComparatorSelectionSorter<>(Comparator.comparing(TestdataObject::getCode), SelectionSorterOrder.DESCENDING);
+
+        var solutionValueRange = valueRangeManager.getFromSolution(valueRangeDescriptor, solution);
+        for (var entity : solution.getEntityList()) {
+            assertThat(valueRangeManager.getFromEntity(valueRangeDescriptor, entity)).isSameAs(solutionValueRange);
+        }
+        var sortedSolutionValueRange = valueRangeManager.getFromSolution(valueRangeDescriptor, solution, sorter);
+        for (var entity : solution.getEntityList()) {
+            assertThat(valueRangeManager.getFromEntity(valueRangeDescriptor, entity, sorter))
+                    .isSameAs(sortedSolutionValueRange);
+        }
+    }
+
+    @Test
     void deduplicationForEntity() {
         var valueCount = 3;
         var entityCount = 3;
@@ -1198,7 +1218,7 @@ class ValueRangeManagerTest {
     }
 
     @Test
-    void initializationStatisticsDoNotBuildValueRangesWhenUnassignedValuesAllowed() {
+    void statisticsSkipReachableValues() {
         var solution = TestdataAllowsUnassignedValuesListSolution.generateUninitializedSolution(10, 3);
         var solutionDescriptor = TestdataAllowsUnassignedValuesListSolution.buildSolutionDescriptor();
         var valueRangeManager = spy(ValueRangeManager.of(solutionDescriptor, solution));
@@ -1211,7 +1231,7 @@ class ValueRangeManagerTest {
 
         // The problem size statistics are computed on request.
         assertThat(valueRangeManager.getProblemSizeStatistics().approximateValueCount()).isEqualTo(10);
-        verify(valueRangeManager, atLeastOnce()).getReachableValues(any());
+        verify(valueRangeManager, never()).getReachableValues(any());
     }
 
     @Test

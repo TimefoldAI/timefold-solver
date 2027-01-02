@@ -6,7 +6,7 @@ import java.util.List;
 import ai.timefold.solver.core.api.domain.solution.PlanningSolution;
 import ai.timefold.solver.core.api.domain.valuerange.ValueRange;
 import ai.timefold.solver.core.impl.domain.valuerange.AbstractValueRange;
-import ai.timefold.solver.core.impl.domain.valuerange.CompositeValueRange;
+import ai.timefold.solver.core.impl.domain.valuerange.ListValueRange;
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 
 import org.jspecify.annotations.NullMarked;
@@ -46,7 +46,7 @@ public final class CompositeValueRangeDescriptor<Solution_> extends AbstractValu
         for (var valueRangeDescriptor : childValueRangeDescriptorList) {
             childValueRangeList.add((AbstractValueRange<T>) valueRangeDescriptor.<T> extractAllValues(solution));
         }
-        return new CompositeValueRange<>(childValueRangeList);
+        return ListValueRange.compose(childValueRangeList);
     }
 
     @Override
@@ -56,7 +56,7 @@ public final class CompositeValueRangeDescriptor<Solution_> extends AbstractValu
             childValueRangeList
                     .add((AbstractValueRange<T>) valueRangeDescriptor.<T> extractValuesFromEntity(solution, entity));
         }
-        return new CompositeValueRange<>(childValueRangeList);
+        return ListValueRange.compose(childValueRangeList);
     }
 
 }
