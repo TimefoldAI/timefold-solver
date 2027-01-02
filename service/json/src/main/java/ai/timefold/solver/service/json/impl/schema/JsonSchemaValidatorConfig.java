@@ -1,5 +1,6 @@
 package ai.timefold.solver.service.json.impl.schema;
 
+import ai.timefold.solver.service.json.impl.schema.ext.DurationBoundValidator;
 import ai.timefold.solver.service.json.impl.schema.ext.UniqueItemsValidatorWithProperty;
 
 import com.networknt.schema.AdditionalPropertiesValidator;
@@ -103,7 +104,8 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
         UniqueItemsValidator.class,
         WriteOnlyValidator.class,
         NonValidationKeyword.class,
-        UniqueItemsValidatorWithProperty.class
+        UniqueItemsValidatorWithProperty.class,
+        DurationBoundValidator.class
 
 })
 public class JsonSchemaValidatorConfig {
