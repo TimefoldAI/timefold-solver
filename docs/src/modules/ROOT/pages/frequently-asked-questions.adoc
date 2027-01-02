@@ -22,6 +22,10 @@ These models are built upon _Timefold Solver Enterprise Edition_ technology and 
 
 See all available models on https://app.timefold.ai/[our platform].
 
+Need a model that doesn't exist yet?
+Describe it with the https://prd.timefold.ai[PRD Assistant].
+Then download the requirements, or submit them to our solutions team to have a custom model built.
+
 == Which versions of Java, Quarkus, and Spring Boot are supported?
 
 [#compatibilityMatrix]
