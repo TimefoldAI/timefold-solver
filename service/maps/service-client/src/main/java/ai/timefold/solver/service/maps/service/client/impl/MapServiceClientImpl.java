@@ -14,15 +14,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
@@ -102,15 +104,15 @@ public class MapServiceClientImpl implements MapService {
      * If the request contains a location set name and it's in local cache, check if there are updates since last stored hash.
      * If there are, update cache and return the updated matrices.
      * If there are no updates, return the matrices from cache.
-     * If the location set does not exist in the maps-service, calculate again the matrices and store in cache by hash of
+     * If the location set does not exist in the maps-service, calculate again the matrices and store in cache by
      * locations and options.
      *
      * If the request contains a location set name and it's not in cache, request location set from maps-service.
      * If location set exists, store in cache and return matrices.
-     * If location set does not exist, request matrices from maps-service and store by hash of locations and options.
+     * If location set does not exist, request matrices from maps-service and store by locations and options.
      *
-     * If the request does not contain a location set name, calculate the distance matrix and store in cache by hash of
-     * locations.
+     * If the request does not contain a location set name, calculate the distance matrix and store in cache by
+     * locations and options.
      *
      * @param locations the list of locations
      * @param options the options
@@ -142,7 +144,7 @@ public class MapServiceClientImpl implements MapService {
                 response = mapService.getTravelTimeAndDistanceUpdates(options, matrixHash);
             } catch (GoneRuntimeException e) {
                 // Location set was deleted from maps-service
-                // Delete also from client cache, request again and store in local cache by hash of locations and options
+                // Delete also from client cache, request again and store in local cache by locations and options
                 LOGGER.warn(
                         "Location set {} not in Maps Service but in client cache (probably deleted from the " +
                                 "Maps Service). Will try to calculate entire distance matrix.",
@@ -158,7 +160,7 @@ public class MapServiceClientImpl implements MapService {
                 // If distance matrix is invalid but there is new matrix for location set, store in cache by location set name
                 LOGGER.info("Distance matrix in cache is invalid, processing new distance matrix from service");
                 TravelTimeAndDistanceWithMetadata travelTimeAndDistance =
-                        processResponseAndStoreInCache(response, locationSetName);
+                        processResponseAndStoreInCache(response, locationSetName, List.of());
                 assertLocationsAreInCache(locations);
                 return travelTimeAndDistance;
             } else if (chunkBytes.isEmpty()) {
@@ -187,13 +189,13 @@ public class MapServiceClientImpl implements MapService {
             try {
                 response = mapService.getTravelTimeAndDistanceUpdates(options, unknownMatrixHash);
             } catch (GoneRuntimeException e) {
-                // If location set does not exist, get from cache if id matches the hash of request, otherwise request
+                // If location set does not exist, get from cache if the key matches the request, otherwise request
                 return getFromCacheOrRequest(locations, options);
             }
             // If location set exists, store in cache by location set
-            return processResponseAndStoreInCache(response, locationSetName);
+            return processResponseAndStoreInCache(response, locationSetName, List.of());
         } else {
-            // If location set name is empty, get from cache if id matches the hash of request, otherwise request
+            // If location set name is empty, get from cache if the key matches the request, otherwise request
             return getFromCacheOrRequest(locations, options);
         }
 
@@ -202,8 +204,8 @@ public class MapServiceClientImpl implements MapService {
     @Override
     public TravelTimesByTimeframeWithMetadata getTravelTimeAndDistanceByTimeframe(List<Location> locations,
             String options) {
-        String cacheId = String.valueOf(Objects.hash(new HashSet<>(locations), options, "BY_TIMEFRAME"));
-        if (timeframedMatricesCache.isInCache(cacheId)) {
+        var cacheKey = RequestKey.of(locations, options);
+        if (timeframedMatricesCache.isInCache(cacheKey)) {
             LOGGER.info("Timeframed matrices in cache, returning from cache");
             return timeframedMatricesCache.get();
         }
@@ -223,7 +225,7 @@ public class MapServiceClientImpl implements MapService {
                     new DistanceMatrix[] { plain.travelTimeAndDistance().distance() },
                     locationsNotInMap,
                     t -> 0);
-            timeframedMatricesCache.put(cacheId, result);
+            timeframedMatricesCache.put(cacheKey, result);
             return result;
         }
 
@@ -247,7 +249,7 @@ public class MapServiceClientImpl implements MapService {
                 fetched.distancesByTimeframe,
                 fetched.locationsNotInMap,
                 timeframeBucketing::indexOf);
-        timeframedMatricesCache.put(cacheId, result);
+        timeframedMatricesCache.put(cacheKey, result);
         LOGGER.info("Distance/time matrix calculation completed");
         return result;
     }
@@ -347,23 +349,24 @@ public class MapServiceClientImpl implements MapService {
     }
 
     private TravelTimeAndDistanceWithMetadata getFromCacheOrRequest(List<Location> locations, String options) {
-        String id = String.valueOf(Objects.hash(new HashSet<>(locations), options));
+        var cacheKey = RequestKey.of(locations, options);
 
-        if (travelTimeAndDistanceSingleItemCache.isInCache(id)) {
+        if (travelTimeAndDistanceSingleItemCache.isInCache(cacheKey)) {
             CacheItem cacheItem = travelTimeAndDistanceSingleItemCache.get();
             LOGGER.info("Distance matrix without location set name in cache, returning from cache (map: '{}')",
                     cacheItem.resolvedMapLocation());
-            return new TravelTimeAndDistanceWithMetadata(cacheItem.travelTimeAndDistance(), cacheItem.locationsOutOfMap(),
-                    cacheItem.resolvedMapLocation());
+            // The cached request can have another order, so its indexes do not apply to this request.
+            return new TravelTimeAndDistanceWithMetadata(cacheItem.travelTimeAndDistance(),
+                    indexesOf(cacheItem.requestLocationsOutOfMap(), locations), cacheItem.resolvedMapLocation());
         }
 
-        // If it does not exist, request from maps-service and store by hash of locations
+        // If it does not exist, request from maps-service and store by locations and options
         LOGGER.info("Distance matrix without location set name not in cache, requesting it and storing it in cache");
-        return getAndStoreInCache(locations, options, id);
+        return getAndStoreInCache(locations, options, cacheKey);
     }
 
     private TravelTimeAndDistanceWithMetadata getAndStoreInCache(List<Location> locations, String options,
-            String localCacheId) {
+            RequestKey cacheKey) {
         Response response;
         LOGGER.info("Requesting calculation of distance/time matrix for {} locations, this can take some time... ",
                 locations.size());
@@ -378,12 +381,17 @@ public class MapServiceClientImpl implements MapService {
             }
         }
 
-        TravelTimeAndDistanceWithMetadata travelTimeAndDistance = processResponseAndStoreInCache(response, localCacheId);
+        TravelTimeAndDistanceWithMetadata travelTimeAndDistance =
+                processResponseAndStoreInCache(response, cacheKey, locations);
         LOGGER.info("Distance/time matrix calculation completed (map: '{}')", travelTimeAndDistance.resolvedMapLocation());
         return travelTimeAndDistance;
     }
 
-    private TravelTimeAndDistanceWithMetadata processResponseAndStoreInCache(Response response, String localCacheId) {
+    /**
+     * @param requestLocations the locations of the request, empty if the response is for a location set
+     */
+    private TravelTimeAndDistanceWithMetadata processResponseAndStoreInCache(Response response, Object cacheKey,
+            List<Location> requestLocations) {
         String matrixHash = response.getHeaderString(X_MAPS_MATRIX_HASH_HEADER);
         String provider = response.getHeaderString(X_MAPS_PROVIDER_HEADER);
         String resolvedMapLocation = response.getHeaderString(X_MAPS_LOCATION_HEADER);
@@ -410,9 +418,9 @@ public class MapServiceClientImpl implements MapService {
                     convertResponse(provider, chunkBytes, responseLocations, data, locationsNotInMap);
             TravelTimeAndDistanceWithMetadata travelTimeAndDistance = new TravelTimeAndDistanceWithMetadata(
                     raw.travelTimeAndDistance(), raw.locationsNotInMapIdx(), resolvedMapLocation);
-            travelTimeAndDistanceSingleItemCache.put(localCacheId,
+            travelTimeAndDistanceSingleItemCache.put(cacheKey,
                     new CacheItem(travelTimeAndDistance.travelTimeAndDistance(), responseLocations, matrixHash,
-                            locationsNotInMap, resolvedMapLocation));
+                            locationsNotInMap, copiesAt(locationsNotInMap, requestLocations), resolvedMapLocation));
             return travelTimeAndDistance;
 
         } catch (IllegalDistanceResponseException e) {
@@ -458,7 +466,7 @@ public class MapServiceClientImpl implements MapService {
             if (locationSetName != null && matrixHash != null) {
                 travelTimeAndDistanceSingleItemCache.put(locationSetName,
                         new CacheItem(travelTimeAndDistance.travelTimeAndDistance(), newLocations, matrixHash,
-                                locationsNotInMap, effectiveMapLocation));
+                                locationsNotInMap, Set.of(), effectiveMapLocation));
             }
             return travelTimeAndDistance;
 
@@ -572,6 +580,31 @@ public class MapServiceClientImpl implements MapService {
         return locations;
     }
 
+    private static Set<Location> copiesAt(List<Integer> indexes, List<Location> locations) {
+        return copiesOf(indexes.stream()
+                .filter(index -> index >= 0 && index < locations.size())
+                .map(locations::get));
+    }
+
+    private static List<Integer> indexesOf(Set<Location> locationSet, List<Location> locations) {
+        return IntStream.range(0, locations.size())
+                .filter(index -> locationSet.contains(locations.get(index)))
+                .boxed()
+                .toList();
+    }
+
+    /**
+     * The cache contains copies of the locations, because the original instances keep a reference to their matrices.
+     * The set is a {@link HashSet}, because {@link Collectors#toUnmodifiableSet()} can be quadratic
+     * for coordinates with few decimals: their hash codes differ mostly in the high bits.
+     */
+    private static Set<Location> copiesOf(Stream<Location> locations) {
+        Set<Location> locationSet = locations
+                .map(location -> Location.of(location.getLatitude(), location.getLongitude()))
+                .collect(Collectors.toCollection(HashSet::new));
+        return Collections.unmodifiableSet(locationSet);
+    }
+
     private void assertLocationsAreInCache(List<Location> locations) {
         List<Location> locationsInCache = travelTimeAndDistanceSingleItemCache.get().locations();
         Set<Location> locationsSet = new HashSet<>(locations);
@@ -593,6 +626,17 @@ public class MapServiceClientImpl implements MapService {
                         ("Configured default timeframe '%s' is not one of the supported timeframes %s. " +
                                 "Check the timefold.platform.map-service.default-timeframe property.")
                                 .formatted(requested, bucketing.allTimeframes())));
+    }
+
+    /**
+     * Cache key of a request without a location set name.
+     * It ignores the order of the locations, because the matrices do not depend on it.
+     */
+    private record RequestKey(Set<Location> locationSet, String options) {
+
+        static RequestKey of(List<Location> locations, String options) {
+            return new RequestKey(copiesOf(locations.stream()), options);
+        }
     }
 
     private record FetchedTimeframeMatrices(DistanceMatrix[] travelTimesByTimeframe,

@@ -12,6 +12,7 @@ import ai.timefold.solver.service.maps.definition.api.model.Location;
 import ai.timefold.solver.service.maps.definition.api.model.LocationsAwareSolverModel;
 import ai.timefold.solver.service.maps.definition.api.model.travel.TravelDistance;
 import ai.timefold.solver.service.maps.definition.api.model.travel.TravelTime;
+import ai.timefold.solver.service.maps.service.client.impl.MapService;
 import ai.timefold.solver.service.maps.service.client.util.RemoteMapServiceConfigurationProfile;
 import ai.timefold.solver.service.maps.service.client.util.SampleModel;
 import ai.timefold.solver.service.maps.service.test.impl.DistanceGetUpdateResponseTransformer;
@@ -35,6 +36,9 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
 
     @Inject
     MapEnrichmentContext mapEnrichmentContext;
+
+    @Inject
+    MapService mapService;
 
     @Test
     void testRemoteConnectionWithMapServer() {
@@ -163,6 +167,63 @@ public class TravelTimeAndDistanceMatrixEnricherTest {
         Assertions.assertThat(enrich.getLocations().get(1).getTravelTimeTo(l1)).isEqualTo(TravelTime.of(11322L));
         Assertions.assertThat(enrich.getLocations().get(1).getDistanceTo(l1)).isEqualTo(TravelDistance.of(157249L));
         Assertions.assertThat(enrich.getLocations().get(2).getDistanceTo(l4)).isEqualTo(TravelDistance.ZERO);
+    }
+
+    @Test
+    void sameLocationsInAnotherOrderReportTheCorrectLocationNotInMap() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location notInMap = Location.of(-90, -90);
+
+        LocationsAwareSolverModel<?> enrich = enricher.enrich(new SampleModel(List.of(l1, l2, notInMap)));
+        LocationsAwareSolverModel<?> enrichReordered = enricher.enrich(new SampleModel(List.of(notInMap, l1, l2)));
+
+        Assertions.assertThat(enrich.getLocationsNotInMap()).containsExactly(notInMap);
+        Assertions.assertThat(enrichReordered.getLocationsNotInMap()).containsExactly(notInMap);
+    }
+
+    @Test
+    void sameLocationsInAnotherOrderReuseTheMatrix() {
+        Location l1 = Location.of(0, 0);
+        Location l2 = Location.of(1, 1);
+        Location notInMap = Location.of(-90, -90);
+
+        var result = mapService.getTravelTimeAndDistance(List.of(l1, l2, notInMap), "");
+        var reorderedResult = mapService.getTravelTimeAndDistance(List.of(notInMap, l1, l2), "");
+
+        Assertions.assertThat(reorderedResult.travelTimeAndDistance()).isSameAs(result.travelTimeAndDistance());
+        Assertions.assertThat(result.locationsNotInMapIdx()).containsExactly(2);
+        Assertions.assertThat(reorderedResult.locationsNotInMapIdx()).containsExactly(0);
+    }
+
+    @Test
+    void differentLocationsWithTheSameHashGetTheirOwnMatrix() {
+        Location origin = Location.of(0, 0);
+        Location l1 = Location.of(1, 1);
+        Location l2 = Location.of(-1, -1);
+        List<Location> locations = List.of(origin, l1);
+        List<Location> locationsWithSameHash = List.of(origin, l2);
+        Assertions.assertThat(locations).hasSameHashCodeAs(locationsWithSameHash);
+
+        enricher.enrich(new SampleModel(locations));
+        enricher.enrich(new SampleModel(locationsWithSameHash));
+
+        Assertions.assertThat(l2.getTravelTimeTo(origin)).isEqualTo(TravelTime.of(11322L));
+        Assertions.assertThat(l2.getDistanceTo(origin)).isEqualTo(TravelDistance.of(157249L));
+    }
+
+    @Test
+    void differentLocationsWithTheSameHashGetTheirOwnTimeframedMatrices() {
+        Location origin = Location.of(0, 0);
+        Location l1 = Location.of(1, 1);
+        Location l2 = Location.of(-1, -1);
+        Assertions.assertThat(l1).hasSameHashCodeAs(l2);
+
+        mapService.getTravelTimeAndDistanceByTimeframe(List.of(origin, l1), "");
+        var matrices = mapService.getTravelTimeAndDistanceByTimeframe(List.of(origin, l2), "");
+
+        Assertions.assertThat(matrices.travelTimesByTimeframe()[0].get(l2, origin)).isEqualTo(11322L);
+        Assertions.assertThat(matrices.distancesByTimeframe()[0].get(l2, origin)).isEqualTo(157249L);
     }
 
     @Test

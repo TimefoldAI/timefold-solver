@@ -139,14 +139,15 @@ public class VehicleRoutePlan implements LocationsAwareSolverModel<HardMediumSof
 ----
 <1> Every location the matrix must cover: each vehicle's home location and each visit's location.
     Return them in any order.
-    Nothing deduplicates this list for you: each `Location` instance you return gets enriched (and
-    counted) individually, even if two of them share the exact same coordinates.
-    If your input can contain the same coordinate many times, use `LocationDeduplicator.same(...)`
+    The enricher requests each coordinate from the map service only once,
+    and injects the matrix into each `Location` instance you return, also into instances with the same coordinates.
+    If the list contains the same coordinates more than once, the enricher logs a warning.
+    To prevent this, use `LocationDeduplicator.same(...)`
     when constructing domain objects so that they share one `Location` instance per coordinate.
     Return the deduplicator's `asList()` from `getLocations()`, or collect those shared instances with
     `UniqueLocationAccumulator`, so each location appears only once in the returned list.
-    Sharing instances alone does not remove repeated list entries;
-    the local provider still computes every pair of entries in that list.
+    Removing repeated entries from the returned list alone, for example with `distinct()`, is not enough:
+    a `Location` instance that is not in the returned list does not get the matrix.
 <2> The name of a reusable location set, or empty to build a one-off matrix for this solve.
     See <<mapServiceLocationSets>>.
 <3> The map service calls this back with the locations it could not resolve onto the road network,

@@ -2,15 +2,15 @@ package ai.timefold.solver.service.maps.service.client.impl;
 
 public class SingleItemCache<T> {
 
-    private String id;
+    private Object key;
     private T item;
 
-    public boolean isInCache(String id) {
-        return id.equals(this.id);
+    public boolean isInCache(Object key) {
+        return key.equals(this.key);
     }
 
-    public void put(String id, T item) {
-        this.id = id;
+    public void put(Object key, T item) {
+        this.key = key;
         this.item = item;
     }
 
@@ -19,7 +19,7 @@ public class SingleItemCache<T> {
     }
 
     public void delete() {
-        id = null;
+        key = null;
         item = null;
     }
 
