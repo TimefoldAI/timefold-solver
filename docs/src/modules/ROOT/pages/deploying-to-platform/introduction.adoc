@@ -34,9 +34,10 @@ Since deploying to the platform requires building your model with the Enterprise
 === Hosting and orchestration
 
 * *Hosting and scaling*: the platform builds, stores, and runs the container image, scaling it to the number of concurrent solve requests, so you're not managing a Kubernetes deployment or a fleet of containers.
-* *Compliance*: the platform is ISO and SOC certified, so you don't have to pursue and maintain those certifications yourself for your model's hosting.
-See https://trust.timefold.ai/[trust.timefold.ai] for details.
-* *A multi-tenant REST gateway*: consumers of your model authenticate with API keys scoped to a tenant, so authentication, rate limiting, and per-customer isolation come built in.
+* *Compliance*: the Timefold Platform infrastructure and the Timefold team's processes are ISO 27001:2022 certified and covered by a SOC 2 Type 2 attestation.
+These certifications don't cover the code of your model.
+See https://trust.timefold.ai/[trust.timefold.ai] for the certificate and the attestation.
+* *A multi-tenant REST gateway*: consumers of your model authenticate with API keys that are scoped to a tenant, and the gateway handles authentication and rate limiting for you.
 * *Role-based access control*: https://docs.timefold.ai/timefold-platform/latest/how-tos/member-management-and-roles[member management and roles] gives tenants a built-in User/Administrator permission model, distinguishing who can view datasets from who can manage your model's configuration profiles, API keys, and members, so you don't have to build your own authorization layer.
 * *Solve queue*: when concurrent solve requests exceed provisioned resources, the https://docs.timefold.ai/timefold-platform/latest/how-tos/solve-queue[solve queue] automatically queues and runs them as capacity frees up, so you don't have to implement your own request throttling or backpressure.
 * *Audit logging*: configuration changes to your model, such as updates to a configuration profile, are automatically recorded in the https://docs.timefold.ai/timefold-platform/latest/how-tos/audit-log[audit log], with who made the change and when, without you building your own change-tracking system.
