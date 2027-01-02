@@ -17,7 +17,9 @@ import ai.timefold.solver.core.impl.bavet.common.tuple.InTupleStorePositionTrack
 import ai.timefold.solver.core.impl.bavet.common.tuple.TupleLifecycle;
 import ai.timefold.solver.core.impl.bavet.common.tuple.TupleState;
 import ai.timefold.solver.core.impl.bavet.common.tuple.UniTuple;
+import ai.timefold.solver.core.impl.bavet.common.tuple.indictment.IndictmentSource;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -102,6 +104,24 @@ class UnindexedIfExistsUniNodeRoundsTest {
     }
 
     /**
+     * A counter that is still waiting for its insert must be inserted, not updated,
+     * when more right tuples match it, or stop matching it, in the same round.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void newCounterIsInsertedWhenMatchCountChangesInSameRound(boolean indictments) {
+        var fixture = new NodeFixture(MIN_DEFER_DISTANCE, null, indictments);
+        fixture.insertLeft(0);
+        for (var rightFact : List.of(1, 2, 3)) {
+            fixture.insertRight(rightFact);
+        }
+        var retractedRightTuple = fixture.rightTupleList.getFirst();
+        fixture.node.retractRight(retractedRightTuple);
+        fixture.rightTupleList.remove(retractedRightTuple);
+        fixture.settleAndAssert();
+    }
+
+    /**
      * Everything a round mutates, or leaves stale enough to need a fresh instance:
      * the node, its propagator, the tuple lists the brute-force answer is computed from,
      * and the trackers the node is wired to.
@@ -112,13 +132,25 @@ class UnindexedIfExistsUniNodeRoundsTest {
 
         private final LiveTupleTracker downstream = new LiveTupleTracker();
         private final SequentialPositionTracker positionTracker = new SequentialPositionTracker();
-        private final UnindexedIfExistsUniNode<Integer, Integer> node =
-                new UnindexedIfExistsUniNode<>(true, downstream, GREATER_THAN, positionTracker);
-        private final Propagator propagator = node.getPropagator();
+        private final @Nullable BiPredicate<Integer, Integer> filtering;
+        private final boolean indictments;
+        private final UnindexedIfExistsUniNode<Integer, Integer> node;
+        private final Propagator propagator;
         private final List<UniTuple<Integer>> leftTupleList = new ArrayList<>();
         private final List<UniTuple<Integer>> rightTupleList = new ArrayList<>();
 
         private NodeFixture(long settleDistance) {
+            this(settleDistance, GREATER_THAN, false);
+        }
+
+        /**
+         * @param filtering null for a node without a filter
+         */
+        private NodeFixture(long settleDistance, @Nullable BiPredicate<Integer, Integer> filtering, boolean indictments) {
+            this.filtering = filtering;
+            this.indictments = indictments;
+            this.node = new UnindexedIfExistsUniNode<>(true, downstream, filtering, positionTracker);
+            this.propagator = node.getPropagator();
             node.setSettleDistance(settleDistance);
             node.afterAllFactsInsertedLeft(true);
             node.afterAllFactsInsertedRight(true);
@@ -127,17 +159,24 @@ class UnindexedIfExistsUniNodeRoundsTest {
         private void insertLeft(int leftFact) {
             // Mimics an upstream node handing off a freshly inserted (and thus active) tuple,
             // matching UnindexedJoinBiNodeTest; UniTuple.of() leaves the state DEAD.
-            var leftTuple = UniTuple.of(leftFact, positionTracker.leftSize);
-            leftTuple.setState(TupleState.OK);
+            var leftTuple = newTuple(leftFact, positionTracker.leftSize);
             leftTupleList.add(leftTuple);
             node.insertLeft(leftTuple);
         }
 
         private void insertRight(int rightFact) {
-            var rightTuple = UniTuple.of(rightFact, positionTracker.rightSize);
-            rightTuple.setState(TupleState.OK);
+            var rightTuple = newTuple(rightFact, positionTracker.rightSize);
             rightTupleList.add(rightTuple);
             node.insertRight(rightTuple);
+        }
+
+        private UniTuple<Integer> newTuple(int fact, int storeSize) {
+            var tuple = UniTuple.of(fact, storeSize);
+            tuple.setState(TupleState.OK);
+            if (indictments) {
+                tuple.setIndictmentSource(IndictmentSource.of(fact));
+            }
+            return tuple;
         }
 
         private void settleAndAssert() {
@@ -153,7 +192,7 @@ class UnindexedIfExistsUniNodeRoundsTest {
             var existingFactSet = new LinkedHashSet<Integer>();
             for (var leftTuple : leftTupleList) {
                 for (var rightTuple : rightTupleList) {
-                    if (GREATER_THAN.test(leftTuple.getA(), rightTuple.getA())) {
+                    if (filtering == null || filtering.test(leftTuple.getA(), rightTuple.getA())) {
                         existingFactSet.add(leftTuple.getA());
                         break;
                     }

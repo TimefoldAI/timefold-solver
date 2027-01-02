@@ -371,7 +371,10 @@ public abstract class AbstractIfExistsNode<LeftTuple_ extends Tuple, Right_>
 
     private void doUpdateCounter(ExistsCounter<LeftTuple_> counter) {
         switch (counter.state) {
-            case DYING, OK, UPDATING, CREATING -> propagationQueue.update(counter);
+            case CREATING, UPDATING -> {
+                // Already queued; the pending insert or update carries the new match count.
+            }
+            case DYING, OK -> propagationQueue.update(counter);
             case DEAD, ABORTING -> propagationQueue.insert(counter);
             default -> throw new IllegalStateException("Impossible state: the counter (%s) has an impossible insert state (%s)."
                     .formatted(counter, counter.state));
