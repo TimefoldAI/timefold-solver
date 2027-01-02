@@ -1020,11 +1020,13 @@ public final class SolutionDescriptor<Solution_> {
         return declarativeShadowVariableDescriptorList;
     }
 
-    public boolean hasAnyShadowVariablesInconsistentMember() {
+    public boolean mustProcessLoops() {
         return entityDescriptorMap.values().stream()
                 .flatMap(entityDescriptor -> entityDescriptor.getShadowVariableDescriptors().stream())
                 .anyMatch(
-                        shadowVariableDescriptor -> shadowVariableDescriptor instanceof ShadowVariablesInconsistentVariableDescriptor<Solution_>);
+                        shadowVariableDescriptor -> shadowVariableDescriptor instanceof ShadowVariablesInconsistentVariableDescriptor<Solution_>
+                                || (shadowVariableDescriptor instanceof DeclarativeShadowVariableDescriptor<Solution_> declarativeVariableDescriptor
+                                        && declarativeVariableDescriptor.isLoopable()));
     }
 
     public Stream<Object> extractAllEntitiesStream(Solution_ solution) {

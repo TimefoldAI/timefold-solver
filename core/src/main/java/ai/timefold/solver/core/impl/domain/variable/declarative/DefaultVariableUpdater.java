@@ -51,6 +51,11 @@ public record DefaultVariableUpdater<Solution_>(
     }
 
     @Override
+    public boolean isLoopable() {
+        return variableDescriptor.isLoopable();
+    }
+
+    @Override
     public boolean update(Object entity, boolean isEntityInconsistent,
             ChangedVariableNotifier<Solution_> changedVariableNotifier) {
         if (isEntityInconsistent) {

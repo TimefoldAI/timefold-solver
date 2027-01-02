@@ -31,4 +31,18 @@ public @interface ShadowVariable {
      */
     String supplierName() default "";
 
+    /**
+     * If true, this variable is allowed to be in loops.
+     * If all variables in a loop are {@link #loopable()}, then
+     * they are all set to null, and are evaluated starting at a random
+     * point in the loop. The loop is evaluated twice; first to calculate
+     * the initial value, and second to verify the values do not changed
+     * (i.e. all variables are at a fixed point).
+     * <p>
+     * Defaults to false.
+     *
+     * @return true if the variable is allowed to be in loops, false otherwise.
+     */
+    boolean loopable() default false;
+
 }

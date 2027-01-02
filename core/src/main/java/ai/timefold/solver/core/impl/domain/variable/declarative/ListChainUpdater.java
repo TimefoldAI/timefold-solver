@@ -41,6 +41,7 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
     // The list entity's declarative variables its elements read through their inverse.
     private final VariableDescriptor<Solution_>[] preChainVariableDescriptors;
     private final boolean canTerminateEarly;
+    private final boolean loopable;
 
     // The chain states are mutable, written by ListChainVariableReferenceGraph as it records the changes
     // and by this updater as it walks the chains.
@@ -65,12 +66,15 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
 
         this.elementUpdaters = new DefaultVariableUpdater[sortedElementDescriptorList.size()];
         var updaterId = 0;
+        var isLoopable = false;
         for (var descriptor : sortedElementDescriptorList) {
             elementUpdaters[updaterId] = new DefaultVariableUpdater<>(
                     descriptor.getVariableMetaModel(), updaterId, descriptor, elementConsistencyState,
                     descriptor.getMemberAccessor(), descriptor.getCalculator());
+            isLoopable |= descriptor.loopable;
             updaterId++;
         }
+        loopable = isLoopable;
     }
 
     @Override
@@ -86,6 +90,11 @@ final class ListChainUpdater<Solution_> implements VariableUpdater<Solution_> {
     @Override
     public EntityConsistencyState<Solution_, Object> entityConsistencyState() {
         return listEntityConsistencyState;
+    }
+
+    @Override
+    public boolean isLoopable() {
+        return loopable;
     }
 
     @Override

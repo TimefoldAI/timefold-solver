@@ -17,6 +17,7 @@ public final class LoopedTracker {
     private static final LoopedStatus[] VALUES = LoopedStatus.values();
 
     private final DynamicIntArray looped;
+    private final DynamicIntArray entityLoopedOverride;
     private final int[][] entityIdToNodes;
 
     // Needed so we can update all nodes in a cycle or depended on a cycle
@@ -29,14 +30,33 @@ public final class LoopedTracker {
         this.entityInconsistentStatusChanged = new boolean[entityIdToNodes.length];
         // We never fully clear the array, as that was shown to cause too much GC pressure.
         this.looped = new DynamicIntArray(nodeCount, PARTIAL);
+        this.entityLoopedOverride = new DynamicIntArray(nodeCount, PARTIAL);
     }
 
     public void mark(int node, LoopedStatus status) {
         looped.set(node, status.ordinal());
     }
 
+    public void entityOverride(int entity, LoopedStatus status) {
+        entityLoopedOverride.set(entity, status.ordinal());
+    }
+
     public boolean isEntityInconsistent(BaseTopologicalOrderGraph graph, int entityId,
             @Nullable Boolean wasEntityInconsistent) {
+        var entityOverride = entityLoopedOverride.get(entityId);
+        if (entityOverride != LoopedStatus.UNKNOWN.ordinal()) {
+            if (entityOverride == LoopedStatus.NOT_LOOPED.ordinal()) {
+                if (wasEntityInconsistent == null || wasEntityInconsistent) {
+                    entityInconsistentStatusChanged[entityId] = true;
+                }
+                return false;
+            } else {
+                if (wasEntityInconsistent == null || !wasEntityInconsistent) {
+                    entityInconsistentStatusChanged[entityId] = true;
+                }
+                return true;
+            }
+        }
         for (var entityNode : entityIdToNodes[entityId]) {
             if (graph.isLooped(this, entityNode)) {
                 if (wasEntityInconsistent == null || !wasEntityInconsistent) {
@@ -64,6 +84,7 @@ public final class LoopedTracker {
     public void clear() {
         Arrays.fill(entityInconsistentStatusChanged, false);
         looped.clear();
+        entityLoopedOverride.clear();
     }
 
 }

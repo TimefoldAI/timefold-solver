@@ -257,7 +257,9 @@ public final class VariableReferenceGraphBuilder<Solution_> {
 
     private boolean isSameEntityNode(int nodeId, int otherId, BitSet[] backwardEdges) {
         var node = nodeList.get(nodeId);
-        if (!(node.groupEntityIds() == null && node.entity() == nodeList.get(otherId).entity())) {
+        var otherNode = nodeList.get(otherId);
+        if (!(node.groupEntityIds() == null && node.entity() == otherNode.entity()
+                && node.isLoopable() == otherNode.isLoopable())) {
             return false;
         }
         return countAncestorsWithDynamicEdges(nodeId, backwardEdges) == countAncestorsWithDynamicEdges(otherId, backwardEdges);

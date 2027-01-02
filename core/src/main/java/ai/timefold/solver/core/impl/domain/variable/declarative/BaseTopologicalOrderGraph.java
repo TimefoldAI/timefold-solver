@@ -16,6 +16,15 @@ public interface BaseTopologicalOrderGraph {
     PrimitiveIterator.OfInt nodeForwardEdges(int from);
 
     /**
+     * Return an iterator of nodes in the same SCC as the query.
+     * 
+     * @param query the node to get the SCC of.
+     *
+     * @return An iterator of nodes in the same SCC as the query.
+     */
+    PrimitiveIterator.OfInt nodeComponent(int query);
+
+    /**
      * Returns true if a given node is in a strongly connected component with a size
      * greater than 1 (i.e. is in a loop) or is a transitive successor of a
      * node with the above property.
@@ -38,6 +47,7 @@ public interface BaseTopologicalOrderGraph {
      * getTopologicalOrder(A) &lt; getTopologicalOrder(B)
      * <p>
      * Said number may not be unique.
+     * In particular, nodes in the same SCC will have the same topological order.
      */
     int getTopologicalOrder(int node);
 
