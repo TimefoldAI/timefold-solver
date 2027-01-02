@@ -82,6 +82,13 @@ class MimicReplayingValueSelectorTest {
         verify(childValueSelector, times(3)).iterator();
     }
 
+    @Test
+    void replayEndsEvenIfRecorderNeverEnds() {
+        var recorder = mock(ValueMimicRecorder.class);
+        when(recorder.isNeverEnding()).thenReturn(true);
+        assertThat(new MimicReplayingValueSelector(recorder).isNeverEnding()).isFalse();
+    }
+
     private void runOriginalAsserts(MimicRecordingValueSelector recordingValueSelector,
             MimicReplayingValueSelector replayingValueSelector) {
         Iterator<Object> recordingIterator = recordingValueSelector.iterator();

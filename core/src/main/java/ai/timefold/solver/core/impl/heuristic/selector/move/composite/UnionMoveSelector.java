@@ -69,19 +69,8 @@ public final class UnionMoveSelector<Solution_> extends CompositeMoveSelector<So
 
     @Override
     public boolean isNeverEnding() {
-        if (randomSelection) {
-            for (var moveSelector : childMoveSelectorList) {
-                if (moveSelector.isNeverEnding()) {
-                    return true;
-                }
-            }
-            // The UnionMoveSelector is special: it can be randomSelection true and still neverEnding false
-            return false;
-        } else {
-            // Only the last childMoveSelector can be neverEnding
-            return !childMoveSelectorList.isEmpty()
-                    && childMoveSelectorList.getLast().isNeverEnding();
-        }
+        // Unlike other selectors, randomSelection alone does not make a union never-ending.
+        return childMoveSelectorList.stream().anyMatch(MoveSelector::isNeverEnding);
     }
 
     @Override

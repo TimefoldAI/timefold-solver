@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import ai.timefold.solver.core.impl.domain.variable.descriptor.GenuineVariableDescriptor;
 import ai.timefold.solver.core.impl.heuristic.selector.AbstractDemandEnabledSelector;
+import ai.timefold.solver.core.impl.heuristic.selector.common.ReplayBeforeRecordException;
 import ai.timefold.solver.core.impl.heuristic.selector.common.iterator.SelectionIterator;
 import ai.timefold.solver.core.impl.heuristic.selector.value.IterableValueSelector;
 import ai.timefold.solver.core.impl.phase.scope.AbstractPhaseScope;
@@ -57,7 +58,8 @@ public class MimicReplayingValueSelector<Solution_>
 
     @Override
     public boolean isNeverEnding() {
-        return valueMimicRecorder.isNeverEnding();
+        // Each replay ends after the current recording.
+        return false;
     }
 
     @Override
@@ -107,9 +109,7 @@ public class MimicReplayingValueSelector<Solution_>
         @Override
         public boolean hasNext() {
             if (!hasRecordingCreated) {
-                throw new IllegalStateException("Replay must occur after record."
-                        + " The recordingValueSelector (" + valueMimicRecorder
-                        + ")'s hasNext() has not been called yet. ");
+                throw new ReplayBeforeRecordException(MimicReplayingValueSelector.this, valueMimicRecorder);
             }
             return hasRecording && !recordingAlreadyReturned;
         }
@@ -117,9 +117,7 @@ public class MimicReplayingValueSelector<Solution_>
         @Override
         public Object next() {
             if (!recordingCreated) {
-                throw new IllegalStateException("Replay must occur after record."
-                        + " The recordingValueSelector (" + valueMimicRecorder
-                        + ")'s next() has not been called yet. ");
+                throw new ReplayBeforeRecordException(MimicReplayingValueSelector.this, valueMimicRecorder);
             }
             if (recordingAlreadyReturned) {
                 throw new NoSuchElementException("The recordingAlreadyReturned (" + recordingAlreadyReturned

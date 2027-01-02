@@ -71,6 +71,9 @@ public final class ProbabilityEntitySelector<Solution_>
 
     @Override
     public void disposeCache(SolverScope<Solution_> solverScope) {
+        if (cachedEntityMap != null) {
+            cachedEntityMap.clear();
+        }
         probabilityWeightTotal = -1.0;
     }
 

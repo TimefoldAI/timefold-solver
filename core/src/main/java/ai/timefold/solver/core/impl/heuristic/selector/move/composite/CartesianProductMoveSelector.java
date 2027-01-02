@@ -41,13 +41,7 @@ public class CartesianProductMoveSelector<Solution_> extends CompositeMoveSelect
 
     @Override
     public boolean isNeverEnding() {
-        if (randomSelection) {
-            return true;
-        } else {
-            // Only the last childMoveSelector can be neverEnding
-            return !childMoveSelectorList.isEmpty()
-                    && childMoveSelectorList.get(childMoveSelectorList.size() - 1).isNeverEnding();
-        }
+        return randomSelection || childMoveSelectorList.stream().anyMatch(MoveSelector::isNeverEnding);
     }
 
     @Override
